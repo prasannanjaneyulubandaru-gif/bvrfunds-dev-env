@@ -20,9 +20,9 @@
     const STRATS = {
         straddle_calendar: { name: 'Straddle Future Spread', dir: 'move', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
             legs: a => [['BUY', 'CE', a], ['BUY', 'PE', a], ['BUY', 'FUT', null, 1, 'near'], ['SELL', 'FUT', null, 1, 'next']] },
-        bull_collar: { uses: ['sk'], name: 'Bull Collar', dir: 'up', tag: 'cost-funded', sub: 'Buy future + ATM put, sell a monthly call (round 500 strike) to fund the put',
+        bull_collar: { name: 'Bull Collar', dir: 'up', tag: 'cost-funded', sub: 'Buy future + ATM put, sell a monthly OTM call (round 500 strike) to fund the put',
             legs: (a, p) => [['BUY', 'PE', a], ['BUY', 'FUT'], ['SELL', 'CE', p.sk, 1, 'm']] },
-        bear_collar: { uses: ['sk'], name: 'Bear Collar', dir: 'down', tag: 'cost-funded', sub: 'Sell future + buy ATM call, sell a monthly put (round 500 strike) to fund the call',
+        bear_collar: { name: 'Bear Collar', dir: 'down', tag: 'cost-funded', sub: 'Sell future + buy ATM call, sell a monthly OTM put (round 500 strike) to fund the call',
             legs: (a, p) => [['BUY', 'CE', a], ['SELL', 'FUT'], ['SELL', 'PE', p.sk, 1, 'm']] },
         bull_shield: { name: 'Bull Shield', dir: 'up', tag: 'capped loss', sub: 'Buy future + buy ATM put (synthetic long call)',
             legs: a => [['BUY', 'PE', a], ['BUY', 'FUT']] },
@@ -48,7 +48,8 @@
         let p = {};
         try { p = JSON.parse(localStorage.getItem(`bvr_strat2_${inst()}_${k}`) || '{}'); } catch (e) { /* */ }
         const a = atm() || 0;
-        const sk = SK[`${inst()}_${k}`] || (Math.floor(a / ROUND) + 1) * ROUND;
+        // collars: nearest round-500 strike on the OTM side, at least half a round (250) away
+        const sk = k === 'bear_collar' ? Math.floor((a - ROUND / 2) / ROUND) * ROUND : Math.ceil((a + ROUND / 2) / ROUND) * ROUND;
         return { wing: +p.wing || DEF[inst()].wing, hedge: +p.hedge || DEF[inst()].hedge, sk };
     }
     function saveParam(k, field, v) {
@@ -86,11 +87,12 @@
             <div class="st-list">${Object.entries(STRATS).map(([k, s]) => `
                 <div class="st-card st-${s.dir}" role="button" tabindex="0" onclick="stLoad('${k}')" onkeydown="if(event.key==='Enter')stLoad('${k}')">
                     <div class="st-head"><span class="st-name">${s.name}</span><span class="st-dir st-dir-${s.dir}">${DIR[s.dir]}</span></div>
-                    <div class="st-tag">${s.tag}</div>
+                    <div class="st-tagrow"><span class="st-tag">${s.tag}</span>
+                    ${(s.uses || []).length ? `<span class="st-opts" onclick="event.stopPropagation()">${s.uses.map(f =>
+                        `<label>${LBL[f](k)}<input type="number" step="${STEP[i]}" min="${STEP[i]}" value="${params(k)[f]}"
+                            onchange="stSetParam('${k}','${f}',this.value)"></label>`).join('')}</span>` : ''}</div>
+                    <div class="st-sub">${s.sub}</div>
                     <div class="st-legs">${preview(k)}</div>
-                    ${(s.uses || []).length ? `<div class="st-opts" onclick="event.stopPropagation()">${s.uses.map(f =>
-                        `<label>${LBL[f](k)}<input type="number"${f === 'sk' ? ' style="width:90px"' : ''} step="${STEP[i]}" min="${STEP[i]}" ${'' }value="${params(k)[f]}"
-                            onchange="stSetParam('${k}','${f}',this.value)">${f === 'sk' ? '' : ' pts'}</label>`).join('')}</div>` : ''}
                 </div>`).join('')}</div>`;
     }
 

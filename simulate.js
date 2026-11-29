@@ -2,6 +2,24 @@
 // Black-Scholes pricing in the browser; IV implied from each leg's live price.
 // Read-only: never places orders.
 (function () {
+    // Slider fills: target is white at spot, green to the right (up), red to the left (down);
+    // date fills green from today up to the chosen day.
+    function _paintSliders() {
+        const W = 'var(--sim-track, #e5e7eb)', G = '#22c55e', R = '#ef4444';
+        const t = document.getElementById('simShift'), d = document.getElementById('simDays');
+        if (t) {
+            const min = +t.min, max = +t.max, v = +t.value;
+            const pv = max > min ? 100 * (v - min) / (max - min) : 50, p0 = max > min ? 100 * (0 - min) / (max - min) : 50;
+            const lo = Math.min(pv, p0), hi = Math.max(pv, p0), c = v > 0 ? G : v < 0 ? R : W;
+            t.style.background = `linear-gradient(to right, ${W} 0%, ${W} ${lo}%, ${c} ${lo}%, ${c} ${hi}%, ${W} ${hi}%, ${W} 100%)`;
+        }
+        if (d) {
+            const max = +d.max || 0, pv = max ? 100 * (+d.value) / max : 0;
+            d.style.background = `linear-gradient(to right, ${G} 0%, ${G} ${pv}%, ${W} ${pv}%, ${W} 100%)`;
+        }
+    }
+    document.addEventListener('input', e => { if (e.target && (e.target.id === 'simShift' || e.target.id === 'simDays')) _paintSliders(); });
+
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const R = 0.065;                         // risk-free rate (approx. Indian T-bill)
     const RANGE = { NIFTY: 0.06, BANKNIFTY: 0.08 };
@@ -211,6 +229,10 @@
             const pct = maxDays ? Math.min(100, 100 * (expiryMs(e) - Date.now()) / 86400000 / maxDays) : 0;
             return `<span class="sim-dtick" style="left:${pct}%" title="${e} expiry">${nFmt(e)}</span>`;
         }).join('');
+        // start label would collide with an expiry tick sitting right at the start
+        const firstPct = exps.length > 1 && maxDays ? 100 * (expiryMs(exps[0]) - Date.now()) / 86400000 / maxDays : 100;
+        $('simDateFrom').style.visibility = firstPct < 12 ? 'hidden' : '';
+        _paintSliders();
 
         $('simSpot').textContent = spot ? `${S.und} spot ${spot.toLocaleString('en-IN')}` : '';
 

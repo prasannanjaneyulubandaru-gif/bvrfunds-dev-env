@@ -1833,6 +1833,7 @@
         const go = el => { if (el) el.click(); };
         document.addEventListener('keydown', e => {
             if (!e.altKey || e.ctrlKey || e.metaKey) return;
+            if (/Arrow/.test(e.code) && /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;   // keep word-jump in fields
             const items = order();
             if (!items.length || document.getElementById('mainApp')?.classList.contains('hidden')) return;
             const cur = items.findIndex(i => i.classList.contains('active'));

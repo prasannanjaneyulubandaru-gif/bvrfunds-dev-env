@@ -56,6 +56,7 @@ function setupManagePositionsListeners() {
 }
 
 async function loadPositions(silent = false) {
+    if (!silent && typeof loadSmartExit === 'function') loadSmartExit();
     if (silent && typeof silent !== 'boolean') silent = false;   // click event guard
     const positionsList = document.getElementById('positionsList');
     
@@ -1346,3 +1347,25 @@ window.ManagePositions = {
 };
 
 console.log('✓ Manage Positions module loaded successfully');
+
+
+// ── Smart exit switch (server-side, per user) ─────────────────
+async function _smartExitCall(body) {
+    const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/positions/smart-exit`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', 'X-User-ID': positionsState.userId || sessionStorage.getItem('user_id') },
+        body: body ? JSON.stringify(body) : undefined });
+    return r.json();
+}
+async function loadSmartExit() {
+    const el = document.getElementById('smartExitToggle');
+    if (!el) return;
+    try { const d = await _smartExitCall(); if (d.success) el.checked = !!d.enabled; } catch (e) { /* */ }
+}
+async function setSmartExit(on) {
+    const el = document.getElementById('smartExitToggle');
+    try { const d = await _smartExitCall({ enabled: on }); if (el && d.success) el.checked = !!d.enabled; }
+    catch (e) { if (el) el.checked = !on; alert('Could not change Smart exit: ' + e.message); }
+}
+window.setSmartExit = setSmartExit;
+window.loadSmartExit = loadSmartExit;

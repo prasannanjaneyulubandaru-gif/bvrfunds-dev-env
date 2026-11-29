@@ -1315,6 +1315,8 @@
                                     <span class="inline-block w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
                                     <span>Live</span>
                                 </div>
+                                <label class="flex items-center gap-1 text-xs text-gray-400 cursor-pointer" title="ON: thin legs exit with a LIMIT at the best bid/ask, re-priced, then MARKET after ~3 s; liquid legs go MARKET. OFF: every leg MARKET. Order is always shorts → futures → longs.">
+                                    <input type="checkbox" id="smartExitToggle" onchange="setSmartExit(this.checked)"> Smart exit</label>
                                 <button id="refreshPositionsBtn" class="px-2 py-0.5 bg-blue-500 text-white rounded hover:bg-blue-600 font-semibold text-xs">Refresh</button>
                             </div>
                         </div>
@@ -1487,20 +1489,20 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261129f"></script>
-    <script src="basket_manager.js?v=20261129f"></script>
-    <script src="emergency_actions.js?v=20261129f"></script>
-    <script src="login.js?v=20261129f"></script>
-    <script src="server_controls.js?v=20261129f"></script>
-    <script src="manage_positions.js?v=20261129f"></script>
-    <script src="logout_handler.js?v=20261129f"></script>
-    <script src="dashboard.js?v=20261129f"></script>
-    <script src="ticker.js?v=20261129f"></script>
-    <script src="lock.js?v=20261129f"></script>
-    <script src="insights.js?v=20261129f"></script>
-    <script src="simulate.js?v=20261129f"></script>
-    <script src="strategies.js?v=20261129f"></script>
-    <script src="trading_page.js?v=20261129f"></script>  <!-- ★ NEW -->
+    <script src="depth.js?v=20261129g"></script>
+    <script src="basket_manager.js?v=20261129g"></script>
+    <script src="emergency_actions.js?v=20261129g"></script>
+    <script src="login.js?v=20261129g"></script>
+    <script src="server_controls.js?v=20261129g"></script>
+    <script src="manage_positions.js?v=20261129g"></script>
+    <script src="logout_handler.js?v=20261129g"></script>
+    <script src="dashboard.js?v=20261129g"></script>
+    <script src="ticker.js?v=20261129g"></script>
+    <script src="lock.js?v=20261129g"></script>
+    <script src="insights.js?v=20261129g"></script>
+    <script src="simulate.js?v=20261129g"></script>
+    <script src="strategies.js?v=20261129g"></script>
+    <script src="trading_page.js?v=20261129g"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

@@ -18,7 +18,7 @@
     //   type: CE / PE / FUT · expiry tag: 'w' = selected expiry, 'm' = monthly (near future's expiry)
     // dir: up = favours a rise, down = favours a fall, flat = range-bound, move = big move either way
     const STRATS = {
-        straddle_calendar: { name: 'Calendar Catapult', dir: 'move', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
+        straddle_calendar: { name: 'Straddle Future Spread', dir: 'move', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
             legs: a => [['BUY', 'CE', a], ['BUY', 'PE', a], ['BUY', 'FUT', null, 1, 'near'], ['SELL', 'FUT', null, 1, 'next']] },
         bull_collar: { uses: ['sk'], name: 'Bull Collar', dir: 'up', tag: 'cost-funded', sub: 'Buy future + ATM put, sell a monthly call (round 500 strike) to fund the put',
             legs: (a, p) => [['BUY', 'PE', a], ['BUY', 'FUT'], ['SELL', 'CE', p.sk, 1, 'm']] },
@@ -87,10 +87,9 @@
                 <div class="st-card st-${s.dir}" role="button" tabindex="0" onclick="stLoad('${k}')" onkeydown="if(event.key==='Enter')stLoad('${k}')">
                     <div class="st-head"><span class="st-name">${s.name}</span><span class="st-dir st-dir-${s.dir}">${DIR[s.dir]}</span></div>
                     <div class="st-tag">${s.tag}</div>
-                    <div class="st-sub">${s.sub}</div>
                     <div class="st-legs">${preview(k)}</div>
                     ${(s.uses || []).length ? `<div class="st-opts" onclick="event.stopPropagation()">${s.uses.map(f =>
-                        `<label>${LBL[f](k)}<input type="number" step="${STEP[i]}" min="${STEP[i]}" ${'' }value="${params(k)[f]}"
+                        `<label>${LBL[f](k)}<input type="number"${f === 'sk' ? ' style="width:90px"' : ''} step="${STEP[i]}" min="${STEP[i]}" ${'' }value="${params(k)[f]}"
                             onchange="stSetParam('${k}','${f}',this.value)">${f === 'sk' ? '' : ' pts'}</label>`).join('')}</div>` : ''}
                 </div>`).join('')}</div>`;
     }

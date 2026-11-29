@@ -18,12 +18,12 @@
     //   type: CE / PE / FUT · expiry tag: 'w' = selected expiry, 'm' = monthly (near future's expiry)
     // dir: up = favours a rise, down = favours a fall, flat = range-bound, move = big move either way
     const STRATS = {
-        straddle_calendar: { name: 'Straddle + Fut Calendar', dir: 'move', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
+        straddle_calendar: { name: 'Calendar Catapult', dir: 'move', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
             legs: a => [['BUY', 'CE', a], ['BUY', 'PE', a], ['BUY', 'FUT', null, 1, 'near'], ['SELL', 'FUT', null, 1, 'next']] },
-        bull_collar: { uses: ['wing'], name: 'Bull Collar', dir: 'up', tag: 'cost-funded', sub: 'Buy future + ATM put, sell monthly OTM call (wing) to fund the put',
-            legs: (a, p) => [['BUY', 'PE', a], ['BUY', 'FUT'], ['SELL', 'CE', a + p.wing, 1, 'm']] },
-        bear_collar: { uses: ['wing'], name: 'Bear Collar', dir: 'down', tag: 'cost-funded', sub: 'Sell future + buy ATM call, sell monthly OTM put (wing) to fund the call',
-            legs: (a, p) => [['BUY', 'CE', a], ['SELL', 'FUT'], ['SELL', 'PE', a - p.wing, 1, 'm']] },
+        bull_collar: { uses: ['sk'], name: 'Bull Collar', dir: 'up', tag: 'cost-funded', sub: 'Buy future + ATM put, sell a monthly call (round 500 strike) to fund the put',
+            legs: (a, p) => [['BUY', 'PE', a], ['BUY', 'FUT'], ['SELL', 'CE', p.sk, 1, 'm']] },
+        bear_collar: { uses: ['sk'], name: 'Bear Collar', dir: 'down', tag: 'cost-funded', sub: 'Sell future + buy ATM call, sell a monthly put (round 500 strike) to fund the call',
+            legs: (a, p) => [['BUY', 'CE', a], ['SELL', 'FUT'], ['SELL', 'PE', p.sk, 1, 'm']] },
         bull_shield: { name: 'Bull Shield', dir: 'up', tag: 'capped loss', sub: 'Buy future + buy ATM put (synthetic long call)',
             legs: a => [['BUY', 'PE', a], ['BUY', 'FUT']] },
         bear_shield: { name: 'Bear Shield', dir: 'down', tag: 'capped loss', sub: 'Sell future + buy ATM call (synthetic long put)',
@@ -42,18 +42,17 @@
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
 
     // Distances are kept per strategy and per index (e.g. collar wing ≠ strangle wing)
-    const LBL = { wing: k => (k.includes('collar') ? 'OTM sell' : 'Wings') + ' ±', hedge: () => 'Hedge +' };
+    const LBL = { wing: () => 'Wings ±', hedge: () => 'Hedge +', sk: () => 'Sell strike' };
+    const SK = {};   // collar sell strike for this session (per index) — defaults to the next round-500 strike above ATM
     function params(k) {
         let p = {};
         try { p = JSON.parse(localStorage.getItem(`bvr_strat2_${inst()}_${k}`) || '{}'); } catch (e) { /* */ }
-        let wing = +p.wing || DEF[inst()].wing;
-        const a = atm();
-        if (!+p.wing && k.includes('collar') && a) {
-            wing = k === 'bull_collar' ? (Math.floor(a / ROUND) + 1) * ROUND - a : a - (Math.ceil(a / ROUND) - 1) * ROUND;
-        }
-        return { wing, hedge: +p.hedge || DEF[inst()].hedge };
+        const a = atm() || 0;
+        const sk = SK[`${inst()}_${k}`] || (Math.floor(a / ROUND) + 1) * ROUND;
+        return { wing: +p.wing || DEF[inst()].wing, hedge: +p.hedge || DEF[inst()].hedge, sk };
     }
     function saveParam(k, field, v) {
+        if (field === 'sk') { SK[`${inst()}_${k}`] = Math.round((+v || 0) / STEP[inst()]) * STEP[inst()] || 0; render(); return; }
         const p = params(k);
         p[field] = Math.max(STEP[inst()], Math.round((+v || 0) / STEP[inst()]) * STEP[inst()]);
         try { localStorage.setItem(`bvr_strat2_${inst()}_${k}`, JSON.stringify(p)); } catch (e) { /* */ }
@@ -91,8 +90,8 @@
                     <div class="st-sub">${s.sub}</div>
                     <div class="st-legs">${preview(k)}</div>
                     ${(s.uses || []).length ? `<div class="st-opts" onclick="event.stopPropagation()">${s.uses.map(f =>
-                        `<label>${LBL[f](k)}<input type="number" step="${STEP[i]}" min="${STEP[i]}" value="${params(k)[f]}"
-                            onchange="stSetParam('${k}','${f}',this.value)"> pts</label>`).join('')}</div>` : ''}
+                        `<label>${LBL[f](k)}<input type="number" step="${STEP[i]}" min="${STEP[i]}" ${'' }value="${params(k)[f]}"
+                            onchange="stSetParam('${k}','${f}',this.value)">${f === 'sk' ? '' : ' pts'}</label>`).join('')}</div>` : ''}
                 </div>`).join('')}</div>`;
     }
 
@@ -154,6 +153,7 @@
             out.sort((x, y) => (x.txn === 'BUY' ? 0 : 1) - (y.txn === 'BUY' ? 0 : 1));   // buys first → margin benefit
             const prod = (document.querySelector('#tp-bulk-product button.active') || {}).dataset?.product || 'NRML';
             BM.clearBasket();
+            try { sessionStorage.setItem('bvr_basket_strategy', S.name); } catch (e) { /* */ }
             out.forEach(o => BM.addOrder({
                 exchange: 'NFO', tradingsymbol: o.symbol, transaction_type: o.txn, lots: o.lots, product: prod,
                 order_type: 'MARKET', variety: 'regular', market_protection: -1,

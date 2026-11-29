@@ -5,7 +5,8 @@
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const STEP = { NIFTY: 50, BANKNIFTY: 100 };
     const IDX_TOKEN = { NIFTY: 256265, BANKNIFTY: 260105 };
-    const DEF = { NIFTY: { wing: 200, hedge: 300 }, BANKNIFTY: { wing: 500, hedge: 800 } };
+    const DEF = { NIFTY: { wing: 200, hedge: 500 }, BANKNIFTY: { wing: 500, hedge: 800 } };
+    const ROUND = 500;   // collars default to the next strike divisible by 500 (better liquidity)
     const $ = id => document.getElementById(id);
     const uid = () => sessionStorage.getItem('user_id');
     const TS = () => (typeof TradingState !== 'undefined' ? TradingState : {});
@@ -17,14 +18,12 @@
     //   type: CE / PE / FUT · expiry tag: 'w' = selected expiry, 'm' = monthly (near future's expiry)
     // dir: up = favours a rise, down = favours a fall, flat = range-bound, move = big move either way
     const STRATS = {
+        straddle_calendar: { name: 'Straddle + Fut Calendar', dir: 'move', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
+            legs: a => [['BUY', 'CE', a], ['BUY', 'PE', a], ['BUY', 'FUT', null, 1, 'near'], ['SELL', 'FUT', null, 1, 'next']] },
         bull_collar: { uses: ['wing'], name: 'Bull Collar', dir: 'up', tag: 'cost-funded', sub: 'Buy future + ATM put, sell monthly OTM call (wing) to fund the put',
             legs: (a, p) => [['BUY', 'PE', a], ['BUY', 'FUT'], ['SELL', 'CE', a + p.wing, 1, 'm']] },
         bear_collar: { uses: ['wing'], name: 'Bear Collar', dir: 'down', tag: 'cost-funded', sub: 'Sell future + buy ATM call, sell monthly OTM put (wing) to fund the call',
             legs: (a, p) => [['BUY', 'CE', a], ['SELL', 'FUT'], ['SELL', 'PE', a - p.wing, 1, 'm']] },
-        call_rocket: { name: 'Call Rocket 1×2', dir: 'up', tag: 'breakout · no downside risk', sub: 'Sell 1 ATM call, buy 2 OTM calls at ~half its premium',
-            legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
-        put_rocket: { name: 'Put Rocket 1×2', dir: 'down', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
-            legs: a => [['BUY', 'PE', 'half', 2], ['SELL', 'PE', a]] },
         bull_shield: { name: 'Bull Shield', dir: 'up', tag: 'capped loss', sub: 'Buy future + buy ATM put (synthetic long call)',
             legs: a => [['BUY', 'PE', a], ['BUY', 'FUT']] },
         bear_shield: { name: 'Bear Shield', dir: 'down', tag: 'capped loss', sub: 'Sell future + buy ATM call (synthetic long put)',
@@ -33,6 +32,10 @@
             legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         short_strangle: { uses: ['wing', 'hedge'], name: 'Short Strangle', dir: 'flat', tag: 'hedged', sub: 'Sell OTM CE + PE, buy hedges further out',
             legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
+        call_rocket: { name: 'Call Rocket 1×2', dir: 'up', tag: 'breakout · no downside risk', sub: 'Sell 1 ATM call, buy 2 OTM calls at ~half its premium',
+            legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
+        put_rocket: { name: 'Put Rocket 1×2', dir: 'down', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
+            legs: a => [['BUY', 'PE', 'half', 2], ['SELL', 'PE', a]] },
         long_straddle: { name: 'Long Straddle', dir: 'move', tag: 'either way', sub: 'Buy ATM CE + PE', legs: a => [['BUY', 'CE', a], ['BUY', 'PE', a]] },
         long_strangle: { uses: ['wing'], name: 'Long Strangle', dir: 'move', tag: 'either way', sub: 'Buy OTM CE + PE', legs: (a, p) => [['BUY', 'CE', a + p.wing], ['BUY', 'PE', a - p.wing]] },
     };
@@ -42,24 +45,30 @@
     const LBL = { wing: k => (k.includes('collar') ? 'OTM sell' : 'Wings') + ' ±', hedge: () => 'Hedge +' };
     function params(k) {
         let p = {};
-        try { p = JSON.parse(localStorage.getItem(`bvr_strat_${inst()}_${k}`) || '{}'); } catch (e) { /* */ }
-        return { wing: +p.wing || DEF[inst()].wing, hedge: +p.hedge || DEF[inst()].hedge };
+        try { p = JSON.parse(localStorage.getItem(`bvr_strat2_${inst()}_${k}`) || '{}'); } catch (e) { /* */ }
+        let wing = +p.wing || DEF[inst()].wing;
+        const a = atm();
+        if (!+p.wing && k.includes('collar') && a) {
+            wing = k === 'bull_collar' ? (Math.floor(a / ROUND) + 1) * ROUND - a : a - (Math.ceil(a / ROUND) - 1) * ROUND;
+        }
+        return { wing, hedge: +p.hedge || DEF[inst()].hedge };
     }
     function saveParam(k, field, v) {
         const p = params(k);
         p[field] = Math.max(STEP[inst()], Math.round((+v || 0) / STEP[inst()]) * STEP[inst()]);
-        try { localStorage.setItem(`bvr_strat_${inst()}_${k}`, JSON.stringify(p)); } catch (e) { /* */ }
+        try { localStorage.setItem(`bvr_strat2_${inst()}_${k}`, JSON.stringify(p)); } catch (e) { /* */ }
         render();
     }
     function spot() { const d = TS().optionChainData; return d && ((TS().ltpMap || {})[IDX_TOKEN[inst()]] || d.spot); }
     function atm() { const s = spot(); return s ? Math.round(s / STEP[inst()]) * STEP[inst()] : null; }
-    const nearFut = () => ((TS().futuresPanelData || {}).futures || [])[0];
+    const futs = () => ((TS().futuresPanelData || {}).futures || []);
+    const nearFut = () => futs()[0];
 
     function preview(k) {
         const a = atm();
         if (!a) return '';
         return STRATS[k].legs(a, params(k)).map(([t, ty, k2, x, e]) => {
-            const what = ty === 'FUT' ? 'FUT' : `${k2 === 'half' ? '½-prem' : k2} ${ty}${e === 'm' ? ' (M)' : ''}`;
+            const what = ty === 'FUT' ? (e === 'next' ? 'FUT (next)' : e === 'near' ? 'FUT (curr)' : 'FUT') : `${k2 === 'half' ? '½-prem' : k2} ${ty}${e === 'm' ? ' (M)' : ''}`;
             return `<span class="${t === 'BUY' ? 'st-b' : 'st-s'}">${(x || 1) > 1 ? x + '× ' : ''}${t === 'BUY' ? 'B' : 'S'} ${what}</span>`;
         }).join('');
     }
@@ -115,7 +124,11 @@
             const chM = spec.some(l => l[4] === 'm') ? await chainFor(fut.expiry) : null;
             const out = [];
             for (const [txn, ty, k, mult, e] of spec) {
-                if (ty === 'FUT') { out.push({ txn, symbol: fut.symbol, token: fut.token, strike: null, lots, ltp: fut.ltp }); continue; }
+                if (ty === 'FUT') {
+                    const f = e === 'next' ? futs()[1] : fut;
+                    if (!f) throw new Error('next-month future not available');
+                    out.push({ txn, symbol: f.symbol, token: f.token, strike: null, lots, ltp: f.ltp }); continue;
+                }
                 const ch = e === 'm' ? chM : chW;
                 if (k === 'half') {
                     // ratio leg: OTM strike whose premium is closest to half the ATM premium

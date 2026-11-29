@@ -182,6 +182,13 @@ function _posGroup(p) {
     if (!DERIV_EXCHANGES.includes(p.exchange)) return 'STK';
     if (/CE$/.test(p.tradingsymbol)) return 'CE';
     if (/PE$/.test(p.tradingsymbol)) return 'PE';
+    // Index futures sit with their hedge side: long → PE group, short → CE group
+    if (/FUT$/.test(p.tradingsymbol) && /^(NIFTY|BANKNIFTY|FINNIFTY|MIDCPNIFTY|SENSEX|BANKEX)\d/.test(p.tradingsymbol)
+        && ['NFO', 'BFO'].includes(p.exchange)) {
+        const q = p.quantity || p.overnight_quantity || 0;
+        if (q > 0) return 'PE';
+        if (q < 0) return 'CE';
+    }
     return 'FUT';
 }
 
@@ -298,8 +305,8 @@ function displayPositions(positions) {
     let html = `<div class="pos-section-title">Derivatives</div>`;
     if (hasDeriv) {
         html += `<div class="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                    ${_groupHtml('CE', 'CE options', groups.CE, true)}
-                    ${_groupHtml('PE', 'PE options', groups.PE, true)}
+                    ${_groupHtml('CE', 'CE options + short futures', groups.CE, true)}
+                    ${_groupHtml('PE', 'PE options + long futures', groups.PE, true)}
                  </div>`;
         if (groups.FUT.length) html += `<div class="mt-2">${_groupHtml('FUT', 'Futures & others', groups.FUT, false)}</div>`;
     } else {
@@ -471,7 +478,7 @@ function openGroupExitModal(opt) {
         <div style="background:#1e293b; border:1px solid #334155; border-radius:12px;
                     padding:24px; width:360px; box-shadow:0 20px 60px rgba(0,0,0,0.5);">
             <div style="font-size:15px; font-weight:700; color:#f1f5f9; margin-bottom:6px;">
-                ⏹ All ${opt} options (${items.length})
+                ⏹ All ${opt} positions (${items.length})
             </div>
             <div style="font-size:12px; color:#94a3b8; margin-bottom:20px; font-family:monospace; line-height:1.6;">
                 ${list}

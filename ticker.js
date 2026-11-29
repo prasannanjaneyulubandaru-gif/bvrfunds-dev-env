@@ -16,6 +16,7 @@
         const chip = document.getElementById('tp-spot-price');
         const inst = (typeof TradingState !== 'undefined') && TradingState.instrument;
         if (chip && inst && IDX[inst]) chip.innerHTML = piece(inst, IDX[inst], true);
+        if (el) el.innerHTML = piece('NIFTY', IDX.NIFTY) + piece('BANKNIFTY', IDX.BANKNIFTY);
     }
     async function tick() {
         const uid = sessionStorage.getItem('user_id');

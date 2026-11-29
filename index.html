@@ -582,6 +582,11 @@
         .sb-toggle { font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; color: var(--text-secondary); background: transparent; border: none; cursor: pointer; }
         .sb-toggle:hover { background: var(--surface2); }
         body.sb-collapsed #sidebar { display: none !important; }
+        .hdr-idx { margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--border); gap: 26px; font-size: 14px; }
+        @media (min-width: 769px) {
+            #tp-spot-price { display: none !important; }      /* indices live in the header now */
+            #tp-ws-badge { margin-left: auto !important; }
+        }
         .tp-spot-chip .idx-item { gap: 6px; } .tp-spot-chip .idx-name { color: inherit; }
         /* theme toggle button */
         #themeToggleBtn { transition: all 0.3s ease; }
@@ -1078,6 +1083,7 @@
                             <span></span><span></span><span></span>
                         </button>
                         <h2 class="text-base font-bold text-gray-900" id="profileName">-</h2>
+                        <div class="idx-ticker hdr-idx" id="idxTicker"></div>
                     </div>
                     <div class="flex items-center gap-3">
                         <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 py-1.5 rounded-lg font-semibold text-xs border transition-all" title="Toggle theme">
@@ -1184,7 +1190,7 @@
                             <select id="tp-expiry-select" class="tp-expiry-select"></select>
                         </div>
                         <div class="tp-spot-chip" id="tp-spot-price">NIFTY —</div>
-                        <span style="display:flex;align-items:center;font-size:10px;color:#737373;margin-left:4px;">
+                        <span id="tp-ws-badge" style="display:flex;align-items:center;font-size:10px;color:#737373;margin-left:4px;">
                             <span class="tp-ticker-dot" id="tp-ticker-dot"></span>WS
                         </span>
                     </div>
@@ -1506,20 +1512,20 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261129h"></script>
-    <script src="basket_manager.js?v=20261129h"></script>
-    <script src="emergency_actions.js?v=20261129h"></script>
-    <script src="login.js?v=20261129h"></script>
-    <script src="server_controls.js?v=20261129h"></script>
-    <script src="manage_positions.js?v=20261129h"></script>
-    <script src="logout_handler.js?v=20261129h"></script>
-    <script src="dashboard.js?v=20261129h"></script>
-    <script src="ticker.js?v=20261129h"></script>
-    <script src="lock.js?v=20261129h"></script>
-    <script src="insights.js?v=20261129h"></script>
-    <script src="simulate.js?v=20261129h"></script>
-    <script src="strategies.js?v=20261129h"></script>
-    <script src="trading_page.js?v=20261129h"></script>  <!-- ★ NEW -->
+    <script src="depth.js?v=20261129i"></script>
+    <script src="basket_manager.js?v=20261129i"></script>
+    <script src="emergency_actions.js?v=20261129i"></script>
+    <script src="login.js?v=20261129i"></script>
+    <script src="server_controls.js?v=20261129i"></script>
+    <script src="manage_positions.js?v=20261129i"></script>
+    <script src="logout_handler.js?v=20261129i"></script>
+    <script src="dashboard.js?v=20261129i"></script>
+    <script src="ticker.js?v=20261129i"></script>
+    <script src="lock.js?v=20261129i"></script>
+    <script src="insights.js?v=20261129i"></script>
+    <script src="simulate.js?v=20261129i"></script>
+    <script src="strategies.js?v=20261129i"></script>
+    <script src="trading_page.js?v=20261129i"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

@@ -800,6 +800,20 @@
         #mobile-emergency { display: flex; gap: 6px; }
         #mobile-emergency button { font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 5px; border: none; cursor: pointer; }
 
+        /* --- Desktop: sidebar is a slide-in drawer opened from the ☰ in the header --- */
+        #desk-hamburger { background: none; border: none; cursor: pointer; display: flex; flex-direction: column; gap: 5px; padding: 4px; }
+        #desk-hamburger span { display: block; width: 22px; height: 2px; background: var(--text-primary); border-radius: 2px; }
+        @media (min-width: 769px) {
+            #sidebar {
+                position: fixed; top: 0; left: 0; bottom: 0; z-index: 45;
+                width: 220px !important;
+                transform: translateX(-100%);
+                transition: transform .25s ease;
+                overflow-y: auto;
+            }
+            #sidebar.mobile-open { transform: translateX(0); box-shadow: 6px 0 24px rgba(0,0,0,.35); }
+        }
+
         @media (max-width: 768px) {
             /* Show mobile topbar */
             #mobile-topbar { display: flex; }
@@ -1059,7 +1073,10 @@
             <!-- Profile Top Bar -->
             <div id="profileSection" class="bg-white border-b-2 border-gray-200 px-4 py-1.5 flex-shrink-0">
                 <div class="flex items-center justify-between">
-                    <div>
+                    <div class="flex items-center gap-3">
+                        <button id="desk-hamburger" onclick="toggleMobileNav()" aria-label="Menu" title="Menu">
+                            <span></span><span></span><span></span>
+                        </button>
                         <h2 class="text-base font-bold text-gray-900" id="profileName">-</h2>
                     </div>
                     <div class="flex items-center gap-3">
@@ -1489,20 +1506,20 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261129g"></script>
-    <script src="basket_manager.js?v=20261129g"></script>
-    <script src="emergency_actions.js?v=20261129g"></script>
-    <script src="login.js?v=20261129g"></script>
-    <script src="server_controls.js?v=20261129g"></script>
-    <script src="manage_positions.js?v=20261129g"></script>
-    <script src="logout_handler.js?v=20261129g"></script>
-    <script src="dashboard.js?v=20261129g"></script>
-    <script src="ticker.js?v=20261129g"></script>
-    <script src="lock.js?v=20261129g"></script>
-    <script src="insights.js?v=20261129g"></script>
-    <script src="simulate.js?v=20261129g"></script>
-    <script src="strategies.js?v=20261129g"></script>
-    <script src="trading_page.js?v=20261129g"></script>  <!-- ★ NEW -->
+    <script src="depth.js?v=20261129h"></script>
+    <script src="basket_manager.js?v=20261129h"></script>
+    <script src="emergency_actions.js?v=20261129h"></script>
+    <script src="login.js?v=20261129h"></script>
+    <script src="server_controls.js?v=20261129h"></script>
+    <script src="manage_positions.js?v=20261129h"></script>
+    <script src="logout_handler.js?v=20261129h"></script>
+    <script src="dashboard.js?v=20261129h"></script>
+    <script src="ticker.js?v=20261129h"></script>
+    <script src="lock.js?v=20261129h"></script>
+    <script src="insights.js?v=20261129h"></script>
+    <script src="simulate.js?v=20261129h"></script>
+    <script src="strategies.js?v=20261129h"></script>
+    <script src="trading_page.js?v=20261129h"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────
@@ -1796,7 +1813,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.menu-item').forEach(item => {
             item.addEventListener('click', () => {
-                if (window.innerWidth <= 768) closeMobileNav();
+                closeMobileNav();
             });
         });
     });

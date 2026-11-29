@@ -545,8 +545,8 @@
         .st-ph { font-size: 10px; color: var(--tp-muted); grid-row: 2; }
         .st-params input { grid-column: 2; grid-row: 1 / span 2; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--tp-border-strong); background: var(--tp-bg); color: var(--tp-text); font-size: 13px; text-align: right; }
         .st-msg { font-size: 11px; color: var(--tp-muted); min-height: 14px; }
-        .st-list { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--tp-bg); }
-        .st-card { text-align: left; padding: 11px 14px; border: 1px solid var(--tp-border-strong); border-left: 4px solid var(--tp-border-strong); border-radius: 10px; background: var(--tp-surface); color: var(--tp-text); cursor: pointer; transition: transform .1s, box-shadow .1s; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+        .st-list { display: grid; grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 10px; padding: 12px; background: var(--tp-bg); }
+        .st-card { display: flex; flex-direction: column; text-align: left; padding: 11px 14px; border: 1px solid var(--tp-border-strong); border-left: 4px solid var(--tp-border-strong); border-radius: 10px; background: var(--tp-surface); color: var(--tp-text); cursor: pointer; transition: transform .1s, box-shadow .1s; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
         .st-card:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.28); }
         .st-up { border-left-color: #16a34a; } .st-down { border-left-color: #dc2626; } .st-flat { border-left-color: #94a3b8; } .st-move { border-left-color: #a855f7; }
         .st-dir { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
@@ -558,7 +558,7 @@
         .st-tag { font-size: 10px; font-weight: 600; color: var(--tp-muted); text-transform: uppercase; letter-spacing: .4px; margin-top: 1px; }
         .st-sub { font-size: 11px; color: var(--tp-muted); margin: 2px 0 6px; }
         .st-legs { display: flex; flex-wrap: wrap; gap: 4px; }
-        .st-opts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--tp-border-strong); cursor: default; }
+        .st-opts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: 8px; border-top: 1px dashed var(--tp-border-strong); cursor: default; }
         .st-opts label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--tp-muted); }
         .st-opts input { width: 78px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--tp-border-strong); background: var(--tp-bg); color: var(--tp-text); font-size: 12px; text-align: right; }
         .st-legs span { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-variant-numeric: tabular-nums; }
@@ -1486,20 +1486,20 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261129c"></script>
-    <script src="basket_manager.js?v=20261129c"></script>
-    <script src="emergency_actions.js?v=20261129c"></script>
-    <script src="login.js?v=20261129c"></script>
-    <script src="server_controls.js?v=20261129c"></script>
-    <script src="manage_positions.js?v=20261129c"></script>
-    <script src="logout_handler.js?v=20261129c"></script>
-    <script src="dashboard.js?v=20261129c"></script>
-    <script src="ticker.js?v=20261129c"></script>
-    <script src="lock.js?v=20261129c"></script>
-    <script src="insights.js?v=20261129c"></script>
-    <script src="simulate.js?v=20261129c"></script>
-    <script src="strategies.js?v=20261129c"></script>
-    <script src="trading_page.js?v=20261129c"></script>  <!-- ★ NEW -->
+    <script src="depth.js?v=20261129d"></script>
+    <script src="basket_manager.js?v=20261129d"></script>
+    <script src="emergency_actions.js?v=20261129d"></script>
+    <script src="login.js?v=20261129d"></script>
+    <script src="server_controls.js?v=20261129d"></script>
+    <script src="manage_positions.js?v=20261129d"></script>
+    <script src="logout_handler.js?v=20261129d"></script>
+    <script src="dashboard.js?v=20261129d"></script>
+    <script src="ticker.js?v=20261129d"></script>
+    <script src="lock.js?v=20261129d"></script>
+    <script src="insights.js?v=20261129d"></script>
+    <script src="simulate.js?v=20261129d"></script>
+    <script src="strategies.js?v=20261129d"></script>
+    <script src="trading_page.js?v=20261129d"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

@@ -251,7 +251,7 @@
                 const act = l.kiteClosed ? '<span class="sim-tag">CLOSED</span>'
                     : expiredAt ? '<span class="sim-tag" title="Settled at intrinsic value on expiry">EXPIRED</span>'
                     : exited ? `<span class="sim-tag sim-tag-x">EXITED @ ${(+l.exitPx).toFixed(2)}</span> <button class="sim-link" onclick="simUnexit('${l.id}')">Undo</button>`
-                    : S.exiting === l.id ? `<span class="sim-exitbox">@ <input id="simExitPx" type="number" step="0.05" value="${tgt.price.toFixed(2)}" onkeydown="if(event.key==='Enter')simExitOk('${l.id}')">
+                    : S.exiting === l.id ? `<span class="sim-exitbox">${Math.abs(l.qty) / (l.lot_size || 1) > 1 ? `<input id="simExitLots" class="sim-qty" type="number" min="1" max="${Math.abs(l.qty) / (l.lot_size || 1)}" value="${Math.abs(l.qty) / (l.lot_size || 1)}" title="Lots to exit" style="width:52px"> lots ` : ''}@ <input id="simExitPx" type="number" step="0.05" value="${tgt.price.toFixed(2)}" onkeydown="if(event.key==='Enter')simExitOk('${l.id}')">
                         <button class="sim-link" onclick="simExitOk('${l.id}')">Exit</button><button class="sim-link" onclick="simExitCancel()">✕</button></span>`
                     : `<button class="sim-exit" title="Hypothetical exit — at the price this leg would have at the current target, or type your own" onclick="simExit('${l.id}')">Exit</button>`;
                 return `<tr class="${off || !l.on ? 'sim-off' : ''} ${exited ? 'sim-exited' : ''}">
@@ -392,10 +392,28 @@
     window.simExitCancel = () => { S.exiting = null; render(); };
     window.simExitOk = id => {
         const l = S.legs.find(x => x.id === id), v = parseFloat(($('simExitPx') || {}).value);
-        if (l && v >= 0) l.exitPx = v;
+        if (l && v >= 0) {
+            const ls = l.lot_size || 1, total = Math.abs(l.qty) / ls;
+            const k = Math.min(total, Math.max(1, parseInt(($('simExitLots') || {}).value) || total));
+            if (k < total) {   // partial exit: split off the exited lots, the rest stays open
+                const part = { ...l, id: Math.random().toString(36).slice(2), qty: Math.sign(l.qty) * k * ls, exitPx: v };
+                l.qty = Math.sign(l.qty) * (total - k) * ls;
+                S.legs.splice(S.legs.indexOf(l) + 1, 0, part);
+            } else l.exitPx = v;
+        }
         S.exiting = null; refreshMargin(); render();
     };
-    window.simUnexit = id => { const l = S.legs.find(x => x.id === id); if (l) l.exitPx = null; refreshMargin(); render(); };
+    window.simUnexit = id => {
+        const l = S.legs.find(x => x.id === id);
+        if (l) {
+            l.exitPx = null;
+            // merge back into the open part of the same leg, if it was split
+            const twin = S.legs.find(x => x !== l && x.exitPx == null && !x.kiteClosed && x.symbol === l.symbol
+                                          && x.entry === l.entry && Math.sign(x.qty) === Math.sign(l.qty));
+            if (twin) { twin.qty += l.qty; S.legs.splice(S.legs.indexOf(l), 1); }
+        }
+        refreshMargin(); render();
+    };
     window.simClear = () => { S.legs = []; S.margin = null; msg(''); render(); };
     window.simLots = (id, v) => { const l = S.legs.find(x => x.id === id); const k = Math.max(1, parseInt(v) || 1); if (l) l.qty = Math.sign(l.qty) * k * (l.lot_size || 1); refreshMargin(); render(); };
     window.simEntry = (id, v) => { const l = S.legs.find(x => x.id === id); if (l && isFinite(+v)) l.entry = +v; render(); };

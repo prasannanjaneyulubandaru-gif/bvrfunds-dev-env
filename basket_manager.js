@@ -42,6 +42,9 @@ function addOrderToBasket(order) {
         basketState.orders.push(order);
         console.log('Added new order to basket');
     }
+    // Keep the basket in deploy order: option buys → futures → option sells (stable inside each group)
+    const _wave = o => /FUT$/.test(o.tradingsymbol) ? 1 : o.transaction_type === 'BUY' ? 0 : 2;
+    basketState.orders = basketState.orders.map((o, i) => [o, i]).sort((x, y) => (_wave(x[0]) - _wave(y[0])) || (x[1] - y[1])).map(x => x[0]);
     
     return true;
 }

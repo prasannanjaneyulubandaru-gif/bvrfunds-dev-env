@@ -234,7 +234,8 @@
                 const q = await post('quote', { symbols: need });
                 out.forEach(o => { if (o.ltp == null && q.legs && q.legs[o.symbol]) o.ltp = q.legs[o.symbol].ltp; });
             }
-            out.sort((x, y) => (x.txn === 'BUY' ? 0 : 1) - (y.txn === 'BUY' ? 0 : 1));   // buys first → margin benefit
+            const wave = o => /FUT$/.test(o.symbol) ? 1 : o.txn === 'BUY' ? 0 : 2;
+            out.sort((x, y) => wave(x) - wave(y));   // option buys → futures → option sells (margin benefit)
             const prod = (document.querySelector('#tp-bulk-product button.active') || {}).dataset?.product || 'NRML';
             const adding = how === 'add' && BM.getCount();
             let label = S.name;

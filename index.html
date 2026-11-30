@@ -555,12 +555,14 @@
         .st-pcol-h { position: sticky; top: 0; z-index: 1; }
         .st-prow { flex-shrink: 0; }
         .st-pcol-h { font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 6px; text-align: center; }
-        .st-prow { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--tp-border-strong); border-left: 3px solid var(--tp-border-strong); border-radius: 7px; background: var(--tp-bg); }
+        .st-prow { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--tp-border-strong); border-left: 4px solid var(--tp-border-strong); border-radius: 10px; background: var(--tp-surface); flex-shrink: 0; }
         .st-prow.st-up { border-left-color: #16a34a; } .st-prow.st-down { border-left-color: #dc2626; } .st-prow.st-flat { border-left-color: #94a3b8; } .st-prow.st-move { border-left-color: #a855f7; }
-        .st-prow .st-rank { width: 28px; font-size: 11px; }
-        .st-pname { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .st-legs-sm span { font-size: 9px !important; padding: 0 4px !important; }
-        .st-prow .st-mbtn { margin: 0; padding: 3px 9px; font-size: 13px; }
+        .st-prow-top { display: flex; align-items: center; gap: 8px; }
+        .st-prow .st-rank { width: auto; font-size: 12px; }
+        .st-pname { font-size: 15px; font-weight: 800; flex: 1; min-width: 0; }
+        .st-prow .st-sub { min-height: 2.9em; margin: 2px 0 6px; }
+        .st-prow .st-mbtn { margin: 0; padding: 5px 12px; font-size: 12px; white-space: nowrap; }
+        .st-pcol { gap: 10px !important; }
         .st-pool-h { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--tp-border); font-size: 15px; }
         .st-pool-h span { font-size: 12px; color: var(--tp-muted); flex: 1; }
         .st-pool-list { overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
@@ -1549,20 +1551,20 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261201d"></script>
-    <script src="basket_manager.js?v=20261201d"></script>
-    <script src="emergency_actions.js?v=20261201d"></script>
-    <script src="login.js?v=20261201d"></script>
-    <script src="server_controls.js?v=20261201d"></script>
-    <script src="manage_positions.js?v=20261201d"></script>
-    <script src="logout_handler.js?v=20261201d"></script>
-    <script src="dashboard.js?v=20261201d"></script>
-    <script src="ticker.js?v=20261201d"></script>
-    <script src="lock.js?v=20261201d"></script>
-    <script src="insights.js?v=20261201d"></script>
-    <script src="simulate.js?v=20261201d"></script>
-    <script src="strategies.js?v=20261201d"></script>
-    <script src="trading_page.js?v=20261201d"></script>  <!-- ★ NEW -->
+    <script src="depth.js?v=20261201e"></script>
+    <script src="basket_manager.js?v=20261201e"></script>
+    <script src="emergency_actions.js?v=20261201e"></script>
+    <script src="login.js?v=20261201e"></script>
+    <script src="server_controls.js?v=20261201e"></script>
+    <script src="manage_positions.js?v=20261201e"></script>
+    <script src="logout_handler.js?v=20261201e"></script>
+    <script src="dashboard.js?v=20261201e"></script>
+    <script src="ticker.js?v=20261201e"></script>
+    <script src="lock.js?v=20261201e"></script>
+    <script src="insights.js?v=20261201e"></script>
+    <script src="simulate.js?v=20261201e"></script>
+    <script src="strategies.js?v=20261201e"></script>
+    <script src="trading_page.js?v=20261201e"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

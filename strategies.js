@@ -273,16 +273,19 @@
             const on = new Set(panel());
             const all = Object.entries(STRATS).map(([k, st], i) => ({ k, st, rank: i + 1 }));
             const col = (title, cls, dirs) => `<div class="st-pcol"><div class="st-pcol-h ${cls}">${title}</div>${all.filter(x => dirs.includes(x.st.dir)).map(({ k, st, rank }) => `
-                    <div class="st-prow st-${st.dir}" title="${st.sub}">
-                        <span class="st-rank">#${rank}</span>
-                        <div class="st-pool-main">
-                            <div class="st-pname">${st.name}${st.dir === 'move' ? ' <span class="st-cat">big move</span>' : ''}</div>
-                            <div class="st-legs st-legs-sm">${preview(k)}</div>
+                    <div class="st-prow st-${st.dir}">
+                        <div class="st-prow-top">
+                            <span class="st-rank">#${rank}</span>
+                            <span class="st-pname">${st.name}</span>
+                            ${st.dir === 'move' ? '<span class="st-dir st-dir-move">⇕ Big move</span>' : ''}
+                            <button class="st-mbtn ${on.has(k) ? '' : 'st-pri'}" data-k="${k}">${on.has(k) ? '✓ On panel' : '+ Add'}</button>
                         </div>
-                        <button class="st-mbtn ${on.has(k) ? '' : 'st-pri'}" data-k="${k}">${on.has(k) ? '✓' : '+'}</button>
+                        <div class="st-tag">${st.tag} · ${st.cat}</div>
+                        <div class="st-sub">${st.sub}</div>
+                        <div class="st-legs">${preview(k)}</div>
                     </div>`).join('')}</div>`;
             pop.innerHTML = `<div class="st-pool" role="dialog">
-                <div class="st-pool-h"><b>Strategy pool</b><span>${all.length} strategies, ranked · ${on.size} on the panel · hover a row for details</span>
+                <div class="st-pool-h"><b>Strategy pool</b><span>${all.length} strategies, ranked · ${on.size} on the panel</span>
                     <button class="st-mbtn st-mx" data-x="1">Close</button></div>
                 <div class="st-pcols">
                     ${col('▼ Bearish', 'st-dir-down', ['down'])}

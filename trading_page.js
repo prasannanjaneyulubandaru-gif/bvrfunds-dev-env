@@ -928,3 +928,26 @@ window.tpBulkSetProduct     = tpBulkSetProduct;
 window.tpShiftStrike        = tpShiftStrike;
 
 console.log('[TradingPage] v2.1 loaded');
+
+// ── Keep each panel's scroll position across live re-renders ──────────────
+// Option chain, strategies and basket are rebuilt every few hundred ms; a rebuild
+// can momentarily shorten the content and snap the panel back to the top.
+// Only the user's own scrolling (wheel / touch / keys / drag) moves the saved position.
+(function () {
+    let userAt = 0;
+    const mark = () => { userAt = Date.now(); };
+    ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach(ev => document.addEventListener(ev, mark, { passive: true, capture: true }));
+    const userRecent = () => Date.now() - userAt < 900;
+    function guard(el) {
+        if (el._keepScroll) return;
+        el._keepScroll = true;
+        el._keep = el.scrollTop;
+        el.addEventListener('scroll', () => { if (userRecent()) el._keep = el.scrollTop; }, { passive: true });
+        const restore = () => { if (!userRecent() && Math.abs(el.scrollTop - el._keep) > 1) el.scrollTop = el._keep; };
+        new MutationObserver(() => { restore(); requestAnimationFrame(restore); })
+            .observe(el, { childList: true, subtree: true });
+    }
+    function scan() { document.querySelectorAll('.tp-panel-scroll, .tp-basket-scroll').forEach(guard); }
+    document.addEventListener('DOMContentLoaded', scan);
+    setInterval(scan, 2000);
+})();

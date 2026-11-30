@@ -26,6 +26,10 @@
             legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         iron_condor: { uses: ['wing', 'hedge'], name: 'Iron Condor', dir: 'flat', tag: 'hedged strangle', sub: 'Sell OTM CE + PE (wings), buy hedges further out — capped loss, wide range',
             legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
+        bull_put: { uses: ['hedge'], name: 'Bull Put Spread', dir: 'up', tag: 'credit · capped loss', sub: 'Sell ATM put, buy a lower put as hedge — profits if the market holds or rises',
+            legs: (a, p) => [['BUY', 'PE', a - p.hedge], ['SELL', 'PE', a]] },
+        bear_call: { uses: ['hedge'], name: 'Bear Call Spread', dir: 'down', tag: 'credit · capped loss', sub: 'Sell ATM call, buy a higher call as hedge — profits if the market holds or falls',
+            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['SELL', 'CE', a]] },
         call_rocket: { name: 'Call Rocket 1×2', dir: 'up', tag: 'breakout · no downside risk', sub: 'Sell 1 ATM call, buy 2 OTM calls at ~half its premium',
             legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
         put_rocket: { name: 'Put Rocket 1×2', dir: 'down', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
@@ -108,11 +112,25 @@
         const S = STRATS[key], a = atm(), lots = TS().lots || 1, BM = window.BasketManager;
         const spec = S.legs(a, params(key));
         if (BM.getCount() && !how) {   // basket has legs: ask whether to combine or start over
-            const m = $('stMsg');
-            if (m) m.innerHTML = `Basket has ${BM.getCount()} leg(s). ${S.name}:
-                <button class="st-mbtn" onclick="stLoad('${key}','add')">Add to basket</button>
-                <button class="st-mbtn" onclick="stLoad('${key}','replace')">Replace</button>
-                <button class="st-mbtn st-mx" onclick="document.getElementById('stMsg').textContent=''">Cancel</button>`;
+            document.getElementById('stPop')?.remove();
+            const pop = document.createElement('div');
+            pop.id = 'stPop'; pop.className = 'st-pop';
+            const close = () => pop.remove();
+            pop.innerHTML = `<div class="st-pop-box" role="dialog">
+                <div class="st-pop-h">${S.name}</div>
+                <div class="st-pop-t">The basket already has ${BM.getCount()} leg(s)${(() => { try { const l = sessionStorage.getItem('bvr_basket_strategy'); return l ? ` (${l})` : ''; } catch (e) { return ''; } })()}.</div>
+                <div class="st-pop-b">
+                    <button class="st-mbtn st-pri" data-h="add">Add to basket</button>
+                    <button class="st-mbtn" data-h="replace">Replace</button>
+                    <button class="st-mbtn st-mx" data-h="">Cancel</button>
+                </div></div>`;
+            pop.addEventListener('click', e => {
+                const b = e.target.closest('button');
+                if (e.target === pop || (b && !b.dataset.h)) return close();
+                if (b) { close(); load(key, b.dataset.h); }
+            });
+            document.addEventListener('keydown', function esc(e) { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } });
+            document.body.appendChild(pop);
             return;
         }
         msg(`Loading ${S.name}…`);

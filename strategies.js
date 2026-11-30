@@ -18,10 +18,10 @@
     //   type: CE / PE / FUT · expiry tag: 'w' = selected expiry, 'm' = monthly (near future's expiry)
     // dir: up = favours a rise, down = favours a fall, flat = range-bound, move = big move either way
     const STRATS = {
-        short_straddle: { name: 'Short Straddle', dir: 'flat', tag: 'naked · max premium', sub: 'Sell ATM CE + ATM PE — unhedged, highest premium and margin',
-            legs: a => [['SELL', 'CE', a], ['SELL', 'PE', a]] },
-        short_strangle: { uses: ['wing'], name: 'Short Strangle', dir: 'flat', tag: 'naked · wider range', sub: 'Sell OTM CE + OTM PE (wings) — unhedged, wider profit zone',
-            legs: (a, p) => [['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
+        short_straddle: { uses: ['hedge'], name: 'Short Straddle', dir: 'flat', tag: 'hedged', sub: 'Sell ATM CE + PE, buy hedges beyond',
+            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
+        short_strangle: { uses: ['wing', 'hedge'], name: 'Short Strangle', dir: 'flat', tag: 'hedged', sub: 'Sell OTM CE + PE, buy hedges further out',
+            legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
         iron_fly: { uses: ['hedge'], name: 'Iron Fly', dir: 'flat', tag: 'hedged straddle', sub: 'Sell ATM CE + PE, buy CE and PE hedges further out — capped loss',
             legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         iron_condor: { uses: ['wing', 'hedge'], name: 'Iron Condor', dir: 'flat', tag: 'hedged strangle', sub: 'Sell OTM CE + PE (wings), buy hedges further out — capped loss, wide range',

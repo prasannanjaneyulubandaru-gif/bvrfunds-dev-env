@@ -18,22 +18,6 @@
     //   type: CE / PE / FUT · expiry tag: 'w' = selected expiry, 'm' = monthly (near future's expiry)
     // dir: up = favours a rise, down = favours a fall, flat = range-bound, move = big move either way
     const STRATS = {
-        short_straddle: { uses: ['hedge'], name: 'Short Straddle', dir: 'flat', tag: 'hedged', sub: 'Sell ATM CE + PE, buy hedges beyond',
-            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
-        short_strangle: { uses: ['wing', 'hedge'], name: 'Short Strangle', dir: 'flat', tag: 'hedged', sub: 'Sell OTM CE + PE, buy hedges further out',
-            legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
-        iron_fly: { uses: ['hedge'], name: 'Iron Fly', dir: 'flat', tag: 'hedged straddle', sub: 'Sell ATM CE + PE, buy CE and PE hedges further out — capped loss',
-            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
-        iron_condor: { uses: ['wing', 'hedge'], name: 'Iron Condor', dir: 'flat', tag: 'hedged strangle', sub: 'Sell OTM CE + PE (wings), buy hedges further out — capped loss, wide range',
-            legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
-        bull_put: { uses: ['hedge'], name: 'Bull Put Spread', dir: 'up', tag: 'credit · capped loss', sub: 'Sell ATM put, buy a lower put as hedge — profits if the market holds or rises',
-            legs: (a, p) => [['BUY', 'PE', a - p.hedge], ['SELL', 'PE', a]] },
-        bear_call: { uses: ['hedge'], name: 'Bear Call Spread', dir: 'down', tag: 'credit · capped loss', sub: 'Sell ATM call, buy a higher call as hedge — profits if the market holds or falls',
-            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['SELL', 'CE', a]] },
-        call_rocket: { name: 'Call Rocket 1×2', dir: 'up', tag: 'breakout · no downside risk', sub: 'Sell 1 ATM call, buy 2 OTM calls at ~half its premium',
-            legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
-        put_rocket: { name: 'Put Rocket 1×2', dir: 'down', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
-            legs: a => [['BUY', 'PE', 'half', 2], ['SELL', 'PE', a]] },
         straddle_calendar: { name: 'Straddle Future Spread', dir: 'move', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
             legs: a => [['BUY', 'CE', a], ['BUY', 'PE', a], ['BUY', 'FUT', null, 1, 'near'], ['SELL', 'FUT', null, 1, 'next']] },
         bull_collar: { name: 'Bull Collar', dir: 'up', tag: 'cost-funded', sub: 'Buy future + ATM put, sell a monthly OTM call (round 500 strike) to fund the put',
@@ -44,6 +28,18 @@
             legs: a => [['BUY', 'PE', a], ['BUY', 'FUT']] },
         bear_shield: { name: 'Bear Shield', dir: 'down', tag: 'capped loss', sub: 'Sell future + buy ATM call (synthetic long put)',
             legs: a => [['BUY', 'CE', a], ['SELL', 'FUT']] },
+        short_straddle: { uses: ['hedge'], name: 'Short Straddle', dir: 'flat', tag: 'hedged', sub: 'Sell ATM CE + PE, buy hedges beyond',
+            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
+        short_strangle: { uses: ['wing', 'hedge'], name: 'Short Strangle', dir: 'flat', tag: 'hedged', sub: 'Sell OTM CE + PE, buy hedges further out',
+            legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
+        bull_put: { uses: ['hedge'], name: 'Bull Put Spread', dir: 'up', tag: 'credit · capped loss', sub: 'Sell ATM put, buy a lower put as hedge — profits if the market holds or rises',
+            legs: (a, p) => [['BUY', 'PE', a - p.hedge], ['SELL', 'PE', a]] },
+        bear_call: { uses: ['hedge'], name: 'Bear Call Spread', dir: 'down', tag: 'credit · capped loss', sub: 'Sell ATM call, buy a higher call as hedge — profits if the market holds or falls',
+            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['SELL', 'CE', a]] },
+        call_rocket: { name: 'Call Rocket 1×2', dir: 'up', tag: 'breakout · no downside risk', sub: 'Sell 1 ATM call, buy 2 OTM calls at ~half its premium',
+            legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
+        put_rocket: { name: 'Put Rocket 1×2', dir: 'down', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
+            legs: a => [['BUY', 'PE', 'half', 2], ['SELL', 'PE', a]] },
     };
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
 

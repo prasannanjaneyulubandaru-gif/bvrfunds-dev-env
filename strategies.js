@@ -34,6 +34,16 @@
             legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
         put_rocket: { name: 'Put Rocket 1×2', dir: 'down', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
             legs: a => [['BUY', 'PE', 'half', 2], ['SELL', 'PE', a]] },
+        straddle_calendar: { name: 'Straddle Future Spread', dir: 'move', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
+            legs: a => [['BUY', 'CE', a], ['BUY', 'PE', a], ['BUY', 'FUT', null, 1, 'near'], ['SELL', 'FUT', null, 1, 'next']] },
+        bull_collar: { name: 'Bull Collar', dir: 'up', tag: 'cost-funded', sub: 'Buy future + ATM put, sell a monthly OTM call (round 500 strike) to fund the put',
+            legs: (a, p) => [['BUY', 'PE', a], ['BUY', 'FUT'], ['SELL', 'CE', p.sk, 1, 'm']] },
+        bear_collar: { name: 'Bear Collar', dir: 'down', tag: 'cost-funded', sub: 'Sell future + buy ATM call, sell a monthly OTM put (round 500 strike) to fund the call',
+            legs: (a, p) => [['BUY', 'CE', a], ['SELL', 'FUT'], ['SELL', 'PE', p.sk, 1, 'm']] },
+        bull_shield: { name: 'Bull Shield', dir: 'up', tag: 'capped loss', sub: 'Buy future + buy ATM put (synthetic long call)',
+            legs: a => [['BUY', 'PE', a], ['BUY', 'FUT']] },
+        bear_shield: { name: 'Bear Shield', dir: 'down', tag: 'capped loss', sub: 'Sell future + buy ATM call (synthetic long put)',
+            legs: a => [['BUY', 'CE', a], ['SELL', 'FUT']] },
     };
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
 

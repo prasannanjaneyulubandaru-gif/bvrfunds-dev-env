@@ -609,7 +609,7 @@ function showTrailSlConfig() {
             <span class="text-xs text-gray-400">or start Auto Trail at</span>
             <input type="time" id="schedTrailAt" value="09:20" min="09:15" max="15:29" class="px-2 py-1 border border-gray-200 rounded text-gray-900 text-sm" />
             <button id="schedTrailBtn" class="btn-primary text-white font-semibold px-3 py-1.5 rounded-lg text-sm flex-1"
-                title="Saves these settings on the server. At that time (next trading day if it has passed) Auto Trail starts using the position's quantity and average price at that moment. You must be logged in (today's token) by then.">⏰ Schedule</button>
+                title="Saves these settings on the server. At that time (next trading day if it has passed) Auto Trail starts with the SL measured from the LTP at that moment. You must be logged in (today's token) by then.">⏰ Schedule</button>
         </div>
         <div class="text-xs text-gray-500 mt-1.5">
             Manual = you move the SL with +/− · Auto = moves on its own · SL-L buffer is ${isLong ? 'below' : 'above'} the trigger. Hover a field for help.

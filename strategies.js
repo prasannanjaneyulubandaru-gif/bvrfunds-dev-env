@@ -97,7 +97,37 @@
         try { const v = JSON.parse(localStorage.getItem(PANEL_KEY)); if (Array.isArray(v)) return v.filter(k => STRATS[k]); } catch (e) { /* */ }
         return DEFAULT_PANEL.slice();
     }
-    function setPanel(list) { try { localStorage.setItem(PANEL_KEY, JSON.stringify(list)); } catch (e) { /* */ } render(); }
+    function setPanel(list) { try { localStorage.setItem(PANEL_KEY, JSON.stringify(list)); } catch (e) { /* */ } savePref('strat_panel', list); render(); }
+
+    // ── Server sync: the panel and the distances follow you across devices ──
+    function savePref(key, value) {
+        if (!uid()) return;
+        fetch(`${API}/api/prefs`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() },
+            body: JSON.stringify({ key, value }) }).catch(() => {});
+    }
+    function allParams() {
+        const out = {};
+        try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i);
+            if (k && k.startsWith('bvr_strat2_')) out[k] = JSON.parse(localStorage.getItem(k)); } } catch (e) { /* */ }
+        return out;
+    }
+    let _synced = false;
+    async function syncPrefs() {
+        if (_synced || !uid()) return;
+        try {
+            const d = await fetch(`${API}/api/prefs`, { headers: { 'X-User-ID': uid() } }).then(r => r.json());
+            if (!d.success) return;
+            _synced = true;
+            const p = d.prefs || {};
+            if (Array.isArray(p.strat_panel)) localStorage.setItem(PANEL_KEY, JSON.stringify(p.strat_panel));
+            else { let local = null; try { local = JSON.parse(localStorage.getItem(PANEL_KEY)); } catch (e) { /* */ }
+                   if (Array.isArray(local)) savePref('strat_panel', local); }   // first device: upload what it has
+            if (p.strat_params && typeof p.strat_params === 'object')
+                Object.entries(p.strat_params).forEach(([k, v]) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } });
+            else if (Object.keys(allParams()).length) savePref('strat_params', allParams());
+            render();
+        } catch (e) { /* offline: keep local */ }
+    }
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
 
     // Distances are kept per strategy and per index (e.g. collar wing ≠ strangle wing)
@@ -117,6 +147,7 @@
         const p = params(k);
         p[field] = Math.max(STEP[inst()], Math.round((+v || 0) / STEP[inst()]) * STEP[inst()]);
         try { localStorage.setItem(`bvr_strat2_${inst()}_${k}`, JSON.stringify(p)); } catch (e) { /* */ }
+        savePref('strat_params', allParams());
         render();
     }
     function spot() { const d = TS().optionChainData; return d && ((TS().ltpMap || {})[IDX_TOKEN[inst()]] || d.spot); }
@@ -136,6 +167,7 @@
     function render() {
         const box = $('tp-strategies-body');
         if (!box) return;
+        if (!_synced) syncPrefs();
         if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // don't wipe while typing
         const keepMsg = ($('stMsg') || {}).innerHTML || '';
         const i = inst(), d = TS().optionChainData;

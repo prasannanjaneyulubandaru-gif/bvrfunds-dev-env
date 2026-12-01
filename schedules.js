@@ -1,6 +1,6 @@
-// Schedules page — place a strategy automatically at a time or when the index crosses a level.
-// Strikes are resolved on the server when the schedule fires (ATM at that moment + these distances).
-// Schedules last for today only.
+// Schedules page — enter a strategy automatically (time / index level / index range) and optionally
+// exit it automatically (time and/or index leaving a range, e.g. the breakevens).
+// Strikes are resolved on the server when the entry fires. A schedule is for one trading day.
 (function () {
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const $ = id => document.getElementById(id);
@@ -11,9 +11,12 @@
     const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 } };
     const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM' };
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
-    const S = { index: 'NIFTY', key: null, params: {}, expiries: [], timer: null, pv: null };
+    const S = { index: 'NIFTY', key: null, params: {}, spot: null };
     const pool = () => window.STRAT_POOL || {};
-    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const seg = (id, opts, on) => `<div class="sc-seg" id="${id}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === on ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const segVal = id => ($(id).querySelector('.on') || {}).dataset?.v;
+    const dayTxt = iso => new Date(iso + 'T00:00:00+05:30').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 
     function relLegs() {
         const st = pool()[S.key];
@@ -22,59 +25,74 @@
         return st.legs(0, p).map(([side, type, k, mult, tag]) => [side, type, k == null ? null : k, mult || 1, tag || '']);
     }
     function form() {
-        return {
-            index: S.index, expiry: $('scExp').value, lots: +$('scLots').value || 1,
-            product: $('scProd').value, name: (pool()[S.key] || {}).name, legs: relLegs(), params: S.params,
-        };
+        return { index: S.index, expiry: $('scExp').value, lots: +$('scLots').value || 1, product: $('scProd').value,
+                 name: (pool()[S.key] || {}).name, legs: relLegs(), params: S.params };
     }
 
     function render() {
         const box = $('schedulesPage');
-        if (!box || box.dataset.built) return;
-        box.dataset.built = '1';
-        const groups = [['down', 'Bearish'], ['flat', 'Neutral'], ['move', 'Big move'], ['up', 'Bullish']];
+        if (!box || box.dataset.built === '2') return;
+        box.dataset.built = '2';
         box.innerHTML = `
-        <div class="sc-head"><div><h2 class="text-lg font-bold">Schedules</h2>
-            <div class="text-xs text-gray-400">Place a strategy automatically at a time, or when the index crosses a level. Today only — anything not fired by 15:30 expires.</div></div></div>
+        <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
+            <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-grid">
           <div class="sc-card">
             <div class="sc-row"><label>Strategy</label><button id="scStrat" class="sc-pick" type="button"></button></div>
             <div id="scDesc" class="sc-desc"></div>
-            <div class="sc-row"><label>Index</label><div class="sc-seg" id="scIdx"><button data-i="NIFTY" class="on">NIFTY</button><button data-i="BANKNIFTY">BANKNIFTY</button></div>
+            <div class="sc-row"><label>Index</label>${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
                 <label>Expiry</label><select id="scExp"></select></div>
             <div class="sc-row"><label>Lots</label><input id="scLots" type="number" min="1" value="1" style="width:70px">
                 <label>Product</label><select id="scProd"><option>NRML</option><option>MIS</option></select></div>
             <div class="sc-row" id="scParams"></div>
-            <div class="sc-sep"></div>
-            <div class="sc-row"><label>Trigger</label>
-                <div class="sc-seg" id="scTrig"><button data-t="time" class="on">At a time</button><button data-t="price">At index price</button></div></div>
+
+            <div class="sc-sec">Entry</div>
+            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price']], 'time')}</div>
             <div class="sc-row" id="scTimeRow"><label>Time</label><input id="scAt" type="time" min="09:15" max="15:29" value="09:20"></div>
-            <div class="sc-row hidden" id="scPriceRow"><label>When ${'<span id="scIdxName">NIFTY</span>'}</label>
-                <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option></select>
-                <input id="scLevel" type="number" step="5" style="width:110px"><span id="scSpot" class="text-xs text-gray-400"></span></div>
-            <div class="sc-sep"></div>
-            <div class="sc-row"><label><input type="checkbox" id="scTrail"> Start Auto Trail on each leg after it fills</label></div>
-            <div class="sc-row hidden" id="scTrailRow">
+            <div class="sc-row hidden" id="scPriceRow"><label>When <span class="scIdxName">NIFTY</span></label>
+                <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option><option value="between">is between</option></select>
+                <input id="scLevel" type="number" step="5" style="width:110px">
+                <span id="scHighWrap" class="hidden">and <input id="scHigh" type="number" step="5" style="width:110px"></span>
+                <span class="scNow text-xs text-gray-400"></span></div>
+
+            <div class="sc-sec">Exit <span class="text-gray-500 font-normal">(optional — leave both off to manage it yourself)</span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExAtOn"> At time</label>
+                <input id="scExAt" type="time" min="09:15" max="15:29" value="15:15" disabled></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExRngOn"> If <span class="scIdxName">NIFTY</span> goes outside</label>
+                <select id="scExRng" disabled><option value="breakeven">the breakevens (from actual fills)</option><option value="custom">my own range</option></select>
+                <span id="scExCustom" class="hidden"><input id="scExLo" type="number" step="5" placeholder="low" style="width:100px"> –
+                    <input id="scExHi" type="number" step="5" placeholder="high" style="width:100px"></span></div>
+
+            <div class="sc-sec">Trailing</div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scTrail" checked> Auto Trail every leg after it fills</label>
+                <label class="sc-chk"><input type="checkbox" id="scTrailHedge"> include hedges (option buys)</label></div>
+            <div class="sc-row" id="scTrailRow">
                 <label>Points</label><input id="scTp" type="number" min="1" value="40" style="width:80px">
                 <label>Step %</label><input id="scTs" type="number" min="10" max="200" value="50" style="width:70px">
                 <label>SL</label><select id="scSl"><option value="SL-M">SL-M</option><option value="SL">SL-L</option></select></div>
+
             <button id="scGo" class="sc-go">🗓️ Schedule</button>
             <div id="scMsg" class="text-xs mt-2"></div>
           </div>
           <div class="sc-card">
-            <div class="sc-title">If it fired now</div>
+            <div class="sc-title">If it entered now</div>
             <div id="scPreview" class="text-sm text-gray-400">…</div>
           </div>
         </div>
-        <div class="sc-card mt-3"><div class="sc-title">Today's schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>`;
+        <div class="sc-card mt-3"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>`;
 
+        const segClick = (id, fn) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
+            [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); };
         $('scStrat').onclick = picker;
-        $('scIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.index = b.dataset.i;
-            [...$('scIdx').children].forEach(x => x.classList.toggle('on', x === b)); $('scIdxName').textContent = S.index; S.params = {}; paramsUi(); loadExpiries(); };
-        $('scTrig').onclick = e => { const b = e.target.closest('button'); if (!b) return;
-            [...$('scTrig').children].forEach(x => x.classList.toggle('on', x === b));
-            $('scTimeRow').classList.toggle('hidden', b.dataset.t !== 'time'); $('scPriceRow').classList.toggle('hidden', b.dataset.t !== 'price'); };
-        $('scTrail').onchange = () => $('scTrailRow').classList.toggle('hidden', !$('scTrail').checked);
+        segClick('scIdx', v => { S.index = v; document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); S.params = {}; paramsUi(); loadExpiries(); });
+        segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price'); });
+        $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
+        $('scExAtOn').onchange = () => { $('scExAt').disabled = !$('scExAtOn').checked; };
+        $('scExRngOn').onchange = () => { $('scExRng').disabled = !$('scExRngOn').checked; custom(); };
+        const custom = () => $('scExCustom').classList.toggle('hidden', !($('scExRngOn').checked && $('scExRng').value === 'custom'));
+        $('scExRng').onchange = custom;
+        const trailUi = () => { const on = $('scTrail').checked; $('scTrailRow').classList.toggle('sc-dim', !on); $('scTrailHedge').disabled = !on; };
+        $('scTrail').onchange = trailUi;
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = submit;
         S.key = S.key || Object.keys(pool())[0];
@@ -87,11 +105,12 @@
         const rank = Object.keys(pool()).indexOf(S.key) + 1;
         $('scStrat').innerHTML = st.name ? `<span class="st-rank">#${rank}</span> <b>${esc(st.name)}</b>
             <span class="st-dir st-dir-${st.dir}">${DIR[st.dir]}</span><span class="sc-pick-ch">Change ▾</span>` : 'Choose a strategy';
-        $('scDesc').innerHTML = st.name ? `<span class="st-dir st-dir-${st.dir}">${DIR[st.dir]}</span> ${esc(st.sub)}` : '';
+        $('scDesc').textContent = st.sub || '';
         const uses = (st.uses || []).filter(f => f !== 'sk');
         $('scParams').innerHTML = uses.length ? uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[S.index]}" min="${STEP[S.index]}"
-            value="${S.params[f] || DEFP[S.index][f]}" data-f="${f}" style="width:90px">`).join('') : '<span class="text-xs text-gray-500">No settings for this strategy.</span>';
+            value="${S.params[f] || DEFP[S.index][f]}" data-f="${f}" style="width:90px">`).join('') : '';
         $('scParams').querySelectorAll('input').forEach(i => i.onchange = () => { S.params[i.dataset.f] = Math.round(+i.value / STEP[S.index]) * STEP[S.index]; preview(); });
+        preview();
     }
 
     async function loadExpiries() {
@@ -99,73 +118,98 @@
             const d = await call('simulate/strikes', 'POST', { instrument: S.index });
             if (!d.success) throw new Error(d.error);
             $('scExp').innerHTML = d.expiries.slice(0, 8).map(e => `<option>${e}</option>`).join('');
-            $('scSpot').textContent = d.spot ? `now ${(+d.spot).toFixed(2)}` : '';
-            if (!$('scLevel').value && d.spot) $('scLevel').value = Math.round(d.spot / 5) * 5;
+            S.spot = d.spot;
+            document.querySelectorAll('.scNow').forEach(e => e.textContent = d.spot ? `now ${(+d.spot).toFixed(2)}` : '');
+            if (d.spot) { const r = Math.round(d.spot / 5) * 5; $('scLevel').value = r; $('scHigh').value = r + 100; }
         } catch (e) { $('scPreview').textContent = 'Could not load expiries: ' + e.message; }
         preview();
     }
 
-    async function preview() {
+    function preview() {
         clearTimeout(S.pvT);
         S.pvT = setTimeout(async () => {
-            if (!$('scExp').value) return;
+            if (!$('scExp') || !$('scExp').value) return;
             $('scPreview').innerHTML = '<span class="text-gray-500">Working out legs and margin…</span>';
             try {
                 const d = await call('schedules/preview', 'POST', form());
                 if (!d.success) throw new Error(d.error);
                 const f = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+                const be = d.breakevens || [];
                 $('scPreview').innerHTML = `
-                    <div class="text-xs text-gray-400 mb-2">${S.index} ${(+d.spot).toFixed(2)} · ATM ${d.atm} · strikes are re-worked from the ATM when it fires</div>
+                    <div class="text-xs text-gray-400 mb-2">${S.index} ${(+d.spot).toFixed(2)} · ATM ${d.atm} · strikes are re-worked from the ATM when it enters</div>
                     ${d.orders.map(o => `<div class="sc-leg"><span class="${o.transaction_type === 'BUY' ? 'st-b' : 'st-s'}">${o.transaction_type === 'BUY' ? 'B' : 'S'}</span>
-                        ${esc(o.tradingsymbol)} <span class="text-gray-500">× ${o.lots} lot</span></div>`).join('')}
+                        ${esc(o.tradingsymbol)} <span class="text-gray-500">× ${o.lots} lot</span>${o.hedge ? ' <span class="sc-hedge">hedge</span>' : ''}</div>`).join('')}
                     <div class="sc-margin"><div>Required <b>${f(d.required)}</b></div><div>Available <b>${f(d.available)}</b></div>
-                        <div class="${d.sufficient ? 'text-green-400' : 'text-red-400'}">${d.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</div></div>`;
+                        <div class="${d.sufficient ? 'text-green-400' : 'text-red-400'}">${d.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</div></div>
+                    <div class="text-xs text-gray-400 mt-2">Breakevens at today's prices: <b class="text-gray-200">${be[0] != null ? Math.round(be[0]) : '—'}</b> / <b class="text-gray-200">${be[1] != null ? Math.round(be[1]) : '—'}</b>
+                        · real ones are taken from the actual fills.</div>
+                    <div class="text-xs text-gray-500 mt-1">This schedule is for <b>${dayTxt(d.day)}</b>.</div>`;
             } catch (e) { $('scPreview').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
         }, 250);
     }
 
     async function submit() {
-        const kind = $('scTrig').querySelector('.on').dataset.t;
         const body = form();
-        body.trigger = kind === 'time' ? { kind, at: $('scAt').value } : { kind, op: $('scOp').value, level: +$('scLevel').value };
-        if ($('scTrail').checked) body.trail = { trail_points: +$('scTp').value, trail_step_percent: +$('scTs').value,
-            sl_order_type: $('scSl').value, buffer_percent: 0.005, market_protection: -1 };
-        const msg = $('scMsg');
-        const when = kind === 'time' ? `at ${body.trigger.at}` : `when ${S.index} is ${body.trigger.op === 'gte' ? 'at or above' : 'at or below'} ${body.trigger.level}`;
-        if (!confirm(`Schedule ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}?\n\nOrders will be placed automatically at MARKET when it fires.`)) return;
+        const kind = segVal('scTrig');
+        if (kind === 'time') body.trigger = { kind, at: $('scAt').value };
+        else if ($('scOp').value === 'between') body.trigger = { kind, op: 'between', low: +$('scLevel').value, high: +$('scHigh').value };
+        else body.trigger = { kind, op: $('scOp').value, level: +$('scLevel').value };
+        body.exit = {};
+        if ($('scExAtOn').checked) body.exit.at = $('scExAt').value;
+        if ($('scExRngOn').checked) {
+            body.exit.range = $('scExRng').value;
+            if (body.exit.range === 'custom') { body.exit.low = $('scExLo').value || null; body.exit.high = $('scExHi').value || null; }
+        }
+        body.trail = $('scTrail').checked ? { on: true, hedges: $('scTrailHedge').checked, trail_points: +$('scTp').value,
+            trail_step_percent: +$('scTs').value, sl_order_type: $('scSl').value, buffer_percent: 0.005, market_protection: -1 } : { on: false };
+        const t = body.trigger;
+        const when = t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
+            : `when ${S.index} is ${t.op === 'gte' ? 'at or above' : 'at or below'} ${t.level}`;
+        const ex = [body.exit.at && `at ${body.exit.at}`, body.exit.range && (body.exit.range === 'breakeven' ? 'outside the breakevens' : `outside ${body.exit.low || '—'}–${body.exit.high || '—'}`)].filter(Boolean).join(' or ');
+        if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
+            `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n\nOrders are placed automatically at MARKET.`)) return;
         try {
             const d = await call('schedules', 'POST', body);
             if (!d.success) throw new Error(d.error);
-            msg.innerHTML = `<span class="text-green-400">✓ Scheduled ${esc(body.name)} ${esc(when)}</span>`;
+            $('scMsg').innerHTML = `<span class="text-green-400">✓ Scheduled ${esc(body.name)} ${esc(when)}${ex ? ' · exit ' + esc(ex) : ''}</span>`;
             list(d.schedules);
-        } catch (e) { msg.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+        } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
 
     function list(items) {
         const el = $('scList');
         if (!el) return;
         if (!items || !items.length) { el.innerHTML = 'None yet.'; return; }
-        const trig = t => t.kind === 'time' ? `⏰ ${t.at}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
-        const badge = { pending: 'sc-b-p', firing: 'sc-b-f', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
+        const trig = t => t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
+        const exitTxt = (x, r) => !x ? 'manual exit' : [x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
+            x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`].filter(Boolean).join(' · ');
+        const badge = { pending: 'sc-b-p', firing: 'sc-b-f', open: 'sc-b-o', closing: 'sc-b-f', closed: 'sc-b-d', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
+        const label = { open: 'open · watching exit' };
         el.innerHTML = items.slice().reverse().map(s => `<div class="sc-item">
-            <div><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.expiry} · ${s.lots} lot · ${s.product}</span>
-                ${s.trail ? `<span class="text-gray-400">· trail ${s.trail.trail_points} pts</span>` : ''}</div>
-            <div class="sc-item-r"><span>${trig(s.trigger)}${s.last_price && s.status === 'pending' ? ` <span class="text-gray-500">(now ${(+s.last_price).toFixed(1)})</span>` : ''}</span>
-                <span class="sc-badge ${badge[s.status] || ''}">${s.status}</span>
-                ${s.status === 'pending' ? `<button class="sc-x" onclick="scCancel('${s.id}')">Cancel</button>` : ''}</div>
+            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.expiry} · ${s.lots} lot · ${s.product} · ${dayTxt(s.day)}</span>
+                <span class="sc-badge ${badge[s.status] || ''}">${label[s.status] || s.status}</span>
+                ${['pending', 'open'].includes(s.status) ? `<button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">Cancel</button>` : ''}</div>
+            <div class="sc-item-r">Entry ${trig(s.trigger)} → Exit ${exitTxt(s.exit, s.result)} · Trail ${s.trail && s.trail.on ? `${s.trail.trail_points} pts${s.trail.hedges ? ' +hedges' : ''}` : 'off'}
+                ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
-                `ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}<br>` +
+                `Entered at ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}<br>` +
                 (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · ')}</div>` : ''}
+            ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}</div>` : ''}
+            ${s.note ? `<div class="sc-res">${esc(s.note)}</div>` : ''}
         </div>`).join('');
     }
     async function refresh() { try { const d = await call('schedules'); if (d.success) list(d.schedules); } catch (e) { /* */ } }
-    window.scCancel = async id => { if (!confirm('Cancel this schedule?')) return; const d = await call('schedules', 'DELETE', { id }); if (d.success) list(d.schedules); };
+    window.scCancel = async (id, st) => {
+        if (!confirm(st === 'open' ? 'Stop watching the exit? The positions stay open and you manage them yourself.' : 'Cancel this schedule?')) return;
+        const d = await call('schedules', 'DELETE', { id }); if (d.success) list(d.schedules);
+    };
 
     function picker() {
         document.getElementById('scPickPop')?.remove();
         const pop = document.createElement('div');
         pop.id = 'scPickPop'; pop.className = 'st-pop';
-        let tab = (pool()[S.key] || {}).dir === 'up' ? 'up' : (pool()[S.key] || {}).dir === 'down' ? 'down' : 'flat';
+        const cur = (pool()[S.key] || {}).dir;
+        let tab = cur === 'up' ? 'up' : cur === 'down' ? 'down' : 'flat';
         const all = Object.entries(pool()).map(([k, st], i) => ({ k, st, rank: i + 1 }));
         const col = (title, cls, dirs, t) => `<div class="st-pcol" data-col="${t}"><div class="st-pcol-h ${cls}" data-tab="${t}">${title}</div>${
             all.filter(x => dirs.includes(x.st.dir)).map(({ k, st, rank }) => `
@@ -194,7 +238,7 @@
             const b = e.target.closest('button');
             if (e.target === pop || (b && b.dataset.x)) return pop.remove();
             const row = e.target.closest('.sc-prow');
-            if (row) { S.key = row.dataset.k; S.params = {}; pop.remove(); paramsUi(); preview(); }
+            if (row) { S.key = row.dataset.k; S.params = {}; pop.remove(); paramsUi(); }
         });
         document.addEventListener('keydown', function esc_(e) { if (e.key === 'Escape') { pop.remove(); document.removeEventListener('keydown', esc_); } });
         document.body.appendChild(pop);
@@ -204,7 +248,7 @@
         render();
         refresh();
         clearInterval(S.timer);
-        S.timer = setInterval(() => { if (!$('schedulesPage').classList.contains('hidden')) { refresh(); } }, 5000);
+        S.timer = setInterval(() => { if (!$('schedulesPage').classList.contains('hidden')) refresh(); }, 5000);
         clearInterval(S.pvTimer);
         S.pvTimer = setInterval(() => { if (!$('schedulesPage').classList.contains('hidden')) preview(); }, 30000);
     };

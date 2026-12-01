@@ -78,7 +78,8 @@ function showPage(page) {
         'shortStraddlePage',
         'tradingPage',
         'insightsPage',
-        'simulatePage'
+        'simulatePage',
+        'schedulesPage'
     ];
 
     allPageIds.forEach(p => {
@@ -94,7 +95,8 @@ function showPage(page) {
         'short-straddle':   'shortStraddlePage',
         'trading':          'tradingPage',
         'insights':         'insightsPage',
-        'simulate':         'simulatePage'
+        'simulate':         'simulatePage',
+        'schedules':        'schedulesPage'
     };
 
     const targetId = pageMap[page];
@@ -105,6 +107,8 @@ function showPage(page) {
     } else {
         console.error('Unknown page:', page);
     }
+
+    if (page === 'schedules' && typeof initSchedules === 'function') initSchedules();
 
     if (page === 'manage-positions' && typeof loadPositions === 'function') {
         setTimeout(() => loadPositions(), 100);

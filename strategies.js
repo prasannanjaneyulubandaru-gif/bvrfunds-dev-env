@@ -313,6 +313,7 @@
     }
     window.stPool = pool;
     window.stUnpin = k => setPanel(panel().filter(x => x !== k));
+    window.STRAT_POOL = STRATS;   // shared with the Schedules page
     window.stLoad = load;
     window.stSetParam = saveParam;
     window.renderStrategies = render;

@@ -38,8 +38,7 @@
             <div class="text-xs text-gray-400">Place a strategy automatically at a time, or when the index crosses a level. Today only — anything not fired by 15:30 expires.</div></div></div>
         <div class="sc-grid">
           <div class="sc-card">
-            <div class="sc-row"><label>Strategy</label><select id="scStrat">${groups.map(([d, g]) => `<optgroup label="${g}">${
-                Object.entries(pool()).filter(([, s]) => s.dir === d).map(([k, s]) => `<option value="${k}">${esc(s.name)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+            <div class="sc-row"><label>Strategy</label><button id="scStrat" class="sc-pick" type="button"></button></div>
             <div id="scDesc" class="sc-desc"></div>
             <div class="sc-row"><label>Index</label><div class="sc-seg" id="scIdx"><button data-i="NIFTY" class="on">NIFTY</button><button data-i="BANKNIFTY">BANKNIFTY</button></div>
                 <label>Expiry</label><select id="scExp"></select></div>
@@ -69,7 +68,7 @@
         </div>
         <div class="sc-card mt-3"><div class="sc-title">Today's schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>`;
 
-        $('scStrat').onchange = () => { S.key = $('scStrat').value; S.params = {}; paramsUi(); preview(); };
+        $('scStrat').onclick = picker;
         $('scIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.index = b.dataset.i;
             [...$('scIdx').children].forEach(x => x.classList.toggle('on', x === b)); $('scIdxName').textContent = S.index; S.params = {}; paramsUi(); loadExpiries(); };
         $('scTrig').onclick = e => { const b = e.target.closest('button'); if (!b) return;
@@ -78,13 +77,16 @@
         $('scTrail').onchange = () => $('scTrailRow').classList.toggle('hidden', !$('scTrail').checked);
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = submit;
-        S.key = $('scStrat').value;
+        S.key = S.key || Object.keys(pool())[0];
         paramsUi();
         loadExpiries();
     }
 
     function paramsUi() {
         const st = pool()[S.key] || {};
+        const rank = Object.keys(pool()).indexOf(S.key) + 1;
+        $('scStrat').innerHTML = st.name ? `<span class="st-rank">#${rank}</span> <b>${esc(st.name)}</b>
+            <span class="st-dir st-dir-${st.dir}">${DIR[st.dir]}</span><span class="sc-pick-ch">Change ▾</span>` : 'Choose a strategy';
         $('scDesc').innerHTML = st.name ? `<span class="st-dir st-dir-${st.dir}">${DIR[st.dir]}</span> ${esc(st.sub)}` : '';
         const uses = (st.uses || []).filter(f => f !== 'sk');
         $('scParams').innerHTML = uses.length ? uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[S.index]}" min="${STEP[S.index]}"
@@ -158,6 +160,45 @@
     }
     async function refresh() { try { const d = await call('schedules'); if (d.success) list(d.schedules); } catch (e) { /* */ } }
     window.scCancel = async id => { if (!confirm('Cancel this schedule?')) return; const d = await call('schedules', 'DELETE', { id }); if (d.success) list(d.schedules); };
+
+    function picker() {
+        document.getElementById('scPickPop')?.remove();
+        const pop = document.createElement('div');
+        pop.id = 'scPickPop'; pop.className = 'st-pop';
+        let tab = (pool()[S.key] || {}).dir === 'up' ? 'up' : (pool()[S.key] || {}).dir === 'down' ? 'down' : 'flat';
+        const all = Object.entries(pool()).map(([k, st], i) => ({ k, st, rank: i + 1 }));
+        const col = (title, cls, dirs, t) => `<div class="st-pcol" data-col="${t}"><div class="st-pcol-h ${cls}" data-tab="${t}">${title}</div>${
+            all.filter(x => dirs.includes(x.st.dir)).map(({ k, st, rank }) => `
+            <div class="st-prow st-${st.dir} sc-prow${k === S.key ? ' sc-on' : ''}" data-k="${k}" role="button" tabindex="0">
+                <div class="st-prow-top"><span class="st-rank">#${rank}</span><span class="st-pname">${esc(st.name)}</span>
+                    ${st.dir === 'move' ? '<span class="st-dir st-dir-move">⇕ Big move</span>' : ''}${k === S.key ? '<span class="sc-sel">✓ Selected</span>' : ''}</div>
+                <div class="st-tag">${esc(st.tag)} · ${esc(st.cat)}</div>
+                <div class="st-sub">${esc(st.sub)}</div>
+            </div>`).join('')}</div>`;
+        const draw = () => {
+            pop.innerHTML = `<div class="st-pool" role="dialog">
+                <div class="st-pool-h"><b>Choose a strategy to schedule</b><span>${all.length} strategies, ranked</span>
+                    <button class="st-mbtn st-mx" data-x="1">Close</button></div>
+                <div class="st-mtabs">${[['down', '▼ Bearish', 'st-dir-down'], ['flat', '◆ Neutral', 'st-dir-flat'], ['up', '▲ Bullish', 'st-dir-up']]
+                    .map(([d, l, c]) => `<div class="st-pcol-h ${c}${tab === d ? ' on' : ''}" data-tab="${d}">${l}</div>`).join('')}</div>
+                <div class="st-pcols" data-tab="${tab}">
+                    ${col('▼ Bearish', 'st-dir-down', ['down'], 'down')}
+                    ${col('◆ Neutral', 'st-dir-flat', ['flat', 'move'], 'flat')}
+                    ${col('▲ Bullish', 'st-dir-up', ['up'], 'up')}
+                </div></div>`;
+        };
+        draw();
+        pop.addEventListener('click', e => {
+            const h = e.target.closest('.st-pcol-h');
+            if (h) { tab = h.dataset.tab; draw(); return; }
+            const b = e.target.closest('button');
+            if (e.target === pop || (b && b.dataset.x)) return pop.remove();
+            const row = e.target.closest('.sc-prow');
+            if (row) { S.key = row.dataset.k; S.params = {}; pop.remove(); paramsUi(); preview(); }
+        });
+        document.addEventListener('keydown', function esc_(e) { if (e.key === 'Escape') { pop.remove(); document.removeEventListener('keydown', esc_); } });
+        document.body.appendChild(pop);
+    }
 
     window.initSchedules = () => {
         render();

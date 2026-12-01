@@ -582,6 +582,14 @@
         .sched-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(37,99,235,.18); color: var(--text-primary); font-family: ui-monospace, monospace; font-size: 11px; }
         .sched-chip input { background: transparent; border: 1px solid rgba(147,197,253,.4); border-radius: 4px; color: inherit; font: inherit; padding: 0 3px; }
         .sched-chip button { background: none; border: none; color: #f87171; cursor: pointer; }
+        .sc-pick { display: inline-flex; align-items: center; gap: 10px; min-width: 360px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--input-bg, #0f1b2d); color: var(--text-primary); font-size: 14px; text-align: left; }
+        .sc-pick:hover { border-color: #14b8a6; }
+        .sc-pick .st-rank { color: var(--text-secondary); font-weight: 800; font-size: 12px; }
+        .sc-pick-ch { margin-left: auto; color: #14b8a6; font-size: 12px; font-weight: 700; }
+        .sc-prow { cursor: pointer; transition: border-color .1s, transform .1s; }
+        .sc-prow:hover { border-color: #14b8a6; transform: translateY(-1px); }
+        .sc-prow.sc-on { border-color: #14b8a6; box-shadow: 0 0 0 1px #14b8a6 inset; }
+        .sc-sel { margin-left: auto; color: #14b8a6; font-size: 12px; font-weight: 800; }
         /* Schedules page */
         #schedulesPage { color: var(--text-primary); }
         .sc-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin-top: 10px; }
@@ -591,7 +599,6 @@
         .sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: 13px; }
         .sc-row > label { color: var(--text-secondary); font-weight: 600; }
         .sc-row select, .sc-row input[type=number], .sc-row input[type=time] { background: var(--input-bg, #0f1b2d); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
-        .sc-row select#scStrat { min-width: 260px; }
         .sc-desc { font-size: 12px; color: var(--text-secondary); margin: -2px 0 6px; }
         .sc-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
         .sc-seg button { padding: 5px 12px; font-weight: 700; color: var(--text-secondary); background: transparent; }
@@ -1605,21 +1612,21 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261201j"></script>
-    <script src="basket_manager.js?v=20261201j"></script>
-    <script src="emergency_actions.js?v=20261201j"></script>
-    <script src="login.js?v=20261201j"></script>
-    <script src="server_controls.js?v=20261201j"></script>
-    <script src="manage_positions.js?v=20261201j"></script>
-    <script src="logout_handler.js?v=20261201j"></script>
-    <script src="dashboard.js?v=20261201j"></script>
-    <script src="ticker.js?v=20261201j"></script>
-    <script src="lock.js?v=20261201j"></script>
-    <script src="insights.js?v=20261201j"></script>
-    <script src="simulate.js?v=20261201j"></script>
-    <script src="schedules.js?v=20261201j"></script>
-    <script src="strategies.js?v=20261201j"></script>
-    <script src="trading_page.js?v=20261201j"></script>  <!-- ★ NEW -->
+    <script src="depth.js?v=20261201k"></script>
+    <script src="basket_manager.js?v=20261201k"></script>
+    <script src="emergency_actions.js?v=20261201k"></script>
+    <script src="login.js?v=20261201k"></script>
+    <script src="server_controls.js?v=20261201k"></script>
+    <script src="manage_positions.js?v=20261201k"></script>
+    <script src="logout_handler.js?v=20261201k"></script>
+    <script src="dashboard.js?v=20261201k"></script>
+    <script src="ticker.js?v=20261201k"></script>
+    <script src="lock.js?v=20261201k"></script>
+    <script src="insights.js?v=20261201k"></script>
+    <script src="simulate.js?v=20261201k"></script>
+    <script src="schedules.js?v=20261201k"></script>
+    <script src="strategies.js?v=20261201k"></script>
+    <script src="trading_page.js?v=20261201k"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

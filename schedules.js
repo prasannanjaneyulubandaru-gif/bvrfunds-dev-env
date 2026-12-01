@@ -31,55 +31,54 @@
 
     function render() {
         const box = $('schedulesPage');
-        if (!box || box.dataset.built === '2') return;
-        box.dataset.built = '2';
+        if (!box || box.dataset.built === '3') return;
+        box.dataset.built = '3';
         box.innerHTML = `
         <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
-        <div class="sc-grid">
-          <div class="sc-card">
-            <div class="sc-row"><label>Strategy</label><button id="scStrat" class="sc-pick" type="button"></button></div>
+        <div class="sc-card sc-mt">
+            <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>
+                ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
+                <label>Expiry</label><select id="scExp"></select>
+                <label>Lots</label><input id="scLots" type="number" min="1" value="1" style="width:64px">
+                <label>Product</label><select id="scProd"><option>NRML</option><option>MIS</option></select>
+                <span id="scParams" class="sc-inline"></span></div>
             <div id="scDesc" class="sc-desc"></div>
-            <div class="sc-row"><label>Index</label>${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
-                <label>Expiry</label><select id="scExp"></select></div>
-            <div class="sc-row"><label>Lots</label><input id="scLots" type="number" min="1" value="1" style="width:70px">
-                <label>Product</label><select id="scProd"><option>NRML</option><option>MIS</option></select></div>
-            <div class="sc-row" id="scParams"></div>
-
-            <div class="sc-sec">Entry</div>
+            <div id="scPreview" class="sc-pv">…</div>
+        </div>
+        <div class="sc-two">
+          <div class="sc-card">
+            <div class="sc-sec0">Entry</div>
             <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price']], 'time')}</div>
             <div class="sc-row" id="scTimeRow"><label>Time</label><input id="scAt" type="time" min="09:15" max="15:29" value="09:20"></div>
             <div class="sc-row hidden" id="scPriceRow"><label>When <span class="scIdxName">NIFTY</span></label>
                 <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option><option value="between">is between</option></select>
-                <input id="scLevel" type="number" step="5" style="width:110px">
-                <span id="scHighWrap" class="hidden">and <input id="scHigh" type="number" step="5" style="width:110px"></span>
+                <input id="scLevel" type="number" step="5" style="width:100px">
+                <span id="scHighWrap" class="hidden">and <input id="scHigh" type="number" step="5" style="width:100px"></span>
                 <span class="scNow text-xs text-gray-400"></span></div>
-
-            <div class="sc-sec">Exit <span class="text-gray-500 font-normal">(optional — leave both off to manage it yourself)</span></div>
+          </div>
+          <div class="sc-card">
+            <div class="sc-sec0">Exit <span class="text-gray-500 font-normal text-xs">optional — whichever comes first</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExAtOn"> At time</label>
                 <input id="scExAt" type="time" min="09:15" max="15:29" value="15:15" disabled></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExRngOn"> If <span class="scIdxName">NIFTY</span> goes outside</label>
                 <select id="scExRng" disabled><option value="breakeven">the breakevens (from actual fills)</option><option value="custom">my own range</option></select>
-                <span id="scExCustom" class="hidden"><input id="scExLo" type="number" step="5" placeholder="low" style="width:100px"> –
-                    <input id="scExHi" type="number" step="5" placeholder="high" style="width:100px"></span></div>
-
-            <div class="sc-sec">Trailing</div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scTrail" checked> Auto Trail every leg after it fills</label>
-                <label class="sc-chk"><input type="checkbox" id="scTrailHedge"> include hedges (option buys)</label></div>
-            <div class="sc-row" id="scTrailRow">
-                <label>Points</label><input id="scTp" type="number" min="1" value="40" style="width:80px">
-                <label>Step %</label><input id="scTs" type="number" min="10" max="200" value="50" style="width:70px">
-                <label>SL</label><select id="scSl"><option value="SL-M">SL-M</option><option value="SL">SL-L</option></select></div>
-
-            <button id="scGo" class="sc-go">🗓️ Schedule</button>
-            <div id="scMsg" class="text-xs mt-2"></div>
-          </div>
-          <div class="sc-card">
-            <div class="sc-title">If it entered now</div>
-            <div id="scPreview" class="text-sm text-gray-400">…</div>
+                <span id="scExCustom" class="hidden"><input id="scExLo" type="number" step="5" placeholder="low" style="width:90px"> –
+                    <input id="scExHi" type="number" step="5" placeholder="high" style="width:90px"></span></div>
+            <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
-        <div class="sc-card mt-3"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>`;
+        <div class="sc-card sc-mt">
+            <div class="sc-row"><span class="sc-sec0 m-0">Trailing</span>
+                <label class="sc-chk"><input type="checkbox" id="scTrail" checked> Auto Trail every leg after it fills</label>
+                <label class="sc-chk"><input type="checkbox" id="scTrailHedge"> include hedges</label>
+                <span id="scTrailRow" class="sc-inline"><label>Points</label><input id="scTp" type="number" min="1" value="40" style="width:72px">
+                <label>Step %</label><input id="scTs" type="number" min="10" max="200" value="50" style="width:64px">
+                <label>SL</label><select id="scSl"><option value="SL-M">SL-M</option><option value="SL">SL-L</option></select></span>
+                <button id="scGo" class="sc-go">🗓️ Schedule</button></div>
+            <div id="scMsg" class="text-xs"></div>
+        </div>
+        <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>`;
 
         const segClick = (id, fn) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); };
@@ -135,15 +134,15 @@
                 if (!d.success) throw new Error(d.error);
                 const f = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
                 const be = d.breakevens || [];
+                const r = v => v == null ? '—' : Math.round(v);
+                S.lastOrders = d.orders;
                 $('scPreview').innerHTML = `
-                    <div class="text-xs text-gray-400 mb-2">${S.index} ${(+d.spot).toFixed(2)} · ATM ${d.atm} · strikes are re-worked from the ATM when it enters</div>
-                    ${d.orders.map(o => `<div class="sc-leg"><span class="${o.transaction_type === 'BUY' ? 'st-b' : 'st-s'}">${o.transaction_type === 'BUY' ? 'B' : 'S'}</span>
-                        ${esc(o.tradingsymbol)} <span class="text-gray-500">× ${o.lots} lot</span>${o.hedge ? ' <span class="sc-hedge">hedge</span>' : ''}</div>`).join('')}
-                    <div class="sc-margin"><div>Required <b>${f(d.required)}</b></div><div>Available <b>${f(d.available)}</b></div>
-                        <div class="${d.sufficient ? 'text-green-400' : 'text-red-400'}">${d.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</div></div>
-                    <div class="text-xs text-gray-400 mt-2">Breakevens at today's prices: <b class="text-gray-200">${be[0] != null ? Math.round(be[0]) : '—'}</b> / <b class="text-gray-200">${be[1] != null ? Math.round(be[1]) : '—'}</b>
-                        · real ones are taken from the actual fills.</div>
-                    <div class="text-xs text-gray-500 mt-1">This schedule is for <b>${dayTxt(d.day)}</b>.</div>`;
+                    <div class="sc-pv-legs">${d.orders.map(o => `<span class="${o.transaction_type === 'BUY' ? 'st-b' : 'st-s'}" title="${o.hedge ? 'hedge' : ''}">${o.transaction_type === 'BUY' ? 'B' : 'S'}${o.lots > 1 ? ' ' + o.lots + '×' : ''} ${esc(o.tradingsymbol.replace(/^(NIFTY|BANKNIFTY)/, ''))}${o.hedge ? ' ⛨' : ''}</span>`).join('')}</div>
+                    <div class="sc-pv-m">At ${S.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}) · Required <b>${f(d.required)}</b> · Available <b>${f(d.available)}</b>
+                        <span class="${d.sufficient ? 'text-green-400' : 'text-red-400'}">${d.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</span>
+                        · for <b>${dayTxt(d.day)}</b>
+                        <button class="sc-sim" type="button" onclick="scSimulate()">📈 Simulate</button></div>`;
+                $('scBeNow').innerHTML = `Breakevens at current prices: <b class="text-gray-200">${r(be[0])} – ${r(be[1])}</b> · the exit uses the ones from the actual fills.`;
             } catch (e) { $('scPreview').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
         }, 250);
     }
@@ -188,7 +187,8 @@
         el.innerHTML = items.slice().reverse().map(s => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.expiry} · ${s.lots} lot · ${s.product} · ${dayTxt(s.day)}</span>
                 <span class="sc-badge ${badge[s.status] || ''}">${label[s.status] || s.status}</span>
-                ${['pending', 'open'].includes(s.status) ? `<button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">Cancel</button>` : ''}</div>
+                ${['pending', 'open'].includes(s.status) ? `<button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">Cancel</button>`
+                  : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</div>
             <div class="sc-item-r">Entry ${trig(s.trigger)} → Exit ${exitTxt(s.exit, s.result)} · Trail ${s.trail && s.trail.on ? `${s.trail.trail_points} pts${s.trail.hedges ? ' +hedges' : ''}` : 'off'}
                 ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
@@ -199,6 +199,15 @@
         </div>`).join('');
     }
     async function refresh() { try { const d = await call('schedules'); if (d.success) list(d.schedules); } catch (e) { /* */ } }
+    window.scSimulate = () => {
+        const rows = (S.lastOrders || []).map(o => ({ symbol: o.tradingsymbol, sign: o.transaction_type === 'SELL' ? -1 : 1, lots: o.lots }));
+        if (!rows.length) return;
+        if (typeof window.simulateRows === 'function') window.simulateRows(rows);
+    };
+    window.scDelete = async id => {
+        if (!confirm('Remove this schedule from the list?')) return;
+        const d = await call('schedules', 'DELETE', { id, remove: true }); if (d.success) list(d.schedules);
+    };
     window.scCancel = async (id, st) => {
         if (!confirm(st === 'open' ? 'Stop watching the exit? The positions stay open and you manage them yourself.' : 'Cancel this schedule?')) return;
         const d = await call('schedules', 'DELETE', { id }); if (d.success) list(d.schedules);

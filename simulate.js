@@ -421,12 +421,17 @@
     window.simLoadBasket = loadBasket;
     window.loadSimulate = async () => {
         await refreshSpot();
-        if (S.fromBasket) { S.fromBasket = false; S.legs = []; await loadBasket(); }
+        if (S.fromRows) { const rows = S.fromRows; S.fromRows = null; S.legs = [];
+            try { const k = await addSymbols(rows, 'schedule'); msg(`${k} leg(s) from Schedules at current prices`); } catch (e) { msg('Could not load: ' + e.message); }
+            render(); }
+        else if (S.fromBasket) { S.fromBasket = false; S.legs = []; await loadBasket(); }
         else if (!S.legs.length) await loadPositions(); else render();
         if (!S.timer) S.timer = setInterval(tickPrices, 3000);
     };
     // "Simulate basket" button on the Option Chain page
     window.simulateBasket = () => { S.fromBasket = true; navigateToPage('simulate'); };
+    // Schedules page → Simulate with that schedule's legs
+    window.simulateRows = rows => { S.fromRows = rows; navigateToPage('simulate'); };
     let _rz; window.addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(() => { if (visible()) render(); }, 150); });
     window._simTest = { bs, impliedVol, S, value };
 })();

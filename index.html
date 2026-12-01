@@ -597,9 +597,23 @@
         .sc-item-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
         .sc-item-top .sc-badge { margin-left: auto; }
         .sc-b-o { background: rgba(20,184,166,.25); color: #5eead4; }
+        .sc-mt { margin-top: 12px; }
+        .sc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+        @media (max-width: 900px) { .sc-two { grid-template-columns: 1fr; } }
+        .sc-sec0 { font-weight: 800; font-size: 13px; margin-bottom: 2px; color: var(--text-primary); }
+        .sc-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .sc-inline > label { color: var(--text-secondary); font-weight: 600; }
+        .sc-pv { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--text-secondary); }
+        .sc-pv-legs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+        .sc-pv-legs span { font-family: ui-monospace, monospace; font-size: 11px; padding: 1px 7px; border-radius: 5px; font-weight: 700; }
+        .sc-pv-m { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+        .sc-pv-m b { color: var(--text-primary); }
+        .sc-sim { margin-left: auto; padding: 4px 12px; border-radius: 7px; border: 1px solid #14b8a6; color: #14b8a6; font-weight: 700; }
+        .sc-del { color: #94a3b8; border-color: #334155; }
+        #scGo.sc-go { width: auto; margin: 0 0 0 auto; padding: 8px 28px; }
+        .sc-pick { min-width: 300px !important; }
         /* Schedules page */
         #schedulesPage { color: var(--text-primary); }
-        .sc-grid { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin-top: 10px; }
         @media (max-width: 900px) { .sc-grid { grid-template-columns: 1fr; } }
         .sc-card { background: var(--surface, #172a46); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
         .sc-title { font-weight: 800; margin-bottom: 8px; }
@@ -1619,21 +1633,21 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261201m"></script>
-    <script src="basket_manager.js?v=20261201m"></script>
-    <script src="emergency_actions.js?v=20261201m"></script>
-    <script src="login.js?v=20261201m"></script>
-    <script src="server_controls.js?v=20261201m"></script>
-    <script src="manage_positions.js?v=20261201m"></script>
-    <script src="logout_handler.js?v=20261201m"></script>
-    <script src="dashboard.js?v=20261201m"></script>
-    <script src="ticker.js?v=20261201m"></script>
-    <script src="lock.js?v=20261201m"></script>
-    <script src="insights.js?v=20261201m"></script>
-    <script src="simulate.js?v=20261201m"></script>
-    <script src="schedules.js?v=20261201m"></script>
-    <script src="strategies.js?v=20261201m"></script>
-    <script src="trading_page.js?v=20261201m"></script>  <!-- ★ NEW -->
+    <script src="depth.js?v=20261201n"></script>
+    <script src="basket_manager.js?v=20261201n"></script>
+    <script src="emergency_actions.js?v=20261201n"></script>
+    <script src="login.js?v=20261201n"></script>
+    <script src="server_controls.js?v=20261201n"></script>
+    <script src="manage_positions.js?v=20261201n"></script>
+    <script src="logout_handler.js?v=20261201n"></script>
+    <script src="dashboard.js?v=20261201n"></script>
+    <script src="ticker.js?v=20261201n"></script>
+    <script src="lock.js?v=20261201n"></script>
+    <script src="insights.js?v=20261201n"></script>
+    <script src="simulate.js?v=20261201n"></script>
+    <script src="schedules.js?v=20261201n"></script>
+    <script src="strategies.js?v=20261201n"></script>
+    <script src="trading_page.js?v=20261201n"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

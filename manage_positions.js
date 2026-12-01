@@ -57,6 +57,7 @@ function setupManagePositionsListeners() {
 
 async function loadPositions(silent = false) {
     if (!silent && typeof loadSmartExit === 'function') loadSmartExit();
+    if (!silent && typeof loadSchedTrails === 'function') loadSchedTrails();
     if (silent && typeof silent !== 'boolean') silent = false;   // click event guard
     const positionsList = document.getElementById('positionsList');
     
@@ -604,6 +605,12 @@ function showTrailSlConfig() {
             <button id="startAutoTrailBtn" class="btn-primary text-white font-semibold px-3 py-2 rounded-lg text-sm"
                 title="SL moves automatically as price moves in your favour">🤖 Auto Trail</button>
         </div>
+        <div class="flex items-center gap-2 mt-2">
+            <span class="text-xs text-gray-400">or start Auto Trail at</span>
+            <input type="time" id="schedTrailAt" value="09:20" min="09:15" max="15:29" class="px-2 py-1 border border-gray-200 rounded text-gray-900 text-sm" />
+            <button id="schedTrailBtn" class="btn-primary text-white font-semibold px-3 py-1.5 rounded-lg text-sm flex-1"
+                title="Saves these settings on the server. At that time (next trading day if it has passed) Auto Trail starts using the position's quantity and average price at that moment. You must be logged in (today's token) by then.">⏰ Schedule</button>
+        </div>
         <div class="text-xs text-gray-500 mt-1.5">
             Manual = you move the SL with +/− · Auto = moves on its own · SL-L buffer is ${isLong ? 'below' : 'above'} the trigger. Hover a field for help.
         </div>
@@ -617,6 +624,8 @@ function showTrailSlConfig() {
         const autoBtn = document.getElementById('startAutoTrailBtn');
         if (startBtn) startBtn.addEventListener('click', startTrailing);
         if (autoBtn) autoBtn.addEventListener('click', startAutoTrailing);
+        const schBtn = document.getElementById('schedTrailBtn');
+        if (schBtn) schBtn.addEventListener('click', () => startAutoTrailing(document.getElementById('schedTrailAt').value || '09:20'));
     }, 100);
 }
 
@@ -756,7 +765,8 @@ async function startTrailing() {
     }
 }
 
-async function startAutoTrailing() {
+async function startAutoTrailing(scheduleAt) {
+    if (typeof scheduleAt !== 'string') scheduleAt = null;
     if (!positionsState.selectedPosition) return;
     
     const trailPoints = parseFloat(document.getElementById('trailPoints').value);
@@ -790,7 +800,22 @@ async function startAutoTrailing() {
     }
     
     const position = positionsState.selectedPosition;
-    
+
+    if (scheduleAt) {   // save for later instead of starting now
+        try {
+            const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedule-trail`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': positionsState.userId },
+                body: JSON.stringify({ tradingsymbol: position.tradingsymbol, exchange: position.exchange, product: position.product, at: scheduleAt,
+                    params: { trail_points: trailPoints, buffer_percent: bufferPercent, trail_step_percent: trailStepPercent,
+                              sl_order_type: slOrderType, market_protection: marketProtection } }) });
+            const d = await r.json();
+            if (!d.success) throw new Error(d.error || 'failed');
+            document.getElementById('trailSlConfig').classList.add('hidden');
+            renderSchedTrails(d.jobs);
+        } catch (e) { alert('Could not schedule: ' + e.message); }
+        return;
+    }
+
     try {
         const response = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/start-auto-trail`, {
             method: 'POST',
@@ -1369,3 +1394,30 @@ async function setSmartExit(on) {
 }
 window.setSmartExit = setSmartExit;
 window.loadSmartExit = loadSmartExit;
+
+
+// ── Scheduled auto-trails (shown under the Day MTM guard) ─────
+function renderSchedTrails(jobs) {
+    const el = document.getElementById('schedTrailStrip');
+    if (!el) return;
+    if (!jobs || !jobs.length) { el.innerHTML = ''; return; }
+    const day = iso => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short' });
+    el.innerHTML = `<div class="sched-strip">⏰ <b>Scheduled Auto Trail</b> ${jobs.map(j =>
+        `<span class="sched-chip">${j.tradingsymbol} · ${j.at} ${day(j.run_at)} · ${j.params.trail_points} pts ${j.params.sl_order_type || 'SL-M'}
+            <button title="Cancel" onclick="cancelSchedTrail('${j.tradingsymbol}')">✕</button></span>`).join('')}</div>`;
+}
+async function loadSchedTrails() {
+    try {
+        const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedule-trail`, { headers: { 'X-User-ID': positionsState.userId || sessionStorage.getItem('user_id') } });
+        const d = await r.json(); if (d.success) renderSchedTrails(d.jobs);
+    } catch (e) { /* */ }
+}
+async function cancelSchedTrail(sym) {
+    try {
+        const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedule-trail`, { method: 'DELETE',
+            headers: { 'Content-Type': 'application/json', 'X-User-ID': positionsState.userId }, body: JSON.stringify({ tradingsymbol: sym }) });
+        const d = await r.json(); if (d.success) renderSchedTrails(d.jobs);
+    } catch (e) { alert('Could not cancel: ' + e.message); }
+}
+window.cancelSchedTrail = cancelSchedTrail;
+setInterval(() => { if (document.getElementById('schedTrailStrip')?.offsetParent) loadSchedTrails(); }, 15000);

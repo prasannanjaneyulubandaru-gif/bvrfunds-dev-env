@@ -269,10 +269,11 @@
         document.getElementById('stPoolPop')?.remove();
         const pop = document.createElement('div');
         pop.id = 'stPoolPop'; pop.className = 'st-pop';
+        let tab = 'down';   // phones show one column at a time; the headings act as tabs
         const draw = () => {
             const on = new Set(panel());
             const all = Object.entries(STRATS).map(([k, st], i) => ({ k, st, rank: i + 1 }));
-            const col = (title, cls, dirs) => `<div class="st-pcol"><div class="st-pcol-h ${cls}">${title}</div>${all.filter(x => dirs.includes(x.st.dir)).map(({ k, st, rank }) => `
+            const col = (title, cls, dirs, tab) => `<div class="st-pcol" data-col="${tab}"><div class="st-pcol-h ${cls}" data-tab="${tab}">${title}</div>${all.filter(x => dirs.includes(x.st.dir)).map(({ k, st, rank }) => `
                     <div class="st-prow st-${st.dir}">
                         <div class="st-prow-top">
                             <span class="st-rank">#${rank}</span>
@@ -287,14 +288,18 @@
             pop.innerHTML = `<div class="st-pool" role="dialog">
                 <div class="st-pool-h"><b>Strategy pool</b><span>${all.length} strategies, ranked · ${on.size} on the panel</span>
                     <button class="st-mbtn st-mx" data-x="1">Close</button></div>
-                <div class="st-pcols">
-                    ${col('▼ Bearish', 'st-dir-down', ['down'])}
-                    ${col('◆ Neutral', 'st-dir-flat', ['flat', 'move'])}
-                    ${col('▲ Bullish', 'st-dir-up', ['up'])}
+                <div class="st-mtabs">${[['down', '▼ Bearish', 'st-dir-down'], ['flat', '◆ Neutral', 'st-dir-flat'], ['up', '▲ Bullish', 'st-dir-up']]
+                    .map(([d, l, c]) => `<div class="st-pcol-h ${c}${tab === d ? ' on' : ''}" data-tab="${d}">${l}</div>`).join('')}</div>
+                <div class="st-pcols" data-tab="${tab}">
+                    ${col('▼ Bearish', 'st-dir-down', ['down'], 'down')}
+                    ${col('◆ Neutral', 'st-dir-flat', ['flat', 'move'], 'flat')}
+                    ${col('▲ Bullish', 'st-dir-up', ['up'], 'up')}
                 </div></div>`;
         };
         draw();
         pop.addEventListener('click', e => {
+            const h = e.target.closest('.st-pcol-h');
+            if (h) { tab = h.dataset.tab; draw(); return; }
             const b = e.target.closest('button');
             if (e.target === pop || (b && b.dataset.x)) return pop.remove();
             if (b && b.dataset.k) {

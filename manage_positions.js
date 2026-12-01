@@ -1403,7 +1403,9 @@ function renderSchedTrails(jobs) {
     if (!jobs || !jobs.length) { el.innerHTML = ''; return; }
     const day = iso => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short' });
     el.innerHTML = `<div class="sched-strip">⏰ <b>Scheduled Auto Trail</b> ${jobs.map(j =>
-        `<span class="sched-chip">${j.tradingsymbol} · ${j.at} ${day(j.run_at)} · ${j.params.trail_points} pts ${j.params.sl_order_type || 'SL-M'}
+        `<span class="sched-chip">${j.tradingsymbol} ·
+            <input type="time" value="${j.at}" min="09:15" max="15:29" title="Change the start time" onchange="retimeSchedTrail('${j.tradingsymbol}', this.value)">
+            ${day(j.run_at)} · ${j.params.trail_points} pts ${j.params.sl_order_type || 'SL-M'}
             <button title="Cancel" onclick="cancelSchedTrail('${j.tradingsymbol}')">✕</button></span>`).join('')}</div>`;
 }
 async function loadSchedTrails() {
@@ -1420,4 +1422,12 @@ async function cancelSchedTrail(sym) {
     } catch (e) { alert('Could not cancel: ' + e.message); }
 }
 window.cancelSchedTrail = cancelSchedTrail;
+async function retimeSchedTrail(sym, at) {
+    try {
+        const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedule-trail`, { method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-User-ID': positionsState.userId }, body: JSON.stringify({ tradingsymbol: sym, at }) });
+        const d = await r.json(); if (!d.success) throw new Error(d.error); renderSchedTrails(d.jobs);
+    } catch (e) { alert('Could not change the time: ' + e.message); loadSchedTrails(); }
+}
+window.retimeSchedTrail = retimeSchedTrail;
 setInterval(() => { if (document.getElementById('schedTrailStrip')?.offsetParent) loadSchedTrails(); }, 15000);

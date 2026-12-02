@@ -88,18 +88,24 @@
     function legsUi() {
         $('btLegs').innerHTML = `<div class="bt-legs">${B.legs.map((l, j) => `<div class="bt-leg ${l.side === 'BUY' ? 'bk-buy' : 'bk-sell'}">
             <span class="bk-side">${l.side === 'BUY' ? 'B' : 'S'}</span><b>${l.type === 'FUT' ? 'FUT' : l.strike + ' ' + l.type}</b>
-            <small>${l.expiry}</small>
+            <small>${l.expiry}</small><span class="bt-px">${l.price != null ? '@ ' + f2(l.price) : '—'}</span>
             ${l.type !== 'FUT' ? `<span class="tp-stepper"><button onclick="btShift(${j},-1)">◂</button><button onclick="btShift(${j},1)">▸</button></span>` : ''}
             <input type="number" min="1" value="${l.lots}" style="width:52px" onchange="btLots(${j}, this.value)"> lot
             <button class="sc-x" onclick="btDrop(${j})">✕</button></div>`).join('')}</div>
-            <div class="sc-row"><button id="btGo" class="sc-go" style="width:auto;margin:0 0 0 auto;padding:8px 24px">▶ Deploy at ${$('btTime').value} and load replay</button></div>`;
+            <div class="sc-row">${netLine()}<button id="btGo" class="sc-go" style="width:auto;margin:0 0 0 auto;padding:8px 24px">▶ Deploy at ${$('btTime').value} and load replay</button></div>`;
         $('btGo').onclick = load;
     }
+    function netLine() {
+        if (B.legs.some(l => l.price == null)) return '';
+        const net = B.legs.reduce((a, l) => a + (l.side === 'SELL' ? 1 : -1) * l.price * l.lots * l.lot_size, 0);
+        const pts = B.legs.reduce((a, l) => a + (l.side === 'SELL' ? 1 : -1) * l.price * l.lots, 0);
+        return `<span class="bt-net">Net at entry: <b class="${net >= 0 ? 'text-green-400' : 'text-red-400'}">${net >= 0 ? 'credit' : 'debit'} ${Math.abs(pts).toFixed(2)} pts · ₹${Math.round(Math.abs(net)).toLocaleString('en-IN')}</b></span>`;
+    }
     window.btShift = async (j, dir) => {
-        const d = await call('lab/bt/shift', { index: B.index, leg: B.legs[j], dir });
+        const d = await call('lab/bt/shift', { index: B.index, leg: B.legs[j], dir, at: B.entry && B.entry.at });
         if (d.success) { B.legs[j] = d.leg; legsUi(); }
     };
-    window.btLots = (j, v) => { B.legs[j].lots = Math.max(1, +v || 1); };
+    window.btLots = (j, v) => { B.legs[j].lots = Math.max(1, +v || 1); legsUi(); };
     window.btDrop = j => { B.legs.splice(j, 1); legsUi(); };
 
     async function load() {

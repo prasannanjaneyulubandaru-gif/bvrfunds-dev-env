@@ -79,7 +79,8 @@ function showPage(page) {
         'tradingPage',
         'insightsPage',
         'simulatePage',
-        'schedulesPage'
+        'schedulesPage',
+        'labPage'
     ];
 
     allPageIds.forEach(p => {
@@ -96,7 +97,8 @@ function showPage(page) {
         'trading':          'tradingPage',
         'insights':         'insightsPage',
         'simulate':         'simulatePage',
-        'schedules':        'schedulesPage'
+        'schedules':        'schedulesPage',
+        'lab':              'labPage'
     };
 
     const targetId = pageMap[page];
@@ -109,6 +111,7 @@ function showPage(page) {
     }
 
     if (page === 'schedules' && typeof initSchedules === 'function') initSchedules();
+    if (page === 'lab' && typeof initLab === 'function') initLab();
 
     if (page === 'manage-positions' && typeof loadPositions === 'function') {
         setTimeout(() => loadPositions(), 100);

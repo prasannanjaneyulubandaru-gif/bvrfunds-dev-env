@@ -44,11 +44,35 @@
             if (!d.success) throw new Error(d.error);
             S.data = d; $('lbMsg').textContent = `${d.series.length} minutes over ${d.days.length} day(s)`;
             draw(d);
+            hoverAll();
         } catch (e) { $('lbMsg').innerHTML = `<span class="text-red-400">${e.message}</span>`; }
     }
 
+    // ── hover: a vertical guide + tooltip; each chart registers (x positions, text per index) ──
+    const HOV = {};
+    let hovN = 0;
+    function hover(id) {
+        const wrap = document.getElementById(id), h = HOV[id];
+        if (!wrap || !h) return;
+        const svg = wrap.querySelector('svg'), tip = wrap.querySelector('.lb-tip'), guide = svg.querySelector('.lb-guide');
+        const move = e => {
+            const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * h.W;
+            let best = 0, bd = 1e9;
+            h.xs.forEach((x, i) => { const d = Math.abs(x - vx); if (d < bd) { bd = d; best = i; } });
+            guide.setAttribute('x1', h.xs[best]); guide.setAttribute('x2', h.xs[best]); guide.style.display = '';
+            tip.innerHTML = h.text(best); tip.style.display = 'block';
+            const px = h.xs[best] / h.W * r.width;
+            tip.style.left = Math.min(Math.max(px + 12, 0), r.width - tip.offsetWidth) + 'px';
+            tip.style.top = '24px';
+        };
+        svg.addEventListener('mousemove', move);
+        svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; guide.style.display = 'none'; });
+    }
+    const hoverAll = () => Object.keys(HOV).forEach(hover);
+
     // simple SVG line chart: series = [{vals, color, label}], x labels per point, day breaks
     function chart(points, series, h, fmt) {
+        const id = 'lbc' + (++hovN);
         const W = 1000, H = h, pad = 34;
         const all = series.flatMap(s => s.vals).filter(v => v != null);
         if (!all.length) return '<div class="text-xs text-gray-500">no data</div>';
@@ -66,7 +90,9 @@
             return `<text x="${(x(i) + x(j - 1)) / 2}" y="${H - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${new Date(points[i].slice(0, 10)).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</text>`; }).join('');
         const brk = breaks.map(i => `<line x1="${x(i) - 1}" x2="${x(i) - 1}" y1="4" y2="${H - 20}" stroke="#f59e0b" stroke-dasharray="3 3" opacity=".7"/>`).join('');
         const legend = series.map(s => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join('');
-        return `<div class="lb-legend">${legend}</div><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${grid}${brk}${lines}${days}</svg>`;
+        HOV[id] = { W, xs: points.map((_, i) => x(i)), text: i => `<b>${new Date(points[i]).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} ${points[i].slice(11, 16)}</b>` +
+            series.map(s => `<div><i style="background:${s.color}"></i>${s.label}: <b>${s.vals[i] == null ? '—' : fmt(s.vals[i], true)}</b></div>`).join('') };
+        return `<div class="lb-legend">${legend}</div><div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${grid}${brk}${lines}${days}<line class="lb-guide" y1="4" y2="${H - 20}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
     }
 
     function draw(d) {
@@ -85,11 +111,11 @@
             <div class="sc-card"><div class="lb-k">Cheapest window</div><div class="lb-v">${winner ? winner.window : '—'}</div><div class="lb-s">${winner ? `lowest avg IV ${f2(winner.avg_iv)}% over ${winner.days} day(s)` : ''}</div></div>
         </div>
         <div class="sc-card sc-mt"><div class="sc-title">Straddle premium (rolling ATM) and NIFTY</div>
-            ${chart(pts, [{ vals: d.series.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }], 220, v => v.toFixed(0))}
-            ${chart(pts, [{ vals: d.series.map(r => r.spot), color: '#64748b', label: d.index }], 110, v => v.toFixed(0))}</div>
+            ${chart(pts, [{ vals: d.series.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }], 220, (v, t) => v.toFixed(t ? 2 : 0))}
+            ${chart(pts, [{ vals: d.series.map(r => r.spot), color: '#64748b', label: d.index }], 110, (v, t) => v.toFixed(t ? 2 : 0))}</div>
         <div class="lb-two">
             <div class="sc-card"><div class="sc-title">Implied volatility through the day</div>
-                ${chart(pts, [{ vals: d.series.map(r => r.iv), color: '#a855f7', label: 'IV %' }], 170, v => v.toFixed(1))}</div>
+                ${chart(pts, [{ vals: d.series.map(r => r.iv), color: '#a855f7', label: 'IV %' }], 170, (v, t) => v.toFixed(t ? 2 : 1))}</div>
             <div class="sc-card"><div class="sc-title">Move needed vs implied move (per day)</div>
                 ${chart(pts, [{ vals: d.series.map(r => r.be_move), color: '#f87171', label: 'Breakeven move/day' }, { vals: d.series.map(r => r.imp_move), color: '#60a5fa', label: 'Implied move/day' }], 170, v => v.toFixed(0))}</div>
         </div>
@@ -116,31 +142,60 @@
         try {
             const d = await call('lab/recency', { index: S.index, expiry: $('lbExp').value, days: +$('lbRec').value });
             if (!d.success) throw new Error(d.error);
+            S.lot = d.lot;
             const c = (k, l) => { const x = d.chg[k]; return `<div class="sc-card"><div class="lb-k">${l}</div><div class="lb-v">${x ? sg(x.pts) : '—'}</div>
                 <div class="lb-s">${x ? `${x.pct > 0 ? '+' : ''}${x.pct}% · since ${x.from} · ${rs(x.pts * d.lot)}/lot` : 'not enough history for this expiry'}</div></div>`; };
-            const pts = d.rows.map(r => r.day + 'T15:30');
-            el.innerHTML = `<div class="lb-rec sc-mt">${c('1d', 'Straddle change · 1 day')}${c('1w', 'Straddle change · 1 week')}${c('2w', 'Straddle change · 2 weeks')}</div>
-            <div class="sc-card sc-mt"><div class="sc-title">Recency — ATM straddle each day (${d.expiry})</div>
-                ${dayChart(d.rows)}
-                <table class="lb-t mt-2"><tr><th>Day</th><th>${S.index} open → close</th><th>Straddle open</th><th>Straddle close</th><th>Day change</th><th>Overnight (prev close → open)</th><th>IV %</th><th>Days left</th></tr>${
-                d.rows.map((r, i) => { const p = d.rows[i - 1]; return `<tr><td>${r.day.slice(5)}</td><td>${f1(r.spot_open)} → ${f1(r.spot_close)}</td><td>${f1(r.open)}</td><td>${f1(r.close)}</td>
-                    <td>${r.open != null ? sg(r.close - r.open) : '—'}</td><td>${p && r.open != null ? sg(r.open - p.close) : '—'}</td><td>${f2(r.iv)}</td><td>${f1(r.days_left)}</td></tr>`; }).join('')}</table>
-                <div class="lb-s mt-1">Open / close use the ATM strike at that moment (rolling ATM). Days before this expiry was listed are missing.</div></div>`;
+            const rowsShown = d.rows.slice(1);   // first row is only the baseline
+            const av = d.avg || {}, td = d.today || {};
+            el.innerHTML = `<div class="lb-rec sc-mt">${c('1d', 'Straddle change · 1 day')}${c('1w', 'Straddle change · 1 week')}${c('2w', 'Straddle change · 2 weeks')}
+                <div class="sc-card"><div class="lb-k">Average decay / day · ${av.days} day(s)</div><div class="lb-v">${sg(av.total)}</div>
+                    <div class="lb-s">overnight ${sg(av.overnight)} · intraday ${sg(av.intraday)} · ${rs((av.total || 0) * d.lot)}/lot</div></div>
+                <div class="sc-card"><div class="lb-k">${td.live ? 'Today so far (open → now)' : 'Last session (open → close)'}</div><div class="lb-v">${sg(td.chg)}</div>
+                    <div class="lb-s">${f1(td.open)} → ${f1(td.now)} · overnight ${sg(td.overnight)} · ${rs((td.chg || 0) * d.lot)}/lot</div></div></div>
+            <div class="sc-card sc-mt"><div class="sc-title">Recency — where the ATM straddle lost value each day (${d.expiry})</div>
+                ${dayChart(rowsShown)}
+                <table class="lb-t mt-2"><tr><th>Day</th><th>${S.index} open → close</th><th>Straddle open</th><th>Straddle close</th><th>Overnight</th><th>Intraday</th><th>Day total</th><th>Theory (time only)</th><th>IV %</th><th>Days left</th></tr>${
+                rowsShown.map(r => `<tr><td>${r.day.slice(5)}</td><td>${f1(r.spot_open)} → ${f1(r.spot_close)}</td><td>${f1(r.open)}</td><td>${f1(r.close)}</td>
+                    <td>${sg(r.overnight)}</td><td>${sg(r.intraday)}</td><td>${sg(r.total)}</td><td>${f1(r.theory)}</td><td>${f2(r.iv)}</td><td>${f1(r.days_left)}</td></tr>`).join('')}</table>
+                <div class="lb-s mt-1">Overnight = previous close → open · Intraday = open → close · Theory = what time decay alone would leave (first day's NIFTY and IV held). Rolling ATM.</div></div>`;
+            hover('lbDay');
         } catch (e) { el.innerHTML = `<div class="sc-card sc-mt text-xs text-red-400">Recency: ${e.message}</div>`; }
     }
     function dayChart(rows) {
         if (!rows.length) return '';
-        const W = 1000, H = 200, pad = 40, vals = rows.flatMap(r => [r.open, r.close]).filter(v => v != null);
-        let lo = Math.min(...vals), hi = Math.max(...vals); const m = (hi - lo || 1) * 0.1; lo -= m; hi += m;
-        const x = i => pad + (W - pad - 20) * (rows.length === 1 ? 0.5 : i / (rows.length - 1));
-        const y = v => 10 + (H - 40) * (1 - (v - lo) / (hi - lo));
-        const bars = rows.map((r, i) => r.open == null ? '' : `<line x1="${x(i)}" x2="${x(i)}" y1="${y(r.open)}" y2="${y(r.close)}" stroke="${r.close < r.open ? '#f87171' : '#4ade80'}" stroke-width="10" opacity=".55"/>`).join('');
+        const W = 1000, H = 230, pad = 44;
+        const vals = rows.flatMap(r => [r.open, r.close, r.theory, r.close - (r.total ?? 0)]).filter(v => v != null && isFinite(v));
+        let lo = Math.min(...vals), hi = Math.max(...vals); const m = (hi - lo || 1) * 0.08; lo -= m; hi += m;
+        const step = (W - pad - 20) / rows.length;
+        const x = i => pad + step * (i + 0.5);
+        const y = v => 10 + (H - 44) * (1 - (v - lo) / (hi - lo));
+        const bw = Math.min(step * 0.28, 22);
+        const bars = rows.map((r, i) => {
+            const prev = r.close - (r.total ?? 0);
+            const on = r.overnight == null ? '' : `<rect x="${x(i) - bw - 1}" y="${Math.min(y(prev), y(r.open))}" width="${bw}" height="${Math.max(2, Math.abs(y(prev) - y(r.open)))}" fill="#f59e0b" opacity=".75"/>`;
+            const id = r.intraday == null ? '' : `<rect x="${x(i) + 1}" y="${Math.min(y(r.open), y(r.close))}" width="${bw}" height="${Math.max(2, Math.abs(y(r.open) - y(r.close)))}" fill="${r.intraday < 0 ? '#f87171' : '#4ade80'}" opacity=".8"/>`;
+            return on + id;
+        }).join('');
         const line = rows.map((r, i) => `${i ? 'L' : 'M'}${x(i)},${y(r.close)}`).join('');
+        const theo = rows.filter(r => r.theory != null).map((r, i, a) => `${i ? 'L' : 'M'}${x(rows.indexOf(r))},${y(r.theory)}`).join('');
         const dots = rows.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.close)}" r="3.5" fill="#14b8a6"/>`).join('');
-        const labels = rows.map((r, i) => `<text x="${x(i)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${r.day.slice(8)}/${r.day.slice(5, 7)}</text>`).join('');
-        const grid = [0, .5, 1].map(f => { const v = lo + (hi - lo) * f; return `<text x="2" y="${y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${v.toFixed(0)}</text><line x1="${pad}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/>`; }).join('');
-        return `<div class="lb-legend"><span><i style="background:#14b8a6"></i>close</span><span><i style="background:#4ade80"></i>open→close (green up / red down)</span></div>
-            <svg viewBox="0 0 ${W} ${H}" class="lb-svg">${grid}${bars}<path d="${line}" fill="none" stroke="#14b8a6" stroke-width="2"/>${dots}${labels}</svg>`;
+        const labels = rows.map((r, i) => `<text x="${x(i)}" y="${H - 12}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${r.day.slice(8)}/${r.day.slice(5, 7)}</text>`).join('');
+        const grid = [0, .25, .5, .75, 1].map(f => { const v = lo + (hi - lo) * f; return `<text x="2" y="${y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${v.toFixed(0)}</text><line x1="${pad}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/>`; }).join('');
+        HOV.lbDay = { W, xs: rows.map((_, i) => x(i)), text: i => { const r = rows[i];
+            return `<b>${new Date(r.day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</b>
+                <div>Straddle <b>${f1(r.open)} → ${f1(r.close)}</b> (ATM ${r.atm})</div>
+                <div><i style="background:#f59e0b"></i>Overnight <b>${sg(r.overnight)}</b></div>
+                <div><i style="background:${(r.intraday || 0) < 0 ? '#f87171' : '#4ade80'}"></i>Intraday <b>${sg(r.intraday)}</b></div>
+                <div>Day total <b>${sg(r.total)}</b> · ${rs((r.total || 0) * (S.lot || 1))}/lot</div>
+                <div>Theory (time only) <b>${f1(r.theory)}</b></div>
+                <div>NIFTY ${f1(r.spot_open)} → ${f1(r.spot_close)} · IV ${f2(r.iv)}% · ${f1(r.days_left)} days left</div>`; } };
+        return `<div class="lb-legend"><span><i style="background:#14b8a6"></i>close</span><span><i style="background:#f59e0b"></i>overnight</span>
+                <span><i style="background:#f87171"></i>intraday down</span><span><i style="background:#4ade80"></i>intraday up</span>
+                <span><i style="background:#94a3b8"></i>theory (time decay only, dashed)</span></div>
+            <div class="lb-wrap" id="lbDay"><svg viewBox="0 0 ${W} ${H}" class="lb-svg">${grid}${bars}
+                <path d="${theo}" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+                <path d="${line}" fill="none" stroke="#14b8a6" stroke-width="2"/>${dots}${labels}
+                <line class="lb-guide" y1="6" y2="${H - 26}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
     }
 
     window.initLab = shell;

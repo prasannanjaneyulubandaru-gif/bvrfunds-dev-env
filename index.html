@@ -612,6 +612,38 @@
         .sc-del { color: #94a3b8; border-color: #334155; }
         #scGo.sc-go { width: auto; margin: 0 0 0 auto; padding: 8px 28px; }
         .sc-pick { min-width: 300px !important; }
+        /* ── Phones: Schedules, Option Lab (Straddle Lab + Backtest) ── */
+        @media (max-width: 768px) {
+            #schedulesPage, #labPage { padding: 10px !important; }
+            .sc-card { padding: 12px; }
+            .sc-row { gap: 6px 8px; font-size: 12px; }
+            .sc-row select, .sc-row input[type=number], .sc-row input[type=time], .sc-row input[type=date] { padding: 4px 6px; font-size: 13px; }
+            .sc-pick { min-width: 0 !important; width: 100%; }
+            .sc-two, .lb-two { grid-template-columns: 1fr !important; }
+            .sc-pv-m { font-size: 11px; }
+            .sc-sim { margin-left: 0; }
+            #scGo.sc-go { width: 100%; margin: 6px 0 0; }
+            .sc-item-r { flex-wrap: wrap; }
+            .ol-head { flex-wrap: wrap; gap: 8px; }
+            .lb-cards { grid-template-columns: repeat(2, 1fr) !important; gap: 8px; }
+            .lb-rec { grid-template-columns: repeat(2, 1fr) !important; gap: 8px; }
+            .lb-v { font-size: 16px; }
+            .lb-k, .lb-s { font-size: 10px; }
+            .lb-legend { flex-wrap: wrap; gap: 6px 10px; }
+            /* wide tables (hourly heatmap, backtest legs) scroll sideways instead of squashing */
+            .lb-t { display: block; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+            .lb-heat td, .lb-heat th { padding: 4px 6px; font-size: 11px; }
+            .lb-heat td:first-child, .lb-heat th:first-child { position: sticky; left: 0; background: var(--surface, #172a46); z-index: 1; }
+            .lb-proj { gap: 6px; } .lb-proj div { padding: 6px 8px; font-size: 12px; }
+            .lb-tip { min-width: 150px; font-size: 11px; max-width: 75vw; }
+            .bt-leg { width: 100%; flex-wrap: wrap; gap: 6px; }
+            .bt-ctrl { gap: 8px; }
+            .bt-time b { font-size: 14px; } .bt-time span { display: block; margin: 2px 0 0; font-size: 12px; }
+            .bt-steps { margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+            .bt-steps button { padding: 6px 0; font-size: 11px; }
+            .bt-net { width: 100%; }
+            #btGo { width: 100% !important; margin: 6px 0 0 !important; }
+        }
         /* Option Lab */
         .ol-head { display: flex; align-items: center; gap: 16px; }
         .bt-legs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }

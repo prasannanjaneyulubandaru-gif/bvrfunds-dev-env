@@ -84,7 +84,9 @@
             s.vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
             return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6"/>`; }).join('');
         const breaks = points.map((p, i) => i && p.slice(0, 10) !== points[i - 1].slice(0, 10) ? i : null).filter(i => i != null);
-        const grid = [0, 0.25, 0.5, 0.75, 1].map(f => { const v = lo + (hi - lo) * f;
+        const span = hi - lo, stepV = span > 400 ? 100 : span > 150 ? 50 : span > 60 ? 20 : span > 20 ? 5 : span > 6 ? 1 : 0.5;
+        const ticks = []; for (let v = Math.ceil(lo / stepV) * stepV; v <= hi; v += stepV) ticks.push(v);
+        const grid = ticks.map(v => {
             return `<line x1="${pad}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/><text x="2" y="${y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${fmt(v)}</text>`; }).join('');
         const days = [0, ...breaks].map((i, k, a) => { const j = a[k + 1] ?? points.length;
             return `<text x="${(x(i) + x(j - 1)) / 2}" y="${H - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${new Date(points[i].slice(0, 10)).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</text>`; }).join('');
@@ -97,6 +99,12 @@
 
     function draw(d) {
         const n = d.now, lot = d.lot, pts = d.series.map(r => r.t);
+        // one point per hour mark (and the close): enough to read the trend without the minute noise
+        const marks = new Set(['09:15', '10:15', '11:15', '12:15', '13:15', '14:15', '15:15']);
+        const hser = d.series.filter((r, i, a) => marks.has(r.t.slice(11, 16)) || !a[i + 1] || a[i + 1].t.slice(0, 10) !== r.t.slice(0, 10));
+        const f0 = hser[0];
+        hser.forEach(r => { r.theory = f0 && f0.iv ? bsStraddle(f0.spot, f0.atm, yearsTo(r.t, d.expiry), f0.iv / 100) : null; });
+        const hpts = hser.map(r => r.t);
         const winner = d.best[0];
         const lastR = d.realised[d.realised.length - 1] || {};
         $('lbOut').innerHTML = `
@@ -110,15 +118,10 @@
                 <div class="lb-s">${d.overnight.length ? `time ${f1(d.overnight.reduce((a, o) => a + o.time, 0) / d.overnight.length)} · IV ${f1(d.overnight.reduce((a, o) => a + o.iv, 0) / d.overnight.length)} pts over ${d.overnight.length} night(s)` : 'needs 2+ days'}</div></div>
             <div class="sc-card"><div class="lb-k">Cheapest window</div><div class="lb-v">${winner ? winner.window : '—'}</div><div class="lb-s">${winner ? `lowest avg IV ${f2(winner.avg_iv)}% over ${winner.days} day(s)` : ''}</div></div>
         </div>
-        <div class="sc-card sc-mt"><div class="sc-title">Straddle premium (rolling ATM) and NIFTY</div>
-            ${chart(pts, [{ vals: d.series.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }], 220, (v, t) => v.toFixed(t ? 2 : 0))}
-            ${chart(pts, [{ vals: d.series.map(r => r.spot), color: '#64748b', label: d.index }], 110, (v, t) => v.toFixed(t ? 2 : 0))}</div>
-        <div class="lb-two">
-            <div class="sc-card"><div class="sc-title">Implied volatility through the day</div>
-                ${chart(pts, [{ vals: d.series.map(r => r.iv), color: '#a855f7', label: 'IV %' }], 170, (v, t) => v.toFixed(t ? 2 : 1))}</div>
-            <div class="sc-card"><div class="sc-title">Move needed vs implied move (per day)</div>
-                ${chart(pts, [{ vals: d.series.map(r => r.be_move), color: '#f87171', label: 'Breakeven move/day' }, { vals: d.series.map(r => r.imp_move), color: '#60a5fa', label: 'Implied move/day' }], 170, v => v.toFixed(0))}</div>
-        </div>
+        <div class="sc-card sc-mt"><div class="sc-title">Straddle every hour (rolling ATM)</div>
+            ${chart(hpts, [{ vals: hser.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }, { vals: hser.map(r => r.theory), color: '#94a3b8', label: 'Time decay only' }], 220, (v, t) => v.toFixed(t ? 2 : 0))}</div>
+        <div class="sc-card sc-mt"><div class="sc-title">Decay every hour — straddle change in points (red = lost value)</div>${heat(d)}
+            <div class="lb-s mt-1">Hover a cell for the split into time / IV / NIFTY move. Bottom row = average for that hour across days.</div></div>
         <div class="lb-two">
             <div class="sc-card"><div class="sc-title">Overnight decay</div>${d.overnight.length ? `<table class="lb-t"><tr><th>From → to</th><th>Straddle</th><th>Change</th><th>Time</th><th>IV</th><th>Move</th><th>IV %</th></tr>${
                 d.overnight.map(o => `<tr><td>${o.frm.slice(5, 10)} close → ${o.to.slice(5, 10)} open</td><td>${f1(o.s1)} → ${f1(o.s2)}</td><td>${sg(o.total)}</td><td>${sg(o.time)}</td><td>${sg(o.iv)}</td><td>${sg(o.move)}</td><td>${f1(o.iv1)} → ${f1(o.iv2)}</td></tr>`).join('')}</table>
@@ -196,6 +199,33 @@
                 <path d="${theo}" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
                 <path d="${line}" fill="none" stroke="#14b8a6" stroke-width="2"/>${dots}${labels}
                 <line class="lb-guide" y1="6" y2="${H - 26}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
+    }
+
+    function heat(d) {
+        const slots = [...new Set(d.hourly.map(h => h.slot.slice(0, 5)))].sort();
+        const days = d.days;
+        const cell = h => { if (!h) return '<td></td>';
+            const a = Math.min(Math.abs(h.total) / 25, 1), bg = h.total < 0 ? `rgba(248,113,113,${0.15 + a * 0.55})` : `rgba(74,222,128,${0.15 + a * 0.55})`;
+            const tip = `${h.day} ${h.slot}\nStraddle ${h.s1} → ${h.s2} (${h.total > 0 ? '+' : ''}${h.total})\nTime ${h.time ?? '—'} · IV ${h.iv ?? '—'} · Move ${h.move ?? '—'}\nNIFTY ${h.spot1} → ${h.spot2} · IV ${h.iv1}% → ${h.iv2}%`;
+            return `<td class="lb-hc" style="background:${bg}" title="${tip}">${h.total > 0 ? '+' : ''}${h.total.toFixed(1)}</td>`; };
+        const by = {}; d.hourly.forEach(h => { by[h.day + h.slot.slice(0, 5)] = h; });
+        const avg = s => { const xs = d.hourly.filter(h => h.slot.startsWith(s)).map(h => h.total); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+        const tavg = s => { const xs = d.hourly.filter(h => h.slot.startsWith(s) && h.time != null).map(h => h.time); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+        return `<table class="lb-t lb-heat"><tr><th>Day</th>${slots.map(s => `<th>${s}</th>`).join('')}<th>Day</th></tr>${
+            days.map(day => { const tot = d.hourly.filter(h => h.day === day).reduce((a, h) => a + h.total, 0);
+                return `<tr><td>${new Date(day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</td>${slots.map(s => cell(by[day + s])).join('')}<td>${sg(tot)}</td></tr>`; }).join('')}
+            <tr class="lb-avg"><td>Average</td>${slots.map(s => `<td>${sg(avg(s))}</td>`).join('')}<td></td></tr>
+            <tr class="lb-avg"><td>of which time</td>${slots.map(s => `<td>${sg(tavg(s))}</td>`).join('')}<td></td></tr></table>`;
+    }
+    // Black-Scholes straddle for the "time decay only" line (same maths as the server)
+    const N = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2);
+        const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; };
+    function bsStraddle(S, K, T, v) { if (T <= 0) return Math.abs(S - K); const r = 0.065, sq = Math.sqrt(T);
+        const d1 = (Math.log(S / K) + (r + v * v / 2) * T) / (v * sq), d2 = d1 - v * sq;
+        return S * N(d1) - K * Math.exp(-r * T) * N(d2) + K * Math.exp(-r * T) * N(-d2) - S * N(-d1); }
+    function yearsTo(t, expiry) {
+        const close = expiry >= '2026-12-07' ? '15:30' : '15:40';
+        return Math.max(0, (new Date(`${expiry}T${close}:00+05:30`) - new Date(`${t}:00+05:30`)) / (365 * 864e5));
     }
 
     window.initLab = shell;

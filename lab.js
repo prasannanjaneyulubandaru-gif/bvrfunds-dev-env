@@ -20,8 +20,7 @@
         <div class="sc-card sc-mt"><div class="sc-row">
             <div class="sc-seg" id="lbIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button></div>
             <label>Expiry</label><select id="lbExp"></select>
-            <label>Minute view</label><select id="lbDays"><option>2</option><option>3</option><option selected>5</option><option>7</option></select>
-            <label>Recency</label><select id="lbRec"><option value="5">1 week</option><option value="10" selected>2 weeks</option><option value="15">3 weeks</option><option value="22">1 month</option></select>
+            <label>Period</label><select id="lbRec"><option value="5">1 week</option><option value="10" selected>2 weeks</option><option value="15">3 weeks</option><option value="22">1 month</option></select>
             <button id="lbGo" class="sc-sim">Analyse</button><span id="lbMsg" class="text-xs text-gray-400"></span></div></div>
         <div id="lbOut"></div>`;
         $('lbIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
@@ -36,11 +35,11 @@
     }
 
     async function run() {
-        $('lbMsg').textContent = 'Fetching minute candles… (a few seconds)';
+        $('lbMsg').textContent = 'Fetching candles… first load of a long period can take ~20 s, then it is saved';
         $('lbOut').innerHTML = '';
         recent();
         try {
-            const d = await call('lab/straddle', { index: S.index, expiry: $('lbExp').value, days: +$('lbDays').value });
+            const d = await call('lab/straddle', { index: S.index, expiry: $('lbExp').value, days: +$('lbRec').value });
             if (!d.success) throw new Error(d.error);
             S.data = d; $('lbMsg').textContent = `${d.series.length} minutes over ${d.days.length} day(s)`;
             draw(d);

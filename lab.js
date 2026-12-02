@@ -20,7 +20,8 @@
         <div class="sc-card sc-mt"><div class="sc-row">
             <div class="sc-seg" id="lbIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button></div>
             <label>Expiry</label><select id="lbExp"></select>
-            <label>Days</label><select id="lbDays"><option>2</option><option>3</option><option selected>5</option><option>7</option></select>
+            <label>Minute view</label><select id="lbDays"><option>2</option><option>3</option><option selected>5</option><option>7</option></select>
+            <label>Recency</label><select id="lbRec"><option value="5">1 week</option><option value="10" selected>2 weeks</option><option value="15">3 weeks</option><option value="22">1 month</option></select>
             <button id="lbGo" class="sc-sim">Analyse</button><span id="lbMsg" class="text-xs text-gray-400"></span></div></div>
         <div id="lbOut"></div>`;
         $('lbIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
@@ -37,6 +38,7 @@
     async function run() {
         $('lbMsg').textContent = 'Fetching minute candles… (a few seconds)';
         $('lbOut').innerHTML = '';
+        recent();
         try {
             const d = await call('lab/straddle', { index: S.index, expiry: $('lbExp').value, days: +$('lbDays').value });
             if (!d.success) throw new Error(d.error);
@@ -78,6 +80,8 @@
             <div class="sc-card"><div class="lb-k">Theta / day</div><div class="lb-v text-red-400">${f1(n.theta)} pts</div><div class="lb-s">${rs(n.theta * lot)} / lot</div></div>
             <div class="sc-card"><div class="lb-k">Breakeven move / day</div><div class="lb-v">${f1(n.be_move)} pts</div><div class="lb-s">NIFTY must move this much a day to cover theta</div></div>
             <div class="sc-card"><div class="lb-k">Implied vs actual</div><div class="lb-v">±${f1(n.imp_move)}</div><div class="lb-s">implied move/day · today's range ${f1(lastR.range)}</div></div>
+            <div class="sc-card"><div class="lb-k">Overnight decay (avg)</div><div class="lb-v">${d.overnight.length ? sg(d.overnight.reduce((a, o) => a + o.total, 0) / d.overnight.length) : '—'}</div>
+                <div class="lb-s">${d.overnight.length ? `time ${f1(d.overnight.reduce((a, o) => a + o.time, 0) / d.overnight.length)} · IV ${f1(d.overnight.reduce((a, o) => a + o.iv, 0) / d.overnight.length)} pts over ${d.overnight.length} night(s)` : 'needs 2+ days'}</div></div>
             <div class="sc-card"><div class="lb-k">Cheapest window</div><div class="lb-v">${winner ? winner.window : '—'}</div><div class="lb-s">${winner ? `lowest avg IV ${f2(winner.avg_iv)}% over ${winner.days} day(s)` : ''}</div></div>
         </div>
         <div class="sc-card sc-mt"><div class="sc-title">Straddle premium (rolling ATM) and NIFTY</div>
@@ -103,6 +107,40 @@
             d.windows.map(w => `<tr><td>${w.day.slice(5)}</td><td>${w.window}</td><td>${f1(w.s1)} → ${f1(w.s2)}</td><td>${sg(w.total)}</td><td>${sg(w.time)}</td><td>${sg(w.iv)}</td><td>${sg(w.move)}</td><td>${sg(w.time_per_hr)}</td><td>${f2(w.avg_iv)}</td><td>${f1(w.spot_range)}</td></tr>`).join('')}</table></div>
         <div class="sc-card sc-mt"><div class="sc-title">Projected decay to ${d.expiry} (NIFTY and IV unchanged)</div>
             <div class="lb-proj">${d.projection.map(p => `<div><b>${f1(p.value)}</b><span>${new Date(p.day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit' })}</span><span>${rs(p.value * lot)}</span></div>`).join('') || '<span class="text-xs text-gray-500">expires today</span>'}</div></div>`;
+    }
+
+    async function recent() {
+        let el = $('lbRecOut');
+        if (!el) { el = document.createElement('div'); el.id = 'lbRecOut'; $('lbOut').parentNode.insertBefore(el, $('lbOut')); }
+        el.innerHTML = '<div class="sc-card sc-mt text-xs text-gray-400">Loading recency…</div>';
+        try {
+            const d = await call('lab/recency', { index: S.index, expiry: $('lbExp').value, days: +$('lbRec').value });
+            if (!d.success) throw new Error(d.error);
+            const c = (k, l) => { const x = d.chg[k]; return `<div class="sc-card"><div class="lb-k">${l}</div><div class="lb-v">${x ? sg(x.pts) : '—'}</div>
+                <div class="lb-s">${x ? `${x.pct > 0 ? '+' : ''}${x.pct}% · since ${x.from} · ${rs(x.pts * d.lot)}/lot` : 'not enough history for this expiry'}</div></div>`; };
+            const pts = d.rows.map(r => r.day + 'T15:30');
+            el.innerHTML = `<div class="lb-rec sc-mt">${c('1d', 'Straddle change · 1 day')}${c('1w', 'Straddle change · 1 week')}${c('2w', 'Straddle change · 2 weeks')}</div>
+            <div class="sc-card sc-mt"><div class="sc-title">Recency — ATM straddle each day (${d.expiry})</div>
+                ${dayChart(d.rows)}
+                <table class="lb-t mt-2"><tr><th>Day</th><th>${S.index} open → close</th><th>Straddle open</th><th>Straddle close</th><th>Day change</th><th>Overnight (prev close → open)</th><th>IV %</th><th>Days left</th></tr>${
+                d.rows.map((r, i) => { const p = d.rows[i - 1]; return `<tr><td>${r.day.slice(5)}</td><td>${f1(r.spot_open)} → ${f1(r.spot_close)}</td><td>${f1(r.open)}</td><td>${f1(r.close)}</td>
+                    <td>${r.open != null ? sg(r.close - r.open) : '—'}</td><td>${p && r.open != null ? sg(r.open - p.close) : '—'}</td><td>${f2(r.iv)}</td><td>${f1(r.days_left)}</td></tr>`; }).join('')}</table>
+                <div class="lb-s mt-1">Open / close use the ATM strike at that moment (rolling ATM). Days before this expiry was listed are missing.</div></div>`;
+        } catch (e) { el.innerHTML = `<div class="sc-card sc-mt text-xs text-red-400">Recency: ${e.message}</div>`; }
+    }
+    function dayChart(rows) {
+        if (!rows.length) return '';
+        const W = 1000, H = 200, pad = 40, vals = rows.flatMap(r => [r.open, r.close]).filter(v => v != null);
+        let lo = Math.min(...vals), hi = Math.max(...vals); const m = (hi - lo || 1) * 0.1; lo -= m; hi += m;
+        const x = i => pad + (W - pad - 20) * (rows.length === 1 ? 0.5 : i / (rows.length - 1));
+        const y = v => 10 + (H - 40) * (1 - (v - lo) / (hi - lo));
+        const bars = rows.map((r, i) => r.open == null ? '' : `<line x1="${x(i)}" x2="${x(i)}" y1="${y(r.open)}" y2="${y(r.close)}" stroke="${r.close < r.open ? '#f87171' : '#4ade80'}" stroke-width="10" opacity=".55"/>`).join('');
+        const line = rows.map((r, i) => `${i ? 'L' : 'M'}${x(i)},${y(r.close)}`).join('');
+        const dots = rows.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.close)}" r="3.5" fill="#14b8a6"/>`).join('');
+        const labels = rows.map((r, i) => `<text x="${x(i)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${r.day.slice(8)}/${r.day.slice(5, 7)}</text>`).join('');
+        const grid = [0, .5, 1].map(f => { const v = lo + (hi - lo) * f; return `<text x="2" y="${y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${v.toFixed(0)}</text><line x1="${pad}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/>`; }).join('');
+        return `<div class="lb-legend"><span><i style="background:#14b8a6"></i>close</span><span><i style="background:#4ade80"></i>open→close (green up / red down)</span></div>
+            <svg viewBox="0 0 ${W} ${H}" class="lb-svg">${grid}${bars}<path d="${line}" fill="none" stroke="#14b8a6" stroke-width="2"/>${dots}${labels}</svg>`;
     }
 
     window.initLab = shell;

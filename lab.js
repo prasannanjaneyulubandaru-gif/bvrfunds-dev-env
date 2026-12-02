@@ -120,19 +120,7 @@
         <div class="sc-card sc-mt"><div class="sc-title">Straddle every hour (rolling ATM)</div>
             ${chart(hpts, [{ vals: hser.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }, { vals: hser.map(r => r.theory), color: '#94a3b8', label: 'Time decay only' }], 220, (v, t) => v.toFixed(t ? 2 : 0))}</div>
         <div class="sc-card sc-mt"><div class="sc-title">Decay every hour — straddle change in points (red = lost value)</div>${heat(d)}
-            <div class="lb-s mt-1">Hover a cell for the split into time / IV / NIFTY move. Bottom row = average for that hour across days.</div></div>
-        <div class="lb-two">
-            <div class="sc-card"><div class="sc-title">Overnight decay</div>${d.overnight.length ? `<table class="lb-t"><tr><th>From → to</th><th>Straddle</th><th>Change</th><th>Time</th><th>IV</th><th>Move</th><th>IV %</th></tr>${
-                d.overnight.map(o => `<tr><td>${o.frm.slice(5, 10)} close → ${o.to.slice(5, 10)} open</td><td>${f1(o.s1)} → ${f1(o.s2)}</td><td>${sg(o.total)}</td><td>${sg(o.time)}</td><td>${sg(o.iv)}</td><td>${sg(o.move)}</td><td>${f1(o.iv1)} → ${f1(o.iv2)}</td></tr>`).join('')}</table>
-                <div class="lb-s mt-1">Points per unit. Time = pure theta; IV = vol change; Move = NIFTY gap + strike re-centring.</div>` : '<div class="text-xs text-gray-500">Needs at least two days.</div>'}</div>
-            <div class="sc-card"><div class="sc-title">Best entry window (lowest average IV)</div><table class="lb-t"><tr><th>Window</th><th>Avg IV %</th><th>Days</th></tr>${
-                d.best.map((b, i) => `<tr class="${i === 0 ? 'lb-win' : ''}"><td>${b.window}</td><td>${f2(b.avg_iv)}</td><td>${b.days}</td></tr>`).join('')}</table>
-                <div class="sc-title mt-3">Days</div><table class="lb-t"><tr><th>Day</th><th>Range</th><th>Net move</th><th>Realised vol</th><th>Avg IV</th></tr>${
-                d.realised.map(r => `<tr><td>${r.day}</td><td>${f1(r.range)}</td><td>${sg(r.move)}</td><td>${f2(r.rv)}%</td><td>${f2(r.avg_iv)}%</td></tr>`).join('')}</table>
-                <div class="lb-s mt-1">A long straddle wins when realised vol beats IV.</div></div>
-        </div>
-        <div class="sc-card sc-mt"><div class="sc-title">Decay by time of day</div><table class="lb-t"><tr><th>Day</th><th>Window</th><th>Straddle</th><th>Change</th><th>Time</th><th>IV</th><th>Move</th><th>Time / hr</th><th>Avg IV %</th><th>NIFTY range</th></tr>${
-            d.windows.map(w => `<tr><td>${w.day.slice(5)}</td><td>${w.window}</td><td>${f1(w.s1)} → ${f1(w.s2)}</td><td>${sg(w.total)}</td><td>${sg(w.time)}</td><td>${sg(w.iv)}</td><td>${sg(w.move)}</td><td>${sg(w.time_per_hr)}</td><td>${f2(w.avg_iv)}</td><td>${f1(w.spot_range)}</td></tr>`).join('')}</table></div>
+            <div class="lb-s mt-1">Overnight = previous close → 09:15. Best entry = the hour with the lowest average IV that day (cheapest to buy). Hover any cell for the split into time / IV / NIFTY move and the IV.</div></div>
         <div class="sc-card sc-mt"><div class="sc-title">Projected decay to ${d.expiry} (NIFTY and IV unchanged)</div>
             <div class="lb-proj">${d.projection.map(p => `<div><b>${f1(p.value)}</b><span>${new Date(p.day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit' })}</span><span>${rs(p.value * lot)}</span></div>`).join('') || '<span class="text-xs text-gray-500">expires today</span>'}</div></div>`;
     }
@@ -156,9 +144,6 @@
                     <div class="lb-s">${f1(td.open)} → ${f1(td.now)} · overnight ${sg(td.overnight)} · ${rs((td.chg || 0) * d.lot)}/lot</div></div></div>
             <div class="sc-card sc-mt"><div class="sc-title">Recency — where the ATM straddle lost value each day (${d.expiry})</div>
                 ${dayChart(rowsShown)}
-                <table class="lb-t mt-2"><tr><th>Day</th><th>${S.index} open → close</th><th>Straddle open</th><th>Straddle close</th><th>Overnight</th><th>Intraday</th><th>Day total</th><th>Theory (time only)</th><th>IV %</th><th>Days left</th></tr>${
-                rowsShown.map(r => `<tr><td>${r.day.slice(5)}</td><td>${f1(r.spot_open)} → ${f1(r.spot_close)}</td><td>${f1(r.open)}</td><td>${f1(r.close)}</td>
-                    <td>${sg(r.overnight)}</td><td>${sg(r.intraday)}</td><td>${sg(r.total)}</td><td>${f1(r.theory)}</td><td>${f2(r.iv)}</td><td>${f1(r.days_left)}</td></tr>`).join('')}</table>
                 <div class="lb-s mt-1">Overnight = previous close → open · Intraday = open → close · Theory = what time decay alone would leave (first day's NIFTY and IV held). Rolling ATM.</div></div>`;
             hover('lbDay');
         } catch (e) { el.innerHTML = `<div class="sc-card sc-mt text-xs text-red-400">Recency: ${e.message}</div>`; }
@@ -203,18 +188,33 @@
     function heat(d) {
         const slots = [...new Set(d.hourly.map(h => h.slot.slice(0, 5)))].sort();
         const days = d.days;
+        const esc = t => String(t).replace(/"/g, '&quot;');
+        const paint = v => { const a = Math.min(Math.abs(v) / 25, 1); return v < 0 ? `rgba(248,113,113,${0.15 + a * 0.55})` : `rgba(74,222,128,${0.15 + a * 0.55})`; };
         const cell = h => { if (!h) return '<td></td>';
-            const a = Math.min(Math.abs(h.total) / 25, 1), bg = h.total < 0 ? `rgba(248,113,113,${0.15 + a * 0.55})` : `rgba(74,222,128,${0.15 + a * 0.55})`;
-            const tip = `${h.day} ${h.slot}\nStraddle ${h.s1} → ${h.s2} (${h.total > 0 ? '+' : ''}${h.total})\nTime ${h.time ?? '—'} · IV ${h.iv ?? '—'} · Move ${h.move ?? '—'}\nNIFTY ${h.spot1} → ${h.spot2} · IV ${h.iv1}% → ${h.iv2}%`;
-            return `<td class="lb-hc" style="background:${bg}" title="${tip}">${h.total > 0 ? '+' : ''}${h.total.toFixed(1)}</td>`; };
+            const tip = `${h.day} ${h.slot}\nStraddle ${h.s1} → ${h.s2} (${h.total > 0 ? '+' : ''}${h.total})\nTime ${h.time ?? '—'} · IV ${h.iv ?? '—'} · Move ${h.move ?? '—'}\nNIFTY ${h.spot1} → ${h.spot2} · avg IV ${h.avg_iv ?? '—'}%`;
+            return `<td class="lb-hc" style="background:${paint(h.total)}" title="${esc(tip)}">${h.total > 0 ? '+' : ''}${h.total.toFixed(1)}</td>`; };
+        const night = {}; d.overnight.forEach(o => { night[o.to.slice(0, 10)] = o; });
+        const ncell = o => { if (!o) return '<td class="lb-on">—</td>';
+            const tip = `${o.frm.slice(0, 10)} close → ${o.to.slice(0, 10)} open\nStraddle ${o.s1} → ${o.s2} (${o.total > 0 ? '+' : ''}${o.total})\nTime ${o.time} · IV ${o.iv} · Move ${o.move}\nNIFTY ${o.spot1} → ${o.spot2} · IV ${o.iv1}% → ${o.iv2}%`;
+            return `<td class="lb-hc lb-on" style="background:${paint(o.total)}" title="${esc(tip)}">${o.total > 0 ? '+' : ''}${o.total.toFixed(1)}</td>`; };
         const by = {}; d.hourly.forEach(h => { by[h.day + h.slot.slice(0, 5)] = h; });
-        const avg = s => { const xs = d.hourly.filter(h => h.slot.startsWith(s)).map(h => h.total); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
-        const tavg = s => { const xs = d.hourly.filter(h => h.slot.startsWith(s) && h.time != null).map(h => h.time); return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
-        return `<table class="lb-t lb-heat"><tr><th>Day</th>${slots.map(s => `<th>${s}</th>`).join('')}<th>Day</th></tr>${
+        const bestOf = list => { const ok = list.filter(h => h && h.avg_iv != null); return ok.length ? ok.reduce((a, b) => b.avg_iv < a.avg_iv ? b : a) : null; };
+        const bcell = h => h ? `<td class="lb-best" title="lowest average IV that day: ${h.avg_iv}%">${h.slot.slice(0, 5)}<span>${h.avg_iv}%</span></td>` : '<td></td>';
+        const mean = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+        const avg = s => mean(d.hourly.filter(h => h.slot.startsWith(s)).map(h => h.total));
+        const tavg = s => mean(d.hourly.filter(h => h.slot.startsWith(s) && h.time != null).map(h => h.time));
+        const ivavg = s => mean(d.hourly.filter(h => h.slot.startsWith(s) && h.avg_iv != null).map(h => h.avg_iv));
+        // best hour across the whole period = lowest average IV for that slot
+        const weekBest = slots.map(sl => ({ sl, iv: ivavg(sl) })).filter(x => x.iv != null).sort((a, b) => a.iv - b.iv)[0];
+        const oAvg = mean(d.overnight.map(o => o.total)), oTime = mean(d.overnight.map(o => o.time));
+        return `<table class="lb-t lb-heat"><tr><th>Day</th><th class="lb-on">Overnight</th>${slots.map(s => `<th>${s}</th>`).join('')}<th>Best entry</th><th>Day</th></tr>${
             days.map(day => { const tot = d.hourly.filter(h => h.day === day).reduce((a, h) => a + h.total, 0);
-                return `<tr><td>${new Date(day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</td>${slots.map(s => cell(by[day + s])).join('')}<td>${sg(tot)}</td></tr>`; }).join('')}
-            <tr class="lb-avg"><td>Average</td>${slots.map(s => `<td>${sg(avg(s))}</td>`).join('')}<td></td></tr>
-            <tr class="lb-avg"><td>of which time</td>${slots.map(s => `<td>${sg(tavg(s))}</td>`).join('')}<td></td></tr></table>`;
+                return `<tr><td>${new Date(day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</td>${ncell(night[day])}${
+                    slots.map(s => cell(by[day + s])).join('')}${bcell(bestOf(slots.map(s => by[day + s])))}<td>${sg(tot)}</td></tr>`; }).join('')}
+            <tr class="lb-avg"><td>Average</td><td class="lb-on">${sg(oAvg)}</td>${slots.map(s => `<td>${sg(avg(s))}</td>`).join('')}
+                <td class="lb-best lb-wk" title="lowest average IV across the period">${weekBest ? `${weekBest.sl}<span>${weekBest.iv.toFixed(2)}%</span>` : '—'}</td><td></td></tr>
+            <tr class="lb-avg"><td>of which time</td><td class="lb-on">${sg(oTime)}</td>${slots.map(s => `<td>${sg(tavg(s))}</td>`).join('')}<td></td><td></td></tr>
+            <tr class="lb-avg lb-ivrow"><td>avg IV %</td><td class="lb-on"></td>${slots.map(s => `<td>${f2(ivavg(s))}</td>`).join('')}<td></td><td></td></tr></table>`;
     }
     // Black-Scholes straddle for the "time decay only" line (same maths as the server)
     const N = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2);

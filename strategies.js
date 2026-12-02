@@ -145,7 +145,21 @@
         render();
     }
     function spot() { const d = TS().optionChainData; return d && ((TS().ltpMap || {})[IDX_TOKEN[inst()]] || d.spot); }
-    function atm() { const s = spot(); return s ? Math.round(s / STEP[inst()]) * STEP[inst()] : null; }
+    // ATM = strike where CE and PE premiums are closest (server checks ±3 strikes); nearest strike until it answers
+    const BAL = { key: '', atm: null, at: 0, busy: false };
+    function atm() {
+        const s = spot(), d = TS().optionChainData;
+        if (!s) return null;
+        const key = `${inst()}|${d && d.expiry}`;
+        if (d && d.expiry && !BAL.busy && (BAL.key !== key || Date.now() - BAL.at > 20000)) {
+            BAL.busy = true;
+            fetch(`${API}/api/lab/atm`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() },
+                body: JSON.stringify({ index: inst(), expiry: d.expiry }) }).then(r => r.json())
+                .then(j => { if (j.success) { const changed = BAL.atm !== j.atm || BAL.key !== key; Object.assign(BAL, { key, atm: j.atm, at: Date.now() }); if (changed) render(); } })
+                .catch(() => {}).finally(() => { BAL.busy = false; });
+        }
+        return BAL.key === key && BAL.atm ? BAL.atm : Math.round(s / STEP[inst()]) * STEP[inst()];
+    }
     const futs = () => ((TS().futuresPanelData || {}).futures || []);
     const nearFut = () => futs()[0];
 
@@ -167,7 +181,7 @@
         const i = inst(), d = TS().optionChainData;
         box.innerHTML = `
             <div class="st-top">
-                <div class="st-ctx">${i} · expiry <b>${(d && d.expiry) || '—'}</b> · ${TS().lots || 1} lot(s) · ATM <b>${atm() || '—'}</b></div>
+                <div class="st-ctx">${i} · expiry <b>${(d && d.expiry) || '—'}</b> · ${TS().lots || 1} lot(s) · ATM <b>${atm() || '—'}</b> <span title="Strike where CE and PE premiums are closest" style="opacity:.6">(balanced)</span></div>
                 <button class="st-mbtn st-poolbtn" onclick="stPool()">☰ Strategy pool</button>
                 <div id="stMsg" class="st-msg">${keepMsg}</div>
             </div>

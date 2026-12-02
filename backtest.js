@@ -224,10 +224,8 @@
         const n = d.times.length, X = k => padL + (W - padL - padR) * k / Math.max(1, n - 1);
         const rng = (arr, zero) => { const ok = arr.filter(v => v != null); let a = Math.min(...ok, zero ? 0 : Infinity), b = Math.max(...ok, zero ? 0 : -Infinity);
             const m = (b - a || 1) * 0.08; return [a - m, b + m]; };
-        // put both zero lines at the same height so "flat P&L" and "NIFTY unchanged" line up
-        let [pa, pb] = rng(path, true), [na, nb] = rng(mv.concat(hi, lo), true);
-        const fz = Math.max(-pa / (pb - pa), -na / (nb - na));   // share of height below zero
-        if (fz > 0 && fz < 0.95) { pa = Math.min(pa, -fz * pb / (1 - fz)); na = Math.min(na, -fz * nb / (1 - fz)); }
+        // each line gets its own tight scale (forcing the zero lines together squashed one of them flat)
+        const [pa, pb] = rng(path, false), [na, nb] = rng(mv.concat(hi, lo), false);
         const top = 10, bot = H - 30;
         const YP = v => top + (bot - top) * (1 - (v - pa) / (pb - pa)), YN = v => top + (bot - top) * (1 - (v - na) / (nb - na));
         const pathOf = (arr, Y, from, to) => { let s = '', pen = false; for (let k = from; k <= to; k++) { const v = arr[k];
@@ -246,7 +244,8 @@
                 <span><i style="background:#f59e0b;opacity:.35"></i>highest / lowest move so far</span>
                 <span style="margin-left:auto">At cursor: max up <b class="text-green-400">${pts(hi[i])}</b> · max down <b class="text-red-400">${pts(lo[i])}</b> · now <b>${pts(mv[i] ?? 0)}</b></span></div>
             <div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${lt}${rt}
-            <line x1="${padL}" x2="${W - padR}" y1="${YP(0)}" y2="${YP(0)}" stroke="currentColor" opacity=".3"/>
+            ${pa < 0 && pb > 0 ? `<line x1="${padL}" x2="${W - padR}" y1="${YP(0)}" y2="${YP(0)}" stroke="#14b8a6" opacity=".35"/>` : ''}
+            ${na < 0 && nb > 0 ? `<line x1="${padL}" x2="${W - padR}" y1="${YN(0)}" y2="${YN(0)}" stroke="#f59e0b" stroke-dasharray="2 4" opacity=".4"/>` : ''}
             ${breaks.map(k => `<line x1="${X(k)}" x2="${X(k)}" y1="${top}" y2="${bot}" stroke="currentColor" stroke-dasharray="3 3" opacity=".25"/>`).join('')}
             <path d="${pathOf(hi, YN, 0, i)}" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 3" opacity=".55"/>
             <path d="${pathOf(lo, YN, 0, i)}" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 3" opacity=".55"/>

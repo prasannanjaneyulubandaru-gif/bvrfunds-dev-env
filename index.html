@@ -612,6 +612,19 @@
         .sc-del { color: #94a3b8; border-color: #334155; }
         #scGo.sc-go { width: auto; margin: 0 0 0 auto; padding: 8px 28px; }
         .sc-pick { min-width: 300px !important; }
+        /* Option Lab */
+        .ol-head { display: flex; align-items: center; gap: 16px; }
+        .bt-legs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+        .bt-leg { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-left: 3px solid #16a34a; border-radius: 8px; font-size: 13px; }
+        .bt-leg.bk-sell { border-left-color: #dc2626; }
+        .bt-leg small { color: var(--text-secondary); }
+        .bt-leg input { background: var(--input-bg, #0f1b2d); color: var(--text-primary); border: 1px solid var(--border); border-radius: 5px; padding: 2px 6px; }
+        .bt-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+        .bt-time b { font-size: 16px; } .bt-time span { margin-left: 10px; color: var(--text-secondary); font-size: 13px; }
+        .bt-steps { display: flex; gap: 4px; margin-left: auto; }
+        .bt-steps button { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; font-weight: 700; font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-primary); }
+        .bt-steps button:hover { border-color: #14b8a6; color: #14b8a6; }
+        .bt-slider { width: 100%; }
         /* Straddle Lab */
         #labPage { color: var(--text-primary); }
         .lb-cards { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
@@ -1201,7 +1214,7 @@
                         <span class="text-sm">Schedules</span>
                     </div>
                     <div class="menu-item px-2 py-2 rounded" data-page="lab">
-                        <span class="text-sm">Straddle Lab</span>
+                        <span class="text-sm">Option Lab</span>
                     </div>
                 </nav>
 
@@ -1685,7 +1698,8 @@
     <script src="insights.js?v=20261201q"></script>
     <script src="simulate.js?v=20261201q"></script>
     <script src="schedules.js?v=20261201q"></script>
-    <script src="lab.js?v=20261202f"></script>
+    <script src="lab.js?v=20261202g"></script>
+    <script src="backtest.js?v=20261202g"></script>
     <script src="strategies.js?v=20261201q"></script>
     <script src="trading_page.js?v=20261201q"></script>  <!-- ★ NEW -->
 

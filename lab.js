@@ -15,14 +15,22 @@
         if (!box || box.dataset.built) return;
         box.dataset.built = '1';
         box.innerHTML = `
-        <div class="sc-head"><h2 class="text-lg font-bold">Straddle Lab</h2>
+        <div class="sc-head ol-head"><h2 class="text-lg font-bold">Option Lab</h2>
+            <div class="sc-seg" id="olTabs"><button class="on" data-t="str">Straddle Lab</button><button data-t="bt">Backtest</button></div></div>
+        <div id="olBt" class="hidden"></div>
+        <div id="olStr">
+        <div class="sc-head"><h3 class="font-bold">Straddle Lab</h3>
             <div class="text-xs text-gray-400">How the ATM straddle (CE + PE) decays minute by minute, overnight, and by time of day — and whether NIFTY is moving enough to pay for it. Rolling ATM, Black-Scholes IV.</div></div>
         <div class="sc-card sc-mt"><div class="sc-row">
             <div class="sc-seg" id="lbIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button></div>
             <label>Expiry</label><select id="lbExp"></select>
             <label>Period</label><select id="lbRec"><option value="5">1 week</option><option value="10" selected>2 weeks</option><option value="15">3 weeks</option><option value="22">1 month</option></select>
             <button id="lbGo" class="sc-sim">Analyse</button><span id="lbMsg" class="text-xs text-gray-400"></span></div></div>
-        <div id="lbOut"></div>`;
+        <div id="lbOut"></div></div>`;
+        $('olTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+            [...$('olTabs').children].forEach(x => x.classList.toggle('on', x === b));
+            $('olStr').classList.toggle('hidden', b.dataset.t !== 'str'); $('olBt').classList.toggle('hidden', b.dataset.t !== 'bt');
+            if (b.dataset.t === 'bt' && window.initBacktest) window.initBacktest($('olBt')); };
         $('lbIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$('lbIdx').children].forEach(x => x.classList.toggle('on', x === b)); S.index = b.dataset.v; expiries(); };
         $('lbGo').onclick = run;

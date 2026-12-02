@@ -148,9 +148,8 @@
             <div class="sc-card"><div class="lb-k">Worst so far</div><div class="lb-v">${rs(Math.min(...upto))}</div><div class="lb-s">at ${d.times[upto.indexOf(Math.min(...upto))].replace('T', ' ')}</div></div>
             <div class="sc-card"><div class="lb-k">Greeks now (position)</div><div class="lb-v" style="font-size:15px">${greeks(i)}</div></div>
         </div>
-        <div class="sc-card sc-mt"><div class="sc-title">P&L over time <span class="text-xs text-gray-400 font-normal">every minute · hover for prices · click to jump</span></div>
-            ${line(path, '#14b8a6', i, v => '₹' + Math.round(v).toLocaleString('en-IN'), 320, true)}
-            ${line(d.spot, '#64748b', i, v => v.toFixed(0), 120, false)}</div>
+        <div class="sc-card sc-mt"><div class="sc-title">P&L vs NIFTY move <span class="text-xs text-gray-400 font-normal">every minute · hover for prices · click to jump</span></div>
+            ${overlay(path, i)}</div>
         <div class="sc-card sc-mt"><table class="lb-t"><tr><th>Leg</th><th>Side</th><th>Qty</th><th>Entry</th><th>Now</th><th>IV</th><th>P&L</th><th></th></tr>${
             B.legs.map((l, j) => { const ex = B.exits[j], live = d.prices[j][i], px = ex && i >= ex.i ? ex.px : live;
                 const v = l.type === 'FUT' ? null : iv(l.type, S, l.strike, years(t, l), live);
@@ -217,6 +216,49 @@
             ${cur >= 0 ? `<line x1="${X(cur)}" x2="${X(cur)}" y1="4" y2="${H - 22}" stroke="#f8fafc" stroke-width="1.5"/>` : ''}
             ${days}<line class="lb-guide" y1="4" y2="${H - 22}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
     }
+    function overlay(path, i) {
+        const d = B.data, W = 1000, H = 400, padL = 76, padR = 64, base = d.spot[0];
+        const mv = d.spot.map(v => v == null ? null : v - base);
+        const hi = [], lo = []; let h = 0, l = 0;
+        mv.forEach(v => { if (v != null) { h = Math.max(h, v); l = Math.min(l, v); } hi.push(h); lo.push(l); });
+        const n = d.times.length, X = k => padL + (W - padL - padR) * k / Math.max(1, n - 1);
+        const rng = (arr, zero) => { const ok = arr.filter(v => v != null); let a = Math.min(...ok, zero ? 0 : Infinity), b = Math.max(...ok, zero ? 0 : -Infinity);
+            const m = (b - a || 1) * 0.08; return [a - m, b + m]; };
+        // put both zero lines at the same height so "flat P&L" and "NIFTY unchanged" line up
+        let [pa, pb] = rng(path, true), [na, nb] = rng(mv.concat(hi, lo), true);
+        const fz = Math.max(-pa / (pb - pa), -na / (nb - na));   // share of height below zero
+        if (fz > 0 && fz < 0.95) { pa = Math.min(pa, -fz * pb / (1 - fz)); na = Math.min(na, -fz * nb / (1 - fz)); }
+        const top = 10, bot = H - 30;
+        const YP = v => top + (bot - top) * (1 - (v - pa) / (pb - pa)), YN = v => top + (bot - top) * (1 - (v - na) / (nb - na));
+        const pathOf = (arr, Y, from, to) => { let s = '', pen = false; for (let k = from; k <= to; k++) { const v = arr[k];
+            if (v == null) { pen = false; continue; } s += `${pen ? 'L' : 'M'}${X(k).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; } return s; };
+        const t = d.times, breaks = t.map((x, k) => k && x.slice(0, 10) !== t[k - 1].slice(0, 10) ? k : null).filter(k => k != null);
+        const days = [0, ...breaks].map((k, q, arr) => { const e = (arr[q + 1] ?? n) - 1;
+            return `<text x="${(X(k) + X(e)) / 2}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${new Date(t[k].slice(0, 10)).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</text>`; }).join('');
+        const rupee = v => '₹' + Math.round(v).toLocaleString('en-IN');
+        const pts = v => (v > 0 ? '+' : '') + Math.round(v);
+        const lt = [pa, (pa + pb) / 2, pb].map(v => `<text x="2" y="${YP(v) + 4}" font-size="11" fill="#14b8a6">${rupee(v)}</text>`).join('');
+        const rt = [na, 0, nb].map(v => `<text x="${W - 2}" y="${YN(v) + 4}" font-size="11" text-anchor="end" fill="#f59e0b">${pts(v)}</text>`).join('');
+        const id = 'btov';
+        (B.hov = B.hov || {})[id] = { X: k => X(k), n, W, idx: d.times.map((_, k) => k), text: k => tipAt(k) +
+            `<div style="margin-top:4px;opacity:.85">NIFTY move <b>${pts(mv[k] ?? 0)}</b> · max up <b>${pts(hi[k])}</b> · max down <b>${pts(lo[k])}</b></div>` };
+        return `<div class="lb-legend"><span><i style="background:#14b8a6"></i>P&L (left, ₹)</span><span><i style="background:#f59e0b"></i>${B.index} move since entry (right, pts)</span>
+                <span><i style="background:#f59e0b;opacity:.35"></i>highest / lowest move so far</span>
+                <span style="margin-left:auto">At cursor: max up <b class="text-green-400">${pts(hi[i])}</b> · max down <b class="text-red-400">${pts(lo[i])}</b> · now <b>${pts(mv[i] ?? 0)}</b></span></div>
+            <div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${lt}${rt}
+            <line x1="${padL}" x2="${W - padR}" y1="${YP(0)}" y2="${YP(0)}" stroke="currentColor" opacity=".3"/>
+            ${breaks.map(k => `<line x1="${X(k)}" x2="${X(k)}" y1="${top}" y2="${bot}" stroke="currentColor" stroke-dasharray="3 3" opacity=".25"/>`).join('')}
+            <path d="${pathOf(hi, YN, 0, i)}" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 3" opacity=".55"/>
+            <path d="${pathOf(lo, YN, 0, i)}" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 3" opacity=".55"/>
+            <path d="${pathOf(mv, YN, i, n - 1)}" fill="none" stroke="#f59e0b" stroke-width="1.2" opacity=".2"/>
+            <path d="${pathOf(path, YP, i, n - 1)}" fill="none" stroke="#14b8a6" stroke-width="1.2" opacity=".2"/>
+            <path d="${pathOf(mv, YN, 0, i)}" fill="none" stroke="#f59e0b" stroke-width="1.6"/>
+            <path d="${pathOf(path, YP, 0, i)}" fill="none" stroke="#14b8a6" stroke-width="1.8"/>
+            <line x1="${X(i)}" x2="${X(i)}" y1="${top}" y2="${bot}" stroke="#f8fafc" stroke-width="1.5"/>
+            <circle cx="${X(i)}" cy="${YP(path[i])}" r="4" fill="#14b8a6"/><circle cx="${X(i)}" cy="${YN(mv[i] ?? 0)}" r="4" fill="#f59e0b"/>
+            ${days}<line class="lb-guide" y1="${top}" y2="${bot}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
+    }
+
     function hoverLine() {
         Object.entries(B.hov || {}).forEach(([id, h]) => {
             const wrap = $(id); if (!wrap) { delete B.hov[id]; return; }

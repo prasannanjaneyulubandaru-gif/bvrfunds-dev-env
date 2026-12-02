@@ -142,7 +142,7 @@
             <div class="sc-card"><div class="lb-k">Worst so far</div><div class="lb-v">${rs(Math.min(...upto))}</div><div class="lb-s">at ${d.times[upto.indexOf(Math.min(...upto))].replace('T', ' ')}</div></div>
             <div class="sc-card"><div class="lb-k">Greeks now (position)</div><div class="lb-v" style="font-size:15px">${greeks(i)}</div></div>
         </div>
-        <div class="sc-card sc-mt"><div class="sc-title">P&L over time <span class="text-xs text-gray-400 font-normal">5-minute points · hover for prices · click to jump</span></div>
+        <div class="sc-card sc-mt"><div class="sc-title">P&L over time <span class="text-xs text-gray-400 font-normal">every minute · hover for prices · click to jump</span></div>
             ${line(path, '#14b8a6', i, v => '₹' + Math.round(v).toLocaleString('en-IN'), 320, true)}
             ${line(d.spot, '#64748b', i, v => v.toFixed(0), 120, false)}</div>
         <div class="sc-card sc-mt"><table class="lb-t"><tr><th>Leg</th><th>Side</th><th>Qty</th><th>Entry</th><th>Now</th><th>IV</th><th>P&L</th><th></th></tr>${
@@ -181,7 +181,7 @@
     function sampleIdx() {
         const t = B.data.times, keep = [];
         t.forEach((x, k) => { const m = +x.slice(14, 16), last = !t[k + 1] || t[k + 1].slice(0, 10) !== x.slice(0, 10);
-            if (k === 0 || m % 5 === 0 || last || k === B.i) keep.push(k); });
+            keep.push(k); });   // every minute (the chart is large enough)
         return keep;
     }
     function tipAt(k) {
@@ -207,7 +207,7 @@
         return `<div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${grid}
             ${main ? `<line x1="${pad}" x2="${W - 10}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".3"/>` : ''}
             ${breaks.map(p => `<line x1="${X(p)}" x2="${X(p)}" y1="4" y2="${H - 22}" stroke="#f59e0b" stroke-dasharray="3 3" opacity=".6"/>`).join('')}
-            <path d="${dpath}" fill="none" stroke="${color}" stroke-width="2"/>
+            <path d="${dpath}" fill="none" stroke="${color}" stroke-width="1.4"/>
             ${cur >= 0 ? `<line x1="${X(cur)}" x2="${X(cur)}" y1="4" y2="${H - 22}" stroke="#f8fafc" stroke-width="1.5"/>` : ''}
             ${days}<line class="lb-guide" y1="4" y2="${H - 22}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
     }

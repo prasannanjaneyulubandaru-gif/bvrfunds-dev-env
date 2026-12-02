@@ -142,11 +142,9 @@
             <div class="sc-card"><div class="lb-k">Worst so far</div><div class="lb-v">${rs(Math.min(...upto))}</div><div class="lb-s">at ${d.times[upto.indexOf(Math.min(...upto))].replace('T', ' ')}</div></div>
             <div class="sc-card"><div class="lb-k">Greeks now (position)</div><div class="lb-v" style="font-size:15px">${greeks(i)}</div></div>
         </div>
-        <div class="lb-two">
-            <div class="sc-card"><div class="sc-title">P&L over time</div>${line(path, '#14b8a6', i, v => '₹' + Math.round(v).toLocaleString('en-IN'), 200, true)}
-                ${line(d.spot, '#64748b', i, v => v.toFixed(0), 90, false)}</div>
-            <div class="sc-card"><div class="sc-title">Payoff at this moment</div>${payoff(i)}</div>
-        </div>
+        <div class="sc-card sc-mt"><div class="sc-title">P&L over time <span class="text-xs text-gray-400 font-normal">5-minute points · hover for prices · click to jump</span></div>
+            ${line(path, '#14b8a6', i, v => '₹' + Math.round(v).toLocaleString('en-IN'), 320, true)}
+            ${line(d.spot, '#64748b', i, v => v.toFixed(0), 120, false)}</div>
         <div class="sc-card sc-mt"><table class="lb-t"><tr><th>Leg</th><th>Side</th><th>Qty</th><th>Entry</th><th>Now</th><th>IV</th><th>P&L</th><th></th></tr>${
             B.legs.map((l, j) => { const ex = B.exits[j], live = d.prices[j][i], px = ex && i >= ex.i ? ex.px : live;
                 const v = l.type === 'FUT' ? null : iv(l.type, S, l.strike, years(t, l), live);
@@ -179,58 +177,51 @@
         return `Δ ${de.toFixed(0)} · Θ/day ₹${Math.round(th).toLocaleString('en-IN')} · Vega ₹${Math.round(ve).toLocaleString('en-IN')}`;
     }
 
-    function payoff(i) {
-        const d = B.data, t = d.times[i], S0 = d.spot[i], W = 1000, H = 260, pad = 56;
-        const lo = S0 * 0.96, hi = S0 * 1.04, n = 80;
-        const xs = Array.from({ length: n + 1 }, (_, k) => lo + (hi - lo) * k / n);
-        const ivs = B.legs.map((l, j) => l.type === 'FUT' ? null : iv(l.type, S0, l.strike, years(t, l), d.prices[j][i]) || 0.15);
-        const val = (S, atExpiry) => { let s = 0; B.legs.forEach((l, j) => {
-            const ex = B.exits[j]; if (B.entryPx[j] == null) return;
-            if (ex && i >= ex.i) { s += qty(l) * (ex.px - B.entryPx[j]); return; }
-            const T = atExpiry ? 0 : years(t, l);
-            s += qty(l) * (bs(l.type, S, l.strike, T, ivs[j]) - B.entryPx[j]); }); return s; };
-        const now = xs.map(S => val(S, false)), exp = xs.map(S => val(S, true));
-        const all = now.concat(exp); let a = Math.min(...all), b = Math.max(...all); const m = (b - a || 1) * 0.08; a -= m; b += m;
-        const X = S => pad + (W - pad - 10) * (S - lo) / (hi - lo), Y = v => 10 + (H - 40) * (1 - (v - a) / (b - a));
-        const p = arr => arr.map((v, k) => `${k ? 'L' : 'M'}${X(xs[k]).toFixed(1)},${Y(v).toFixed(1)}`).join('');
-        const ticks = [a, (a + b) / 2, b].map(v => `<text x="2" y="${Y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">₹${Math.round(v / 1000)}k</text>`).join('');
-        const xt = [lo, S0, hi].map(S => `<text x="${X(S)}" y="${H - 8}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${S.toFixed(0)}</text>`).join('');
-        return `<div class="lb-legend"><span><i style="background:#60a5fa"></i>now (IV of each leg at this minute)</span><span><i style="background:#14b8a6"></i>at expiry</span></div>
-            <svg viewBox="0 0 ${W} ${H}" class="lb-svg">${ticks}${xt}
-            <line x1="${pad}" x2="${W - 10}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".25"/>
-            <line x1="${X(S0)}" x2="${X(S0)}" y1="6" y2="${H - 24}" stroke="#f59e0b" stroke-dasharray="4 3"/>
-            <path d="${p(exp)}" fill="none" stroke="#14b8a6" stroke-width="2"/><path d="${p(now)}" fill="none" stroke="#60a5fa" stroke-width="2"/></svg>`;
+    // line chart on 5-minute points; cursor at the replay minute; hover shows P&L, NIFTY and leg prices
+    function sampleIdx() {
+        const t = B.data.times, keep = [];
+        t.forEach((x, k) => { const m = +x.slice(14, 16), last = !t[k + 1] || t[k + 1].slice(0, 10) !== x.slice(0, 10);
+            if (k === 0 || m % 5 === 0 || last || k === B.i) keep.push(k); });
+        return keep;
     }
-
-    // line chart with a cursor at the replay minute; hover shows the value
+    function tipAt(k) {
+        const d = B.data;
+        return `<b>${new Date(d.times[k] + ':00+05:30').toLocaleString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>
+            <div>P&L <b>${'₹' + Math.round(pnlAt(k)).toLocaleString('en-IN')}</b></div>
+            <div>${B.index} <b>${f2(d.spot[k])}</b></div>` +
+            B.legs.map((l, j) => `<div><i style="background:${l.side === 'BUY' ? '#4ade80' : '#f87171'}"></i>${l.type === 'FUT' ? 'FUT' : l.strike + ' ' + l.type} <b>${f2(d.prices[j][k])}</b> <span style="opacity:.6">(entry ${f2(B.entryPx[j])})</span></div>`).join('');
+    }
     function line(vals, color, i, fmt, H, main) {
-        const W = 1000, pad = 60, ok = vals.filter(v => v != null);
+        const W = 1000, pad = 70, idx = sampleIdx(), sv = idx.map(k => vals[k]), ok = sv.filter(v => v != null);
         if (!ok.length) return '';
         let a = Math.min(...ok), b = Math.max(...ok); if (main) { a = Math.min(a, 0); b = Math.max(b, 0); } const m = (b - a || 1) * 0.08; a -= m; b += m;
-        const X = k => pad + (W - pad - 10) * k / Math.max(1, vals.length - 1), Y = v => 6 + (H - 26) * (1 - (v - a) / (b - a));
-        let dpath = '', pen = false; vals.forEach((v, k) => { if (v == null) { pen = false; return; } dpath += `${pen ? 'L' : 'M'}${X(k).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
-        const t = B.data.times, breaks = t.map((x, k) => k && x.slice(0, 10) !== t[k - 1].slice(0, 10) ? k : null).filter(k => k != null);
+        const X = p => pad + (W - pad - 10) * p / Math.max(1, idx.length - 1), Y = v => 8 + (H - 30) * (1 - (v - a) / (b - a));
+        let dpath = '', pen = false; sv.forEach((v, p) => { if (v == null) { pen = false; return; } dpath += `${pen ? 'L' : 'M'}${X(p).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
+        const t = B.data.times, breaks = idx.map((k, p) => p && t[k].slice(0, 10) !== t[idx[p - 1]].slice(0, 10) ? p : null).filter(p => p != null);
+        const days = [0, ...breaks].map((p, q, arr) => { const e = arr[q + 1] ?? idx.length;
+            return `<text x="${(X(p) + X(e - 1)) / 2}" y="${H - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${new Date(t[idx[p]].slice(0, 10)).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</text>`; }).join('');
+        const cur = idx.indexOf(i);
         const id = 'btl' + Math.random().toString(36).slice(2, 7);
-        (B.hov = B.hov || {})[id] = { X, n: vals.length, W, text: k => `<b>${t[k].replace('T', ' ')}</b><div>${fmt(vals[k] ?? 0)}</div>` };
-        return `<div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">
-            ${[a, b].map(v => `<text x="2" y="${Y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${fmt(v)}</text>`).join('')}
-            ${main ? `<line x1="${pad}" x2="${W - 10}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".25"/>` : ''}
-            ${breaks.map(k => `<line x1="${X(k)}" x2="${X(k)}" y1="4" y2="${H - 18}" stroke="#f59e0b" stroke-dasharray="3 3" opacity=".6"/>`).join('')}
-            <path d="${dpath}" fill="none" stroke="${color}" stroke-width="1.6" opacity=".9"/>
-            <line x1="${X(i)}" x2="${X(i)}" y1="4" y2="${H - 18}" stroke="#f8fafc" stroke-width="1.5"/>
-            <line class="lb-guide" y1="4" y2="${H - 18}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
+        (B.hov = B.hov || {})[id] = { X, n: idx.length, W, idx, text: p => tipAt(idx[p]) };
+        const grid = [a, (a + b) / 2, b].map(v => `<text x="2" y="${Y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${fmt(v)}</text><line x1="${pad}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".07"/>`).join('');
+        return `<div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${grid}
+            ${main ? `<line x1="${pad}" x2="${W - 10}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".3"/>` : ''}
+            ${breaks.map(p => `<line x1="${X(p)}" x2="${X(p)}" y1="4" y2="${H - 22}" stroke="#f59e0b" stroke-dasharray="3 3" opacity=".6"/>`).join('')}
+            <path d="${dpath}" fill="none" stroke="${color}" stroke-width="2"/>
+            ${cur >= 0 ? `<line x1="${X(cur)}" x2="${X(cur)}" y1="4" y2="${H - 22}" stroke="#f8fafc" stroke-width="1.5"/>` : ''}
+            ${days}<line class="lb-guide" y1="4" y2="${H - 22}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
     }
     function hoverLine() {
         Object.entries(B.hov || {}).forEach(([id, h]) => {
             const wrap = $(id); if (!wrap) { delete B.hov[id]; return; }
             const svg = wrap.querySelector('svg'), tip = wrap.querySelector('.lb-tip'), g = svg.querySelector('.lb-guide');
             svg.onmousemove = e => { const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * h.W;
-                let k = 0, bd = 1e9; for (let q = 0; q < h.n; q += Math.max(1, Math.floor(h.n / 400))) { const dd = Math.abs(h.X(q) - vx); if (dd < bd) { bd = dd; k = q; } }
+                let k = 0, bd = 1e9; for (let q = 0; q < h.n; q++) { const dd = Math.abs(h.X(q) - vx); if (dd < bd) { bd = dd; k = q; } }
                 g.setAttribute('x1', h.X(k)); g.setAttribute('x2', h.X(k)); g.style.display = '';
                 tip.innerHTML = h.text(k); tip.style.display = 'block'; tip.style.left = Math.min(h.X(k) / h.W * r.width + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '8px'; };
             svg.onmouseleave = () => { tip.style.display = 'none'; g.style.display = 'none'; };
             svg.onclick = e => { const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * h.W;
-                let k = 0, bd = 1e9; for (let q = 0; q < h.n; q++) { const dd = Math.abs(h.X(q) - vx); if (dd < bd) { bd = dd; k = q; } } B.i = k; render(); };
+                let k = 0, bd = 1e9; for (let q = 0; q < h.n; q++) { const dd = Math.abs(h.X(q) - vx); if (dd < bd) { bd = dd; k = q; } } B.i = h.idx[k]; render(); };
         });
     }
 

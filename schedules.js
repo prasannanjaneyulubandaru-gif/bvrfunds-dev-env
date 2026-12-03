@@ -174,7 +174,7 @@
         try {
             const d = await call('schedules', 'POST', body);
             if (!d.success) throw new Error(d.error);
-            $('hvMsg').innerHTML = `<span class="text-green-400">✓ ${paper ? 'Paper' : 'Live'} harvest scheduled at ${body.trigger.at}</span>`;
+            $('hvMsg').innerHTML = `<span class="text-green-400">✓ ${paper ? 'Paper' : 'Live'} harvest scheduled for ${dayTxt(d.day)} at ${body.trigger.at}</span>`;
             list(d.schedules);
         } catch (e) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }

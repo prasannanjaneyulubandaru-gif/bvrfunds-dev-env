@@ -39,7 +39,9 @@
         <div class="sc-card sc-mt sc-hvcard">
             <div class="sc-row"><span class="sc-sec0 m-0">🌾 Spike harvest</span>
                 <span class="text-xs text-gray-400">when a leg spikes and then cools, book it and buy the same type further OTM</span></div>
-            <div class="sc-row">
+            <div class="sc-row">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
+            <div id="hvPosBox" class="hidden"></div>
+            <div class="sc-row" id="hvNewRow">
                 ${seg('hvStrat', [['straddle', 'Long Straddle'], ['strangle', 'Long Strangle']], 'straddle')}
                 <span id="hvWidthW" class="sc-inline hidden"><label>Strikes ±</label><input id="hvWidth" type="number" min="50" step="50" value="100" style="width:80px"></span>
                 ${seg('hvIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
@@ -47,8 +49,9 @@
                 <label>Lots</label><input id="hvLots" type="number" min="1" value="1" style="width:64px">
                 <label>Product</label><select id="hvProd"><option>NRML</option><option>MIS</option></select></div>
             <div class="sc-row">
-                <label>Entry at</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvAt\',-15)">−</button><input id="hvAt" type="time" min="09:15" max="15:29" step="60" value="09:15"><button type="button" onclick="hvT(\'hvAt\',15)">+</button></span>
-                <label>Exit at</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvEx\',-15)">−</button><input id="hvEx" type="time" min="09:16" max="15:29" step="60" value="15:15"><button type="button" onclick="hvT(\'hvEx\',15)">+</button></span>
+                <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvAt\',-15)">−</button><input id="hvAt" type="time" min="09:15" max="15:29" step="60" value="09:15"><button type="button" onclick="hvT(\'hvAt\',15)">+</button></span>
+</span>
+                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit at</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvEx\',-15)">−</button><input id="hvEx" type="time" min="09:16" max="15:29" step="60" value="15:15"><button type="button" onclick="hvT(\'hvEx\',15)">+</button></span>
                 <span class="sc-sep">·</span>
                 <label>Arm a leg at +</label><input id="hvArm" type="number" min="1" max="300" value="30" style="width:64px"><span>%</span>
                 <label>book when</label><input id="hvTrail" type="number" min="1" max="90" value="8" style="width:56px"><span>% off its peak</span>
@@ -125,7 +128,11 @@
         segClick('hvMode', () => {});
         ['hvExp', 'hvLots', 'hvProd', 'hvWidth'].forEach(id => $(id).addEventListener('change', hvPreview));
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
-        $('hvGo').onclick = hvSubmit;
+        $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
+        segClick('hvSrc', v => { const pos = v === 'pos';
+            ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
+            $('hvEntryW').style.display = pos ? 'none' : ''; $('hvExChkW').style.display = pos ? '' : 'none';
+            $('hvPosBox').classList.toggle('hidden', !pos); if (pos) hvPositions(); });
         hvExpiries();
         S.key = S.key || Object.keys(pool())[0];
         paramsUi();
@@ -186,6 +193,46 @@
                     <span class="${d.sufficient ? 'text-green-400' : 'text-red-400'}">${d.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</span> · for <b>${dayTxt(d.day)}</b></div>`;
             } catch (e) { $('hvPv').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
         }, 250);
+    }
+    // ── harvest positions you already hold (start = your average) ──
+    async function hvPositions() {
+        $('hvPosBox').innerHTML = '<div class="text-xs text-gray-500">Loading positions…</div>';
+        try {
+            const r = await fetch(`${API}/api/positions`, { headers: { 'X-User-ID': uid() } }).then(r => r.json());
+            const nfo = (r.positions || []).filter(p => p.exchange === 'NFO' && p.quantity && /^(NIFTY|BANKNIFTY)\d/.test(p.tradingsymbol));
+            H.pos = nfo;
+            const arm = +$('hvArm').value || 30;
+            const row = (p, i) => { const ok = p.quantity > 0 && /(CE|PE)$/.test(p.tradingsymbol);
+                const ltp = p.last_price, up = p.average_price ? (ltp / p.average_price - 1) * 100 : 0;
+                return `<label class="hv-prow${ok ? '' : ' sc-dim'}"><input type="checkbox" data-i="${i}" ${ok ? 'checked' : 'disabled'}>
+                    <b class="mono">${esc(p.tradingsymbol)}</b> <span>${p.quantity > 0 ? 'long' : 'short'} ${Math.abs(p.quantity)}</span> <span class="text-gray-400">${p.product}</span>
+                    <span>avg <b>${(+p.average_price).toFixed(2)}</b> · LTP <b>${(+ltp).toFixed(2)}</b>
+                    <span class="${up >= 0 ? 'text-green-400' : 'text-red-400'}">${up >= 0 ? '+' : ''}${up.toFixed(1)}%</span></span>
+                    <span class="text-xs text-gray-400">${!ok ? (/FUT$/.test(p.tradingsymbol) ? 'future — close before harvesting' : 'short — close before harvesting')
+                        : up >= arm ? `already +${arm}% — arms on its first tick` : `arms at ${(p.average_price * (1 + arm / 100)).toFixed(2)}`}</span></label>`; };
+            $('hvPosBox').innerHTML = nfo.length ? `<div class="hv-plist">${nfo.map(row).join('')}</div>
+                <div class="text-xs text-gray-500">Start price = your Kite average. Untick any leg you don't want harvested. Without an exit time the positions stay open after the rolls stop.</div>`
+                : '<div class="text-xs text-gray-400">No open NIFTY / BANKNIFTY F&amp;O positions.</div>';
+        } catch (e) { $('hvPosBox').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+    }
+    async function hvPosSubmit() {
+        const pick = [...$('hvPosBox').querySelectorAll('input[type=checkbox]:checked')].map(c => H.pos[+c.dataset.i]);
+        if (!pick.length) { $('hvMsg').innerHTML = '<span class="text-red-400">Tick at least one long option</span>'; return; }
+        const prods = [...new Set(pick.map(p => p.product))];
+        if (prods.length > 1) { $('hvMsg').innerHTML = '<span class="text-red-400">Pick legs with one product (NRML or MIS)</span>'; return; }
+        const paper = segVal('hvMode') !== 'live', exit = $('hvExOn').checked ? $('hvEx').value : null;
+        const body = { legs: pick.map(p => ({ symbol: p.tradingsymbol, qty: p.quantity, avg: p.average_price })), product: prods[0], paper, exit,
+                       arm: +$('hvArm').value, trail: +$('hvTrail').value, dist: +$('hvDist').value, maxr: +$('hvMax').value, cutoff: $('hvCut').value };
+        if (!confirm(`Spike harvest on ${pick.length} position(s):\n${pick.map(p => `  ${p.tradingsymbol} × ${p.quantity} avg ${(+p.average_price).toFixed(2)}`).join('\n')}\n\n` +
+            `Arm at average +${body.arm}% (or on the first tick if already above), book ${body.trail}% off the peak, replace ${body.dist} pts OTM. Max ${body.maxr} roll(s) per leg, none after ${body.cutoff}.\n` +
+            `Exit: ${exit ? 'all harvested legs at ' + exit : 'none — positions stay open'}.\n\n` +
+            (paper ? '📝 PAPER — nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders will be placed.'))) return;
+        try {
+            const d = await call('schedules/harvest-positions', 'POST', body);
+            if (!d.success) throw new Error(d.error);
+            $('hvMsg').innerHTML = `<span class="text-green-400">✓ ${paper ? 'Paper' : 'Live'} harvest on your positions from ${dayTxt(d.day)} ${d.at}</span>`;
+            list(d.schedules);
+        } catch (e) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
     async function hvSubmit() {
         hvEntryMin();

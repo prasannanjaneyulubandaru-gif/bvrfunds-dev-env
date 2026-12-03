@@ -53,8 +53,9 @@
                 <label>From</label><input id="btM1" type="date" max="${today}" value="${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}">
                 <label>To</label><input id="btM2" type="date" max="${today}" value="${today}">
                 <label>Exit at</label><input id="btMx" type="time" min="09:16" max="15:39" value="15:20">
-                <button id="btMgo" class="sc-sim">▶ Run every day</button><span id="btMmsg" class="text-xs text-gray-400"></span></div>
-            <div class="text-xs text-gray-500">Same strategy, entry time and expiry on each trading day in the range. Shows P&amp;L at the exit time and at the next day's open.</div>
+                <button id="btMgo" class="sc-sim">Get strikes for every day</button><span id="btMmsg" class="text-xs text-gray-400"></span></div>
+            <div class="text-xs text-gray-500">Strikes are re-picked at each day's own ATM at the entry time (editable per day below). Shows P&amp;L at the exit time and at the next day's open.</div>
+            <div id="btMplan"></div>
         </div>
         <div id="btOut"></div>`;
         $('btIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
@@ -281,6 +282,7 @@
 
     // ── multi-day: same entry time on every day in a range, one request per day (each takes a few seconds) ──
     const PAL = ['#14b8a6', '#f59e0b', '#a78bfa', '#f472b6', '#60a5fa', '#34d399', '#fb7185', '#facc15', '#38bdf8', '#c084fc', '#4ade80', '#fb923c', '#e879f9', '#2dd4bf', '#fda4af'];
+    // step 1: resolve every day's strikes at that day's ATM and show them as editable rows
     async function multi() {
         if (!pool()[B.key]) { $('btMmsg').textContent = 'choose a strategy first'; return; }
         let a = $('btM1').value, z = $('btM2').value; if (a > z) [a, z] = [z, a];
@@ -288,18 +290,59 @@
         for (let d = new Date(a + 'T12:00:00'); d.toISOString().slice(0, 10) <= z && d.toISOString().slice(0, 10) <= exp; d.setDate(d.getDate() + 1))
             if (d.getDay() % 6) days.push(d.toISOString().slice(0, 10));
         if (!days.length) { $('btMmsg').textContent = 'no weekdays in range before the expiry'; return; }
-        const legs = relLegs(), M = { rows: [], exit: $('btMx').value, time: $('btTime').value };
-        B.multi = M; $('btMgo').disabled = true;
+        const legs = relLegs(), P = { time: $('btTime').value, exp, days: [] };
+        B.plan = P; $('btMgo').disabled = true; $('btMplan').innerHTML = '';
         for (const [k, day] of days.slice(-15).entries()) {
-            $('btMmsg').textContent = `day ${k + 1} of ${Math.min(days.length, 15)} · ${day}…`;
-            try {
-                const d = await call('lab/bt/multi', { index: B.index, expiry: exp, from: day, to: day, time: M.time, exit: M.exit, legs });
-                if (d.success) M.rows.push(...d.days);
-                else if (!/no trading days/.test(d.error || '')) M.rows.push({ day, error: d.error });
-            } catch (e) { M.rows.push({ day, error: e.message }); }
-            if (B.multi === M) multiDraw(M);
+            $('btMmsg').textContent = `strikes for day ${k + 1} of ${Math.min(days.length, 15)} · ${day}…`;
+            const d = await call('lab/bt/resolve', { index: B.index, expiry: exp, at: `${day}T${P.time}`, legs }).catch(e => ({ error: e.message }));
+            if (d.success) P.days.push({ day, entry: d, legs: d.legs, on: true });
+            else if (!/no .* candles|holiday/.test(d.error || '')) P.days.push({ day, error: d.error });
+            if (B.plan === P) planUi();
         }
         $('btMgo').disabled = false;
+        $('btMmsg').textContent = `${P.days.filter(x => !x.error).length} trading day(s) — check / edit strikes, then run`;
+    }
+    function planNet(legs) {
+        if (legs.some(l => l.price == null)) return '';
+        const net = legs.reduce((a, l) => a + (l.side === 'SELL' ? 1 : -1) * l.price * l.lots * l.lot_size, 0);
+        const pts = legs.reduce((a, l) => a + (l.side === 'SELL' ? 1 : -1) * l.price * l.lots, 0);
+        return `<b class="${net >= 0 ? 'text-green-400' : 'text-red-400'}">${net >= 0 ? 'credit' : 'debit'} ${Math.abs(pts).toFixed(2)} pts · ₹${Math.round(Math.abs(net)).toLocaleString('en-IN')}</b>`;
+    }
+    function planUi() {
+        const P = B.plan;
+        $('btMplan').innerHTML = P.days.map((p, i) => p.error ? `<div class="bt-pday text-xs text-red-400">${p.day}: ${esc(p.error)}</div>` : `<div class="bt-pday${p.on ? '' : ' bt-off'}">
+            <div class="bt-pday-h"><label><input type="checkbox" ${p.on ? 'checked' : ''} onchange="btPlanOn(${i}, this.checked)"> <b>${new Date(p.day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</b></label>
+                <span class="text-xs text-gray-400">${B.index} ${f2(p.entry.spot)} at ${p.entry.at.slice(11, 16)} · ATM ${p.entry.atm}</span><span class="bt-pnet">${planNet(p.legs)}</span></div>
+            <div class="bt-legs">${p.legs.map((l, j) => `<div class="bt-leg ${l.side === 'BUY' ? 'bk-buy' : 'bk-sell'}">
+                <span class="bk-side">${l.side === 'BUY' ? 'B' : 'S'}</span><b>${l.type === 'FUT' ? 'FUT' : l.strike + ' ' + l.type}</b>
+                <span class="bt-px">${l.price != null ? '@ ' + f2(l.price) : '—'}</span>
+                ${l.type !== 'FUT' ? `<span class="tp-stepper"><button onclick="btPlanShift(${i},${j},-1)">◂</button><button onclick="btPlanShift(${i},${j},1)">▸</button></span>` : ''}
+                <input type="number" min="1" value="${l.lots}" style="width:52px" onchange="btPlanLots(${i},${j},this.value)"> lot</div>`).join('')}</div></div>`).join('')
+            + (P.days.some(p => !p.error) ? `<div class="sc-row"><button id="btMrun" class="sc-go" style="width:auto;margin:0 0 0 auto;padding:8px 24px">▶ Run ${P.days.filter(p => p.on && !p.error).length} day(s) · exit ${$('btMx').value}</button></div>` : '');
+        const r = $('btMrun'); if (r) r.onclick = runPlan;
+    }
+    window.btPlanOn = (i, v) => { B.plan.days[i].on = v; planUi(); };
+    window.btPlanLots = (i, j, v) => { B.plan.days[i].legs[j].lots = Math.max(1, +v || 1); planUi(); };
+    window.btPlanShift = async (i, j, dir) => {
+        const p = B.plan.days[i];
+        const d = await call('lab/bt/shift', { index: B.index, leg: p.legs[j], dir, at: p.entry.at });
+        if (d.success) { p.legs[j] = d.leg; planUi(); }
+    };
+    // step 2: replay each day with exactly the strikes shown
+    async function runPlan() {
+        const P = B.plan, todo = P.days.filter(p => p.on && !p.error);
+        const M = { rows: [], exit: $('btMx').value, time: P.time };
+        B.multi = M; $('btMrun').disabled = true;
+        for (const [k, p] of todo.entries()) {
+            $('btMmsg').textContent = `running day ${k + 1} of ${todo.length} · ${p.day}…`;
+            try {
+                const d = await call('lab/bt/multi', { index: B.index, expiry: P.exp, from: p.day, to: p.day, time: P.time, exit: M.exit,
+                    resolved: { at: p.entry.at, atm: p.entry.atm, spot: p.entry.spot, legs: p.legs } });
+                if (d.success) M.rows.push(...d.days); else M.rows.push({ day: p.day, error: d.error });
+            } catch (e) { M.rows.push({ day: p.day, error: e.message }); }
+            if (B.multi === M) multiDraw(M);
+        }
+        if ($('btMrun')) $('btMrun').disabled = false;
         $('btMmsg').textContent = `${M.rows.filter(r => !r.error).length} day(s) done`;
     }
     const tm = t => t ? `${t.slice(8, 10)}/${t.slice(5, 7)} ${t.slice(11, 16)}` : '—';

@@ -76,9 +76,6 @@
                 <label>Arm a leg at +</label><input id="scHvArm" type="number" min="1" max="300" step="1" value="30" style="width:64px"><span>%</span>
                 <label>book when</label><input id="scHvTrail" type="number" min="1" max="90" step="1" value="8" style="width:56px"><span>% off its peak</span>
                 <span class="sc-sep">·</span>
-                <label>Straddle total +</label><input id="scHvSArm" type="number" min="1" max="300" step="1" value="20" style="width:64px"><span>%</span>
-                <label>book both</label><input id="scHvSTrail" type="number" min="1" max="90" step="1" value="8" style="width:56px"><span>% off peak</span>
-                <span class="sc-sep">·</span>
                 <label>Replace</label><input id="scHvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
                 <label>Max rolls / leg</label><input id="scHvMax" type="number" min="0" max="10" value="2" style="width:56px">
                 <label>No rolls after</label><input id="scHvCut" type="time" min="09:16" max="15:29" value="15:00"></div>
@@ -112,6 +109,7 @@
             if (on) { $('scTrail').checked = false; trailUi(); $('scExAtOn').checked = true; $('scExAt').disabled = false; }
             $('scTrail').disabled = on; };
         $('scHv').onchange = hvUi;
+        segClick('scHvMode', () => {});
         $('scHvDist').onchange = () => { const v = Math.round(+$('scHvDist').value / 50) * 50; $('scHvDist').value = Math.max(50, Math.min(500, v || 100)); };
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = submit;
@@ -190,7 +188,7 @@
         if (hvOn) {
             if (!body.exit.at) { $('scMsg').innerHTML = '<span class="text-red-400">Spike harvest needs an exit time</span>'; return; }
             body.harvest = { on: true, paper: segVal('scHvMode') !== 'live', arm: +$('scHvArm').value, trail: +$('scHvTrail').value,
-                sarm: +$('scHvSArm').value, strail: +$('scHvSTrail').value, dist: +$('scHvDist').value, maxr: +$('scHvMax').value, cutoff: $('scHvCut').value };
+                dist: +$('scHvDist').value, maxr: +$('scHvMax').value, cutoff: $('scHvCut').value };
             body.trail = { on: false };
         }
         const t = body.trigger;
@@ -199,7 +197,7 @@
         const ex = [body.exit.at && `at ${body.exit.at}`, body.exit.range && (body.exit.range === 'breakeven' ? 'outside the breakevens' : `outside ${body.exit.low || '—'}–${body.exit.high || '—'}`)].filter(Boolean).join(' or ');
         if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
             `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n` +
-            (hvOn ? `\nSPIKE HARVEST (${body.harvest.paper ? 'PAPER — no orders are sent' : 'LIVE — real orders'}): arm a leg at +${body.harvest.arm}%, book it ${body.harvest.trail}% off its peak; straddle +${body.harvest.sarm}% / ${body.harvest.strail}% off peak books both. Replace ${body.harvest.dist} pts OTM, max ${body.harvest.maxr} roll(s) per leg, none after ${body.harvest.cutoff}.\n` : '') +
+            (hvOn ? `\nSPIKE HARVEST (${body.harvest.paper ? 'PAPER — no orders are sent' : 'LIVE — real orders'}): arm a leg at +${body.harvest.arm}%, book it ${body.harvest.trail}% off its peak. Replace ${body.harvest.dist} pts OTM, max ${body.harvest.maxr} roll(s) per leg, none after ${body.harvest.cutoff}.\n` : '') +
             `\n${hvOn && body.harvest.paper ? 'Paper mode: fills are recorded at the live price, nothing is sent to Kite.' : 'Orders are placed automatically at MARKET.'}`)) return;
         try {
             const d = await call('schedules', 'POST', body);
@@ -235,7 +233,7 @@
     }
     function hvBlock(s) {
         const h = s.harvest, st = (s.result || {}).hv;
-        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> 🌾 arm +${h.arm}% / ${h.trail}% off peak · straddle +${h.sarm}% / ${h.strail}% · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`;
+        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> 🌾 arm +${h.arm}% / ${h.trail}% off peak · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`;
         if (!st) return `<div class="sc-res">${head}</div>`;
         const mark = st.mark || {};
         const open = st.legs.filter(l => l.status === 'open');

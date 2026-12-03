@@ -68,6 +68,21 @@
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
+        <div class="sc-card sc-mt" id="scHvCard">
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scHv"> <b>🌾 Spike harvest</b></label>
+                <span id="scHvNote" class="text-xs text-gray-400">option buys only — when a leg spikes and then cools, book it and buy the same type further OTM</span>
+                ${seg('scHvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}</div>
+            <div class="sc-row sc-dim" id="scHvRow">
+                <label>Arm a leg at +</label><input id="scHvArm" type="number" min="1" max="300" step="1" value="30" style="width:64px"><span>%</span>
+                <label>book when</label><input id="scHvTrail" type="number" min="1" max="90" step="1" value="8" style="width:56px"><span>% off its peak</span>
+                <span class="sc-sep">·</span>
+                <label>Straddle total +</label><input id="scHvSArm" type="number" min="1" max="300" step="1" value="20" style="width:64px"><span>%</span>
+                <label>book both</label><input id="scHvSTrail" type="number" min="1" max="90" step="1" value="8" style="width:56px"><span>% off peak</span>
+                <span class="sc-sep">·</span>
+                <label>Replace</label><input id="scHvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
+                <label>Max rolls / leg</label><input id="scHvMax" type="number" min="0" max="10" value="2" style="width:56px">
+                <label>No rolls after</label><input id="scHvCut" type="time" min="09:16" max="15:29" value="15:00"></div>
+        </div>
         <div class="sc-card sc-mt">
             <div class="sc-row"><span class="sc-sec0 m-0">Trailing</span>
                 <label class="sc-chk"><input type="checkbox" id="scTrail" checked> Auto Trail every leg after it fills</label>
@@ -92,6 +107,12 @@
         $('scExRng').onchange = custom;
         const trailUi = () => { const on = $('scTrail').checked; $('scTrailRow').classList.toggle('sc-dim', !on); $('scTrailHedge').disabled = !on; };
         $('scTrail').onchange = trailUi;
+        const hvUi = () => { const on = $('scHv').checked;
+            $('scHvRow').classList.toggle('sc-dim', !on);
+            if (on) { $('scTrail').checked = false; trailUi(); $('scExAtOn').checked = true; $('scExAt').disabled = false; }
+            $('scTrail').disabled = on; };
+        $('scHv').onchange = hvUi;
+        $('scHvDist').onchange = () => { const v = Math.round(+$('scHvDist').value / 50) * 50; $('scHvDist').value = Math.max(50, Math.min(500, v || 100)); };
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = submit;
         S.key = S.key || Object.keys(pool())[0];
@@ -109,6 +130,10 @@
         $('scParams').innerHTML = uses.length ? uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[S.index]}" min="${STEP[S.index]}"
             value="${S.params[f] || DEFP[S.index][f]}" data-f="${f}" style="width:90px">`).join('') : '';
         $('scParams').querySelectorAll('input').forEach(i => i.onchange = () => { S.params[i.dataset.f] = Math.round(+i.value / STEP[S.index]) * STEP[S.index]; preview(); });
+        // spike harvest only for strategies made of option buys
+        const ok = relLegs().length && relLegs().every(l => l[0] === 'BUY' && (l[1] === 'CE' || l[1] === 'PE'));
+        if ($('scHv')) { $('scHv').disabled = !ok; if (!ok && $('scHv').checked) { $('scHv').checked = false; $('scHv').onchange && $('scHv').onchange(); }
+            $('scHvNote').textContent = ok ? 'option buys only — when a leg spikes and then cools, book it and buy the same type further OTM' : 'only for strategies made of option buys (e.g. Long Straddle / Long Strangle)'; }
         preview();
     }
 
@@ -161,12 +186,21 @@
         }
         body.trail = $('scTrail').checked ? { on: true, hedges: $('scTrailHedge').checked, trail_points: +$('scTp').value,
             trail_step_percent: +$('scTs').value, sl_order_type: $('scSl').value, buffer_percent: 0.005, market_protection: -1 } : { on: false };
+        const hvOn = $('scHv').checked;
+        if (hvOn) {
+            if (!body.exit.at) { $('scMsg').innerHTML = '<span class="text-red-400">Spike harvest needs an exit time</span>'; return; }
+            body.harvest = { on: true, paper: segVal('scHvMode') !== 'live', arm: +$('scHvArm').value, trail: +$('scHvTrail').value,
+                sarm: +$('scHvSArm').value, strail: +$('scHvSTrail').value, dist: +$('scHvDist').value, maxr: +$('scHvMax').value, cutoff: $('scHvCut').value };
+            body.trail = { on: false };
+        }
         const t = body.trigger;
         const when = t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
             : `when ${S.index} is ${t.op === 'gte' ? 'at or above' : 'at or below'} ${t.level}`;
         const ex = [body.exit.at && `at ${body.exit.at}`, body.exit.range && (body.exit.range === 'breakeven' ? 'outside the breakevens' : `outside ${body.exit.low || '—'}–${body.exit.high || '—'}`)].filter(Boolean).join(' or ');
         if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
-            `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n\nOrders are placed automatically at MARKET.`)) return;
+            `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n` +
+            (hvOn ? `\nSPIKE HARVEST (${body.harvest.paper ? 'PAPER — no orders are sent' : 'LIVE — real orders'}): arm a leg at +${body.harvest.arm}%, book it ${body.harvest.trail}% off its peak; straddle +${body.harvest.sarm}% / ${body.harvest.strail}% off peak books both. Replace ${body.harvest.dist} pts OTM, max ${body.harvest.maxr} roll(s) per leg, none after ${body.harvest.cutoff}.\n` : '') +
+            `\n${hvOn && body.harvest.paper ? 'Paper mode: fills are recorded at the live price, nothing is sent to Kite.' : 'Orders are placed automatically at MARKET.'}`)) return;
         try {
             const d = await call('schedules', 'POST', body);
             if (!d.success) throw new Error(d.error);
@@ -194,9 +228,24 @@
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
                 `Entered at ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}<br>` +
                 (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · ')}</div>` : ''}
+            ${s.harvest && s.harvest.on ? hvBlock(s) : ''}
             ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}</div>` : ''}
             ${s.note ? `<div class="sc-res">${esc(s.note)}</div>` : ''}
         </div>`).join('');
+    }
+    function hvBlock(s) {
+        const h = s.harvest, st = (s.result || {}).hv;
+        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> 🌾 arm +${h.arm}% / ${h.trail}% off peak · straddle +${h.sarm}% / ${h.strail}% · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`;
+        if (!st) return `<div class="sc-res">${head}</div>`;
+        const mark = st.mark || {};
+        const open = st.legs.filter(l => l.status === 'open');
+        const mtm = open.reduce((a, l) => a + ((mark[l.symbol] ?? l.entry) - l.entry) * l.qty, 0);
+        const tot = (st.booked || 0) + mtm, rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
+        const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}</span>`).join('');
+        return `<div class="sc-res sc-hv">${head}
+            <div class="sc-hv-pnl">P&amp;L ${rs(tot)} <span class="text-gray-500">booked ${rs(st.booked || 0)} · open ${rs(mtm)}${st.mark_t ? ` · ${st.mark_t}` : ''}</span>${st.halted ? ` <span class="text-red-400">⛔ stopped: ${esc(st.halted)}</span>` : ''}</div>
+            ${legs ? `<div class="sc-hv-legs">${legs}</div>` : ''}
+            <details><summary>Timeline (${(st.events || []).length})</summary><div class="sc-hv-ev">${(st.events || []).slice().reverse().map(e => `<div><span class="text-gray-500">${e.t}</span> ${esc(e.msg)}</div>`).join('')}</div></details></div>`;
     }
     async function refresh() { try { const d = await call('schedules'); if (d.success) list(d.schedules); } catch (e) { /* */ } }
     window.scSimulate = () => {

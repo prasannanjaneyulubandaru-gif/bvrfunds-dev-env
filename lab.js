@@ -81,27 +81,33 @@
     function chart(points, series, h, fmt) {
         const id = 'lbc' + (++hovN);
         const W = 1000, H = h, pad = 34;
-        const all = series.flatMap(s => s.vals).filter(v => v != null);
+        const L = series.filter(s => s.axis !== 'r'), R = series.filter(s => s.axis === 'r'), pr = R.length ? 44 : 8;
+        const all = L.flatMap(s => s.vals).filter(v => v != null);
+        const rall = R.flatMap(s => s.vals).filter(v => v != null);
+        let rlo = Math.min(...rall), rhi = Math.max(...rall); if (rhi === rlo) rhi = rlo + 0.5; const rm = (rhi - rlo) * 0.08; rlo -= rm; rhi += rm;
         if (!all.length) return '<div class="text-xs text-gray-500">no data</div>';
         let lo = Math.min(...all), hi = Math.max(...all); if (hi === lo) hi = lo + 1;
         const m = (hi - lo) * 0.08; lo -= m; hi += m;
-        const x = i => pad + (W - pad - 8) * i / Math.max(1, points.length - 1);
+        const x = i => pad + (W - pad - pr) * i / Math.max(1, points.length - 1);
+        const yr = v => 8 + (H - 30) * (1 - (v - rlo) / (rhi - rlo));
         const y = v => 8 + (H - 30) * (1 - (v - lo) / (hi - lo));
         const lines = series.map(s => { let d = '', pen = false;
-            s.vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
-            return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6"/>`; }).join('');
+            s.vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${(s.axis === 'r' ? yr : y)(v).toFixed(1)}`; pen = true; });
+            return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.6"${s.dash ? ` stroke-dasharray="${s.dash}"` : ''}/>`; }).join('');
+        const rgrid = R.length ? [0, .25, .5, .75, 1].map(f => { const v = rlo + (rhi - rlo) * f;
+            return `<text x="${W - 2}" y="${yr(v) + 4}" font-size="11" text-anchor="end" fill="${R[0].color}" opacity=".8">${R[0].fmt ? R[0].fmt(v) : v.toFixed(1)}</text>`; }).join('') : '';
         const breaks = points.map((p, i) => i && p.slice(0, 10) !== points[i - 1].slice(0, 10) ? i : null).filter(i => i != null);
         const span = hi - lo, stepV = span > 400 ? 100 : span > 150 ? 50 : span > 60 ? 20 : span > 20 ? 5 : span > 6 ? 1 : 0.5;
         const ticks = []; for (let v = Math.ceil(lo / stepV) * stepV; v <= hi; v += stepV) ticks.push(v);
         const grid = ticks.map(v => {
-            return `<line x1="${pad}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/><text x="2" y="${y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${fmt(v)}</text>`; }).join('');
+            return `<line x1="${pad}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/><text x="2" y="${y(v) + 4}" font-size="11" fill="currentColor" opacity=".55">${fmt(v)}</text>`; }).join('');
         const days = [0, ...breaks].map((i, k, a) => { const j = a[k + 1] ?? points.length;
             return `<text x="${(x(i) + x(j - 1)) / 2}" y="${H - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${new Date(points[i].slice(0, 10)).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</text>`; }).join('');
         const brk = breaks.map(i => `<line x1="${x(i) - 1}" x2="${x(i) - 1}" y1="4" y2="${H - 20}" stroke="#f59e0b" stroke-dasharray="3 3" opacity=".7"/>`).join('');
         const legend = series.map(s => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join('');
         HOV[id] = { W, xs: points.map((_, i) => x(i)), text: i => `<b>${new Date(points[i]).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })} ${points[i].slice(11, 16)}</b>` +
-            series.map(s => `<div><i style="background:${s.color}"></i>${s.label}: <b>${s.vals[i] == null ? '—' : fmt(s.vals[i], true)}</b></div>`).join('') };
-        return `<div class="lb-legend">${legend}</div><div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${grid}${brk}${lines}${days}<line class="lb-guide" y1="4" y2="${H - 20}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
+            series.map(s => `<div><i style="background:${s.color}"></i>${s.label}: <b>${s.vals[i] == null ? '—' : s.fmt ? s.fmt(s.vals[i], true) : fmt(s.vals[i], true)}</b></div>`).join('') };
+        return `<div class="lb-legend">${legend}</div><div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${grid}${rgrid}${brk}${lines}${days}<line class="lb-guide" y1="4" y2="${H - 20}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
     }
 
     function draw(d) {
@@ -142,7 +148,7 @@
         if (!ser.length) { $('lbSc').innerHTML = '<div class="text-xs text-gray-500 mt-2">no data in this range</div>'; return; }
         const f0 = ser[0];
         const theory = ser.map(r => f0.iv ? bsStraddle(f0.spot, f0.atm, yearsTo(r.t, d.expiry), f0.iv / 100) : null);
-        $('lbSc').innerHTML = chart(ser.map(r => r.t), [{ vals: ser.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }, { vals: theory, color: '#94a3b8', label: 'Time decay only' }], 220, (v, t) => v.toFixed(t ? 2 : 0));
+        $('lbSc').innerHTML = chart(ser.map(r => r.t), [{ vals: ser.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }, { vals: theory, color: '#94a3b8', label: 'Time decay only' }, { vals: ser.map(r => r.iv), color: '#f59e0b', label: 'IV % (right axis)', axis: 'r', dash: '4 3', fmt: (v, t) => v.toFixed(t ? 2 : 1) + '%' }], 220, (v, t) => v.toFixed(t ? 2 : 0));
         const w = $('lbSc').querySelector('.lb-wrap'); if (w) hover(w.id);
     }
 

@@ -36,6 +36,30 @@
         box.innerHTML = `
         <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
+        <div class="sc-card sc-mt sc-hvcard">
+            <div class="sc-row"><span class="sc-sec0 m-0">🌾 Spike harvest</span>
+                <span class="text-xs text-gray-400">when a leg spikes and then cools, book it and buy the same type further OTM</span></div>
+            <div class="sc-row">
+                ${seg('hvStrat', [['straddle', 'Long Straddle'], ['strangle', 'Long Strangle']], 'straddle')}
+                <span id="hvWidthW" class="sc-inline hidden"><label>Strikes ±</label><input id="hvWidth" type="number" min="50" step="50" value="100" style="width:80px"></span>
+                ${seg('hvIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
+                <label>Expiry</label><select id="hvExp"></select>
+                <label>Lots</label><input id="hvLots" type="number" min="1" value="1" style="width:64px">
+                <label>Product</label><select id="hvProd"><option>NRML</option><option>MIS</option></select></div>
+            <div class="sc-row">
+                <label>Entry at</label><input id="hvAt" type="time" min="09:15" max="15:29" value="09:15">
+                <label>Exit at</label><input id="hvEx" type="time" min="09:16" max="15:29" value="15:15">
+                <span class="sc-sep">·</span>
+                <label>Arm a leg at +</label><input id="hvArm" type="number" min="1" max="300" value="30" style="width:64px"><span>%</span>
+                <label>book when</label><input id="hvTrail" type="number" min="1" max="90" value="8" style="width:56px"><span>% off its peak</span>
+                <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
+                <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px">
+                <label>No rolls after</label><input id="hvCut" type="time" min="09:16" max="15:29" value="15:00"></div>
+            <div id="hvPv" class="sc-pv">…</div>
+            <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
+                <span id="hvMsg" class="text-xs"></span>
+                <button id="hvGo" class="sc-go">🌾 Schedule harvest</button></div>
+        </div>
         <div class="sc-card sc-mt">
             <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>
                 ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
@@ -68,18 +92,6 @@
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
-        <div class="sc-card sc-mt" id="scHvCard">
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scHv"> <b>🌾 Spike harvest</b></label>
-                <span id="scHvNote" class="text-xs text-gray-400">option buys only — when a leg spikes and then cools, book it and buy the same type further OTM</span>
-                ${seg('scHvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}</div>
-            <div class="sc-row sc-dim" id="scHvRow">
-                <label>Arm a leg at +</label><input id="scHvArm" type="number" min="1" max="300" step="1" value="30" style="width:64px"><span>%</span>
-                <label>book when</label><input id="scHvTrail" type="number" min="1" max="90" step="1" value="8" style="width:56px"><span>% off its peak</span>
-                <span class="sc-sep">·</span>
-                <label>Replace</label><input id="scHvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
-                <label>Max rolls / leg</label><input id="scHvMax" type="number" min="0" max="10" value="2" style="width:56px">
-                <label>No rolls after</label><input id="scHvCut" type="time" min="09:16" max="15:29" value="15:00"></div>
-        </div>
         <div class="sc-card sc-mt">
             <div class="sc-row"><span class="sc-sec0 m-0">Trailing</span>
                 <label class="sc-chk"><input type="checkbox" id="scTrail" checked> Auto Trail every leg after it fills</label>
@@ -104,18 +116,67 @@
         $('scExRng').onchange = custom;
         const trailUi = () => { const on = $('scTrail').checked; $('scTrailRow').classList.toggle('sc-dim', !on); $('scTrailHedge').disabled = !on; };
         $('scTrail').onchange = trailUi;
-        const hvUi = () => { const on = $('scHv').checked;
-            $('scHvRow').classList.toggle('sc-dim', !on);
-            if (on) { $('scTrail').checked = false; trailUi(); $('scExAtOn').checked = true; $('scExAt').disabled = false; }
-            $('scTrail').disabled = on; };
-        $('scHv').onchange = hvUi;
-        segClick('scHvMode', () => {});
-        $('scHvDist').onchange = () => { const v = Math.round(+$('scHvDist').value / 50) * 50; $('scHvDist').value = Math.max(50, Math.min(500, v || 100)); };
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = submit;
+        segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', v !== 'strangle'); hvPreview(); });
+        segClick('hvIdx', v => { H.index = v; $('hvWidth').step = STEP[v]; $('hvWidth').value = v === 'BANKNIFTY' ? 200 : 100; hvExpiries(); });
+        segClick('hvMode', () => {});
+        ['hvExp', 'hvLots', 'hvProd', 'hvWidth'].forEach(id => $(id).addEventListener('change', hvPreview));
+        $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
+        $('hvGo').onclick = hvSubmit;
+        hvExpiries();
         S.key = S.key || Object.keys(pool())[0];
         paramsUi();
         loadExpiries();
+    }
+
+    // ── Spike harvest card ──
+    const H = { index: 'NIFTY' };
+    function hvBody() {
+        const strangle = segVal('hvStrat') === 'strangle', w = +$('hvWidth').value || 100;
+        return { index: H.index, expiry: $('hvExp').value, lots: +$('hvLots').value || 1, product: $('hvProd').value,
+                 name: `Spike harvest · ${strangle ? `Long Strangle ±${w}` : 'Long Straddle'}`,
+                 legs: [['BUY', 'CE', strangle ? w : 0, 1, ''], ['BUY', 'PE', strangle ? -w : 0, 1, '']], params: {} };
+    }
+    async function hvExpiries() {
+        try {
+            const d = await call('simulate/strikes', 'POST', { instrument: H.index });
+            if (d.success) $('hvExp').innerHTML = d.expiries.slice(0, 8).map(e => `<option>${e}</option>`).join('');
+        } catch (e) { /* */ }
+        hvPreview();
+    }
+    function hvPreview() {
+        clearTimeout(H.t);
+        H.t = setTimeout(async () => {
+            if (!$('hvExp') || !$('hvExp').value) return;
+            $('hvPv').innerHTML = '<span class="text-gray-500">Working out legs…</span>';
+            try {
+                const d = await call('schedules/preview', 'POST', hvBody());
+                if (!d.success) throw new Error(d.error);
+                const f = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+                $('hvPv').innerHTML = `<div class="sc-pv-legs">${d.orders.map(o => `<span class="st-b">B${o.lots > 1 ? ' ' + o.lots + '×' : ''} ${esc(o.tradingsymbol.replace(/^(NIFTY|BANKNIFTY)/, ''))}</span>`).join('')}</div>
+                    <div class="sc-pv-m">At ${H.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}) · Required <b>${f(d.required)}</b> · Available <b>${f(d.available)}</b>
+                    <span class="${d.sufficient ? 'text-green-400' : 'text-red-400'}">${d.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</span> · for <b>${dayTxt(d.day)}</b></div>`;
+            } catch (e) { $('hvPv').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+        }, 250);
+    }
+    async function hvSubmit() {
+        const body = hvBody(), paper = segVal('hvMode') !== 'live';
+        body.trigger = { kind: 'time', at: $('hvAt').value };
+        body.exit = { at: $('hvEx').value };
+        body.trail = { on: false };
+        body.harvest = { on: true, paper, arm: +$('hvArm').value, trail: +$('hvTrail').value, dist: +$('hvDist').value,
+                         maxr: +$('hvMax').value, cutoff: $('hvCut').value };
+        const h = body.harvest;
+        if (!confirm(`${body.name} (${H.index} ${body.expiry}, ${body.lots} lot, ${body.product})\nEntry ${body.trigger.at} · exit ${body.exit.at}\n\n` +
+            `Arm a leg at +${h.arm}%, book it ${h.trail}% off its peak, replace ${h.dist} pts OTM. Max ${h.maxr} roll(s) per leg, none after ${h.cutoff}.\n\n` +
+            (paper ? '📝 PAPER — fills recorded at the live price, nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders will be placed.'))) return;
+        try {
+            const d = await call('schedules', 'POST', body);
+            if (!d.success) throw new Error(d.error);
+            $('hvMsg').innerHTML = `<span class="text-green-400">✓ ${paper ? 'Paper' : 'Live'} harvest scheduled at ${body.trigger.at}</span>`;
+            list(d.schedules);
+        } catch (e) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
 
     function paramsUi() {
@@ -128,10 +189,6 @@
         $('scParams').innerHTML = uses.length ? uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[S.index]}" min="${STEP[S.index]}"
             value="${S.params[f] || DEFP[S.index][f]}" data-f="${f}" style="width:90px">`).join('') : '';
         $('scParams').querySelectorAll('input').forEach(i => i.onchange = () => { S.params[i.dataset.f] = Math.round(+i.value / STEP[S.index]) * STEP[S.index]; preview(); });
-        // spike harvest only for strategies made of option buys
-        const ok = relLegs().length && relLegs().every(l => l[0] === 'BUY' && (l[1] === 'CE' || l[1] === 'PE'));
-        if ($('scHv')) { $('scHv').disabled = !ok; if (!ok && $('scHv').checked) { $('scHv').checked = false; $('scHv').onchange && $('scHv').onchange(); }
-            $('scHvNote').textContent = ok ? 'option buys only — when a leg spikes and then cools, book it and buy the same type further OTM' : 'only for strategies made of option buys (e.g. Long Straddle / Long Strangle)'; }
         preview();
     }
 
@@ -184,21 +241,12 @@
         }
         body.trail = $('scTrail').checked ? { on: true, hedges: $('scTrailHedge').checked, trail_points: +$('scTp').value,
             trail_step_percent: +$('scTs').value, sl_order_type: $('scSl').value, buffer_percent: 0.005, market_protection: -1 } : { on: false };
-        const hvOn = $('scHv').checked;
-        if (hvOn) {
-            if (!body.exit.at) { $('scMsg').innerHTML = '<span class="text-red-400">Spike harvest needs an exit time</span>'; return; }
-            body.harvest = { on: true, paper: segVal('scHvMode') !== 'live', arm: +$('scHvArm').value, trail: +$('scHvTrail').value,
-                dist: +$('scHvDist').value, maxr: +$('scHvMax').value, cutoff: $('scHvCut').value };
-            body.trail = { on: false };
-        }
         const t = body.trigger;
         const when = t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
             : `when ${S.index} is ${t.op === 'gte' ? 'at or above' : 'at or below'} ${t.level}`;
         const ex = [body.exit.at && `at ${body.exit.at}`, body.exit.range && (body.exit.range === 'breakeven' ? 'outside the breakevens' : `outside ${body.exit.low || '—'}–${body.exit.high || '—'}`)].filter(Boolean).join(' or ');
         if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
-            `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n` +
-            (hvOn ? `\nSPIKE HARVEST (${body.harvest.paper ? 'PAPER — no orders are sent' : 'LIVE — real orders'}): arm a leg at +${body.harvest.arm}%, book it ${body.harvest.trail}% off its peak. Replace ${body.harvest.dist} pts OTM, max ${body.harvest.maxr} roll(s) per leg, none after ${body.harvest.cutoff}.\n` : '') +
-            `\n${hvOn && body.harvest.paper ? 'Paper mode: fills are recorded at the live price, nothing is sent to Kite.' : 'Orders are placed automatically at MARKET.'}`)) return;
+            `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n\nOrders are placed automatically at MARKET.`)) return;
         try {
             const d = await call('schedules', 'POST', body);
             if (!d.success) throw new Error(d.error);

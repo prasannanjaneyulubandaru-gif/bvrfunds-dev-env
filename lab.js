@@ -106,12 +106,6 @@
 
     function draw(d) {
         const n = d.now, lot = d.lot, pts = d.series.map(r => r.t);
-        // one point per hour mark (and the close): enough to read the trend without the minute noise
-        const marks = new Set(['09:15', '10:15', '11:15', '12:15', '13:15', '14:15', '15:15']);
-        const hser = d.series.filter((r, i, a) => marks.has(r.t.slice(11, 16)) || !a[i + 1] || a[i + 1].t.slice(0, 10) !== r.t.slice(0, 10));
-        const f0 = hser[0];
-        hser.forEach(r => { r.theory = f0 && f0.iv ? bsStraddle(f0.spot, f0.atm, yearsTo(r.t, d.expiry), f0.iv / 100) : null; });
-        const hpts = hser.map(r => r.t);
         const winner = d.best[0];
         const lastR = d.realised[d.realised.length - 1] || {};
         $('lbOut').innerHTML = `
@@ -125,12 +119,31 @@
                 <div class="lb-s">${d.overnight.length ? `time ${f1(d.overnight.reduce((a, o) => a + o.time, 0) / d.overnight.length)} · IV ${f1(d.overnight.reduce((a, o) => a + o.iv, 0) / d.overnight.length)} pts over ${d.overnight.length} night(s)` : 'needs 2+ days'}</div></div>
             <div class="sc-card"><div class="lb-k">Cheapest window</div><div class="lb-v">${winner ? winner.window : '—'}</div><div class="lb-s">${winner ? `lowest avg IV ${f2(winner.avg_iv)}% over ${winner.days} day(s)` : ''}</div></div>
         </div>
-        <div class="sc-card sc-mt"><div class="sc-title">Straddle every hour (rolling ATM)</div>
-            ${chart(hpts, [{ vals: hser.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }, { vals: hser.map(r => r.theory), color: '#94a3b8', label: 'Time decay only' }], 220, (v, t) => v.toFixed(t ? 2 : 0))}</div>
+        <div class="sc-card sc-mt"><div class="lb-fbar"><div class="sc-title" style="margin:0">Straddle (rolling ATM)</div>
+            <label>From <input type="date" id="lbF1" value="${d.days[0]}" min="${d.days[0]}" max="${d.days[d.days.length - 1]}"></label>
+            <label>To <input type="date" id="lbF2" value="${d.days[d.days.length - 1]}" min="${d.days[0]}" max="${d.days[d.days.length - 1]}"></label>
+            <select id="lbFi">${[[1, '1 min'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [60, '1 hour']].map(([v, l]) => `<option value="${v}"${v === (S.ival || 60) ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+            <div id="lbSc"></div></div>
         <div class="sc-card sc-mt"><div class="sc-title">Decay every hour — straddle change in points (red = lost value)</div>${heat(d)}
             <div class="lb-s mt-1">Overnight = previous close → 09:15. Best entry = the hour with the lowest average IV that day (cheapest to buy). Hover any cell for the split into time / IV / NIFTY move and the IV.</div></div>
         <div class="sc-card sc-mt"><div class="sc-title">Projected decay to ${d.expiry} (NIFTY and IV unchanged)</div>
             <div class="lb-proj">${d.projection.map(p => `<div><b>${f1(p.value)}</b><span>${new Date(p.day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit' })}</span><span>${rs(p.value * lot)}</span></div>`).join('') || '<span class="text-xs text-gray-500">expires today</span>'}</div></div>`;
+        ['lbF1', 'lbF2', 'lbFi'].forEach(k => $(k).onchange = () => strChart(d));
+        strChart(d);
+    }
+
+    // straddle line chart for the chosen date range and candle interval (start and end days included)
+    function strChart(d) {
+        let f1 = $('lbF1').value, f2 = $('lbF2').value; if (f1 > f2) [f1, f2] = [f2, f1];
+        const iv = S.ival = +$('lbFi').value;
+        const rows = d.series.filter(r => { const day = r.t.slice(0, 10); return day >= f1 && day <= f2; });
+        const mins = t => +t.slice(11, 13) * 60 + +t.slice(14, 16) - 555;   // minutes since 09:15
+        const ser = rows.filter((r, i, a) => mins(r.t) % iv === 0 || !a[i + 1] || a[i + 1].t.slice(0, 10) !== r.t.slice(0, 10));
+        if (!ser.length) { $('lbSc').innerHTML = '<div class="text-xs text-gray-500 mt-2">no data in this range</div>'; return; }
+        const f0 = ser[0];
+        const theory = ser.map(r => f0.iv ? bsStraddle(f0.spot, f0.atm, yearsTo(r.t, d.expiry), f0.iv / 100) : null);
+        $('lbSc').innerHTML = chart(ser.map(r => r.t), [{ vals: ser.map(r => r.straddle), color: '#14b8a6', label: 'Straddle (pts)' }, { vals: theory, color: '#94a3b8', label: 'Time decay only' }], 220, (v, t) => v.toFixed(t ? 2 : 0));
+        const w = $('lbSc').querySelector('.lb-wrap'); if (w) hover(w.id);
     }
 
     async function recent() {

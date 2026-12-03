@@ -195,6 +195,7 @@
     // ── render ───────────────────────────────────────────────────────
     function render() {
         if (!$('simulatePage')) return;
+        Promise.resolve().then(() => { if (S.add && S.add.open) addUi(); });
         document.querySelectorAll('.sim-und').forEach(b => b.classList.toggle('active', b.dataset.und === S.und));
         const legs = active();
         const spot = S.spots[S.und];
@@ -256,7 +257,7 @@
                     : `<button class="sim-exit" title="Hypothetical exit — at the price this leg would have at the current target, or type your own" onclick="simExit('${l.id}')">Exit</button>`;
                 return `<tr class="${off || !l.on ? 'sim-off' : ''} ${exited ? 'sim-exited' : ''}">
                     <td><input type="checkbox" ${l.on ? 'checked' : ''} onchange="simToggle('${l.id}')"></td>
-                    <td class="mono">${esc(l.symbol)}<div class="sim-sub">${l.expiry}</div></td>
+                    <td class="mono">${esc(l.symbol)}<div class="sim-sub">${l.expiry}${l.addedAt ? ` · <span class="sim-tag" title="Added in the simulation: entry = model price at that target and date">ADDED @ ${S.und} ${l.addedSpot.toFixed(0)} · ${new Date(l.addedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })}</span>` : ''}</div></td>
                     <td class="${l.kiteClosed ? 'sim-sub' : l.qty > 0 ? 'sim-pos' : 'sim-neg'}">${l.kiteClosed ? `B ${(+l.entry).toFixed(2)} · S ${(+l.exitPx).toFixed(2)}` : l.qty > 0 ? 'BUY' : 'SELL'}</td>
                     <td><input class="sim-qty" type="number" value="${Math.abs(l.qty) / (l.lot_size || 1)}" min="1" onchange="simLots('${l.id}', this.value)"> <span class="sim-sub">× ${l.lot_size}</span></td>
                     <td><input class="sim-qty" style="width:100px" type="number" step="0.05" value="${(+l.entry || 0).toFixed(2)}" onchange="simEntry('${l.id}', this.value)"></td>
@@ -304,6 +305,84 @@
             `</div>`;
         drawChart(xs, expC, tgtC, spot, simSpot, be, legs, atMs);
     }
+    function renderAll() { render(); addUi(); }
+
+    // ── add a leg at the simulated moment: chain around the TARGET's ATM, priced at target + date ──
+    // Each strike keeps its current (live) IV; only NIFTY and time change. Entry = that model price,
+    // so the new leg starts at 0 P&L at the target and moves from there.
+    async function addLoad(exp) {
+        const A = S.add = S.add || {};
+        A.open = true; A.msg = 'Loading strikes…'; addUi();
+        try {
+            const c = await post('strikes', { instrument: S.und, expiry: exp || A.exp });
+            const tgt = (c.spot || S.spots[S.und]) * (1 + S.shift / 100);
+            const ks = [...c.strikes].sort((a, b) => Math.abs(a - tgt) - Math.abs(b - tgt)).slice(0, 21).sort((a, b) => a - b);
+            const key = k => `${Number.isInteger(+k) ? +k : k}`;
+            const syms = ks.flatMap(k => ['CE', 'PE'].map(t => c.symbols[key(k) + t]).filter(Boolean)).concat((c.futures || []).map(f => f.symbol));
+            const q = await post('quote', { symbols: syms, underlyings: [S.und] });
+            Object.assign(S.spots, q.spots);
+            Object.assign(A, { und: S.und, exp: c.expiry, expiries: c.expiries, ks, sym: c.symbols, key, futs: c.futures || [], q: q.legs, msg: '' });
+        } catch (e) { A.msg = 'Could not load strikes: ' + e.message; }
+        addUi();
+    }
+    function addPrice(m, tgt, atMs) {
+        const s = S.spots[m.underlying], now = Date.now();
+        if (!m || m.ltp == null || !s) return null;
+        const t0 = yearsTo(m.expiry, now), t1 = yearsTo(m.expiry, atMs);
+        if (m.option_type === 'FUT') { const carry = t0 > 1e-4 ? Math.log(m.ltp / s) / t0 : R; return { live: m.ltp, tgt: tgt * Math.exp(carry * t1) }; }
+        const iv = impliedVol(m.option_type, s, m.strike, t0, m.ltp) || fallbackIv(m);
+        return { live: m.ltp, tgt: bs(m.option_type, tgt, m.strike, t1, iv).price, iv };
+    }
+    function addUi(force) {
+        let box = $('simAdd');
+        if (!box) { box = document.createElement('div'); box.id = 'simAdd'; $('simLegs').parentNode.insertBefore(box, $('simLegs')); }
+        const A = S.add;
+        if (!A || !A.open) { box.innerHTML = ''; box.dataset.sig = ''; return; }
+        if (A.und && A.und !== S.und) { A.und = S.und; addLoad(null); return; }
+        const spot = S.spots[S.und], tgt = spot ? spot * (1 + S.shift / 100) : null, atMs = S.atMs || Date.now();
+        const when = new Date(atMs).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' });
+        const head = `<div class="sim-add-h"><b>Add a leg at the target</b>
+            <span class="sim-sub">${S.und} ${tgt ? tgt.toFixed(0) : '—'} (${S.shift >= 0 ? '+' : ''}${(+S.shift).toFixed(2)}%) · ${when}</span>
+            <label class="sim-sub">Expiry <select onchange="simAddExp(this.value)">${(A.expiries || []).filter(e => expiryMs(e) > atMs).slice(0, 6).map(e => `<option${e === A.exp ? ' selected' : ''}>${e}</option>`).join('')}</select></label>
+            <label class="sim-sub">Lots <input id="simAddLots" class="sim-qty" type="number" min="1" value="${A.lots || 1}" style="width:56px" onchange="S_addLots(this.value)"></label>
+            <span class="sim-sub">${esc(A.msg || '')}</span><button class="sim-x" style="margin-left:auto" onclick="simAddClose()">✕</button></div>`;
+        const sig = [tgt && tgt.toFixed(1), atMs, A.exp, A.msg, A.ks && A.ks.length, S.shift].join('|');
+        if (!force && box.dataset.sig === sig && box.innerHTML) return;
+        box.dataset.sig = sig;
+        if (!A.ks || !tgt) { box.innerHTML = `<div class="sim-card sim-add">${head}</div>`; return; }
+        const atm = A.ks.reduce((b, k) => Math.abs(k - tgt) < Math.abs(b - tgt) ? k : b, A.ks[0]);
+        const f = v => v == null ? '—' : (+v).toFixed(2);
+        const bsb = sym => sym ? `<button class="sim-ab sim-ab-b" onclick="simAddLeg('${sym}',1)">B</button><button class="sim-ab sim-ab-s" onclick="simAddLeg('${sym}',-1)">S</button>` : '';
+        const rows = A.ks.map(k => {
+            const ce = A.sym[A.key(k) + 'CE'], pe = A.sym[A.key(k) + 'PE'];
+            const pc = ce && A.q[ce] ? addPrice(A.q[ce], tgt, atMs) : null, pp = pe && A.q[pe] ? addPrice(A.q[pe], tgt, atMs) : null;
+            return `<tr class="${k === atm ? 'sim-add-atm' : ''}"><td class="sim-sub">${f(pc && pc.live)}</td><td><b>${f(pc && pc.tgt)}</b></td><td>${bsb(ce)}</td>
+                <td class="sim-add-k">${k}${k === atm ? ' <span class="sim-sub">ATM</span>' : ''}</td><td>${bsb(pe)}</td><td><b>${f(pp && pp.tgt)}</b></td><td class="sim-sub">${f(pp && pp.live)}</td></tr>`;
+        }).join('');
+        const futs = A.futs.map(x => { const m = A.q[x.symbol], p = m ? addPrice(m, tgt, atMs) : null;
+            return `<div class="sim-add-fut"><span class="mono">FUT ${x.expiry}</span><span class="sim-sub">live ${f(p && p.live)}</span><span>@ target <b>${f(p && p.tgt)}</b></span>${bsb(x.symbol)}</div>`; }).join('');
+        box.innerHTML = `<div class="sim-card sim-add">${head}
+            <div class="sim-add-wrap"><table class="sim-add-t"><thead><tr><th>CE live</th><th>CE @ target</th><th></th><th>Strike</th><th></th><th>PE @ target</th><th>PE live</th></tr></thead><tbody>${rows}</tbody></table></div>
+            ${futs}<div class="sim-sub" style="margin-top:6px">@ target = Black-Scholes price at ${S.und} ${tgt.toFixed(0)} on ${when}, using each strike's current IV. The added leg's entry is that price.</div></div>`;
+        const r = box.querySelector('.sim-add-atm'); if (r && !A.scrolled) { A.scrolled = true; const w = box.querySelector('.sim-add-wrap'); w.scrollTop = r.offsetTop - w.clientHeight / 2; }
+    }
+    window.simAddOpen = () => { if (!S.spots[S.und]) { msg('Load a leg or pick NIFTY / BANKNIFTY first'); } S.add = Object.assign(S.add || {}, { scrolled: false }); addLoad(null); };
+    window.simAddClose = () => { if (S.add) S.add.open = false; addUi(); };
+    window.simAddExp = e => { S.add.scrolled = false; addLoad(e); };
+    window.S_addLots = v => { S.add.lots = Math.max(1, parseInt(v) || 1); };
+    window.simAddLeg = (sym, sign) => {
+        const A = S.add, m = A.q[sym], spot = S.spots[S.und];
+        if (!m || !spot) return;
+        const tgt = spot * (1 + S.shift / 100), p = addPrice(m, tgt, S.atMs || Date.now());
+        if (!p) return;
+        const lots = A.lots || +($('simAddLots') || {}).value || 1;
+        S.legs.push({ id: Math.random().toString(36).slice(2), symbol: sym, ...m, qty: sign * lots * (m.lot_size || 1),
+                      entry: Math.round(p.tgt * 20) / 20, source: 'added', on: true, exitPx: null, kiteClosed: false,
+                      addedAt: S.atMs || Date.now(), addedSpot: tgt });
+        refreshIv(); refreshMargin();
+        msg(`${sign > 0 ? 'Bought' : 'Sold'} ${lots} lot(s) ${sym} @ ${p.tgt.toFixed(2)} at the target`);
+        renderAll();
+    };
 
     function drawChart(xs, expC, tgtC, spot, simSpot, be, legs, atMs) {
         // Draw at the real pixel width so text stays readable on phones

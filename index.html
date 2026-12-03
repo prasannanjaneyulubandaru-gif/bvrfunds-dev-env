@@ -1129,6 +1129,19 @@
             .lb-fbar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin-bottom:.4rem}
         .lb-fbar label{font-size:.75rem;opacity:.8;display:flex;align-items:center;gap:.3rem}
         .lb-fbar input,.lb-fbar select{background:#0f172a;border:1px solid #334155;border-radius:6px;color:inherit;font-size:.75rem;padding:.2rem .4rem;color-scheme:dark}
+        .sim-add { margin-top: 12px; }
+        .sim-add-h { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-bottom: .5rem; }
+        .sim-add-h select { background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; color: inherit; }
+        .sim-add-wrap { max-height: 320px; overflow: auto; }
+        .sim-add-t { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+        .sim-add-t th { font-size: 11px; font-weight: 600; opacity: .7; padding: 4px; position: sticky; top: 0; background: var(--bg-card, #16233a); }
+        .sim-add-t td { padding: 3px 6px; border-bottom: 1px solid rgba(148,163,184,.08); white-space: nowrap; }
+        .sim-add-k { font-weight: 700; }
+        .sim-add-atm td { background: rgba(20,184,166,.12); }
+        .sim-ab { font-size: 11px; font-weight: 700; width: 24px; height: 22px; border-radius: 5px; margin: 0 2px; border: 1px solid; }
+        .sim-ab-b { color: #22c55e; border-color: rgba(34,197,94,.5); } .sim-ab-b:hover { background: rgba(34,197,94,.15); }
+        .sim-ab-s { color: #ef4444; border-color: rgba(239,68,68,.5); } .sim-ab-s:hover { background: rgba(239,68,68,.15); }
+        .sim-add-fut { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; margin-top: 8px; font-size: 13px; }
 </style>
 </head>
 <body class="min-h-screen">
@@ -1609,6 +1622,7 @@
                         <div class="flex items-center gap-1.5 text-xs">
                             <button class="sim-btn" onclick="simLoadPositions()" title="Today's open and closed positions">Load today's positions</button>
                             <button class="sim-btn" onclick="simLoadBasket()">Load basket</button>
+                            <button class="sim-btn" onclick="simAddOpen()">+ Add leg at target</button>
                             <button class="sim-btn" onclick="simClear()">Clear</button>
                             <span class="sim-sep"></span>
                             <button class="sim-btn sim-und" data-und="NIFTY" onclick="simSetUnd('NIFTY')">NIFTY</button>
@@ -1737,7 +1751,7 @@
     <script src="ticker.js?v=20261201q"></script>
     <script src="lock.js?v=20261201q"></script>
     <script src="insights.js?v=20261201q"></script>
-    <script src="simulate.js?v=20261201q"></script>
+    <script src="simulate.js?v=20261203a"></script>
     <script src="schedules.js?v=20261201q"></script>
     <script src="lab.js?v=20261203c"></script>
     <script src="backtest.js?v=20261203e"></script>

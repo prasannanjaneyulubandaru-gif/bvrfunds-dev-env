@@ -162,17 +162,12 @@
             S.lot = d.lot;
             const c = (k, l) => { const x = d.chg[k]; return `<div class="sc-card"><div class="lb-k">${l}</div><div class="lb-v">${x ? sg(x.pts) : '—'}</div>
                 <div class="lb-s">${x ? `${x.pct > 0 ? '+' : ''}${x.pct}% · since ${x.from} · ${rs(x.pts * d.lot)}/lot` : 'not enough history for this expiry'}</div></div>`; };
-            const rowsShown = d.rows.slice(1);   // first row is only the baseline
-            const av = d.avg || {}, td = d.today || {};
+                        const av = d.avg || {}, td = d.today || {};
             el.innerHTML = `<div class="lb-rec sc-mt">${c('1d', 'Straddle change · 1 day')}${c('1w', 'Straddle change · 1 week')}${c('2w', 'Straddle change · 2 weeks')}
                 <div class="sc-card"><div class="lb-k">Average decay / day · ${av.days} day(s)</div><div class="lb-v">${sg(av.total)}</div>
                     <div class="lb-s">overnight ${sg(av.overnight)} · intraday ${sg(av.intraday)} · ${rs((av.total || 0) * d.lot)}/lot</div></div>
                 <div class="sc-card"><div class="lb-k">${td.live ? 'Today so far (open → now)' : 'Last session (open → close)'}</div><div class="lb-v">${sg(td.chg)}</div>
-                    <div class="lb-s">${f1(td.open)} → ${f1(td.now)} · overnight ${sg(td.overnight)} · ${rs((td.chg || 0) * d.lot)}/lot</div></div></div>
-            <div class="sc-card sc-mt"><div class="sc-title">Recency — where the ATM straddle lost value each day (${d.expiry})</div>
-                ${dayChart(rowsShown)}
-                <div class="lb-s mt-1">Overnight = previous close → open · Intraday = open → close · Theory = what time decay alone would leave (first day's NIFTY and IV held). Rolling ATM.</div></div>`;
-            hover('lbDay');
+                    <div class="lb-s">${f1(td.open)} → ${f1(td.now)} · overnight ${sg(td.overnight)} · ${rs((td.chg || 0) * d.lot)}/lot</div></div></div>`;
         } catch (e) { el.innerHTML = `<div class="sc-card sc-mt text-xs text-red-400">Recency: ${e.message}</div>`; }
     }
     function dayChart(rows) {

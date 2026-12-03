@@ -1151,9 +1151,24 @@
         #hvGo { margin-left: auto; }
         .hv-plist { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
         .hv-prow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
-        .hv-ts { display: inline-flex; align-items: center; gap: 2px; }
-        .hv-ts button { width: 26px; height: 30px; border: 1px solid var(--border); border-radius: 6px; font-weight: 700; color: var(--text-primary); }
-        .hv-ts button:hover { border-color: #14b8a6; color: #14b8a6; }
+        .hv-tw { position: relative; display: inline-flex; align-items: center; }
+        .hv-tw input { width: 92px; padding-right: 22px !important; font-variant-numeric: tabular-nums; }
+        .hv-tsp { position: absolute; right: 3px; top: 2px; bottom: 2px; display: flex; flex-direction: column; justify-content: center; }
+        .hv-tsp button { font-size: 9px; line-height: 1; height: 50%; width: 16px; color: var(--text-secondary); border: none; background: none; padding: 0; cursor: pointer; }
+        .hv-tsp button:hover { color: #14b8a6; }
+        @media (max-width: 768px) {
+            .sc-hvcard .sc-row { gap: 6px 8px; }
+            .sc-hvcard .sc-seg { flex: 1 1 100%; display: flex; }
+            .sc-hvcard .sc-seg button { flex: 1; }
+            .sc-hvcard .sc-row > label, .sc-hvcard .sc-row > span { font-size: 12px; }
+            .sc-hvcard input[type=number] { width: 58px !important; }
+            .hv-tw input { width: 78px; }
+            .sc-hvcard .bt-leg { width: 100%; flex-wrap: wrap; gap: 6px; }
+            .sc-hvcard .bt-leg small:nth-of-type(2) { display: none; }
+            .hv-prow { font-size: 12px; }
+            .sc-hv-legs { flex-direction: column; }
+            #hvGo { width: 100%; margin-left: 0; }
+        }
 </style>
 </head>
 <body class="min-h-screen">
@@ -1764,7 +1779,7 @@
     <script src="lock.js?v=20261201q"></script>
     <script src="insights.js?v=20261201q"></script>
     <script src="simulate.js?v=20261203a"></script>
-    <script src="schedules.js?v=20261203g"></script>
+    <script src="schedules.js?v=20261203h"></script>
     <script src="lab.js?v=20261203c"></script>
     <script src="backtest.js?v=20261203e"></script>
     <script src="strategies.js?v=20261202z"></script>

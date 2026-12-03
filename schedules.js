@@ -49,15 +49,15 @@
                 <label>Lots</label><input id="hvLots" type="number" min="1" value="1" style="width:64px">
                 <label>Product</label><select id="hvProd"><option>NRML</option><option>MIS</option></select></div>
             <div class="sc-row">
-                <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvAt\',-15)">−</button><input id="hvAt" type="time" min="09:15" max="15:29" step="60" value="09:15"><button type="button" onclick="hvT(\'hvAt\',15)">+</button></span>
+                <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="5" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
-                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit at</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvEx\',-15)">−</button><input id="hvEx" type="time" min="09:16" max="15:29" step="60" value="15:15"><button type="button" onclick="hvT(\'hvEx\',15)">+</button></span>
+                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit at</label><span class="hv-tw"><input id="hvEx" type="text" inputmode="numeric" maxlength="5" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvEx\',-15)">▾</button></span></span>
                 <span class="sc-sep">·</span>
                 <label>Arm a leg at +</label><input id="hvArm" type="number" min="1" max="300" value="30" style="width:64px"><span>%</span>
                 <label>book when</label><input id="hvTrail" type="number" min="1" max="90" value="8" style="width:56px"><span>% off its peak</span>
                 <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
                 <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="3" style="width:56px">
-                <label>No rolls after</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvCut\',-15)">−</button><input id="hvCut" type="time" min="09:16" max="15:29" step="60" value="15:00"><button type="button" onclick="hvT(\'hvCut\',15)">+</button></span></div>
+                <label>No rolls after</label><span class="hv-tw"><input id="hvCut" type="text" inputmode="numeric" maxlength="5" min="09:16" max="15:29" value="15:00" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',-15)">▾</button></span></span></div>
             <div id="hvPv" class="sc-pv">…</div>
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <span id="hvMsg" class="text-xs"></span>
@@ -157,6 +157,11 @@
     // time boxes: − / + move 15 minutes, or type any minute
     const tmin = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
     const tstr = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+    window.hvTFix = el => { const m = String(el.value).replace(/[^0-9]/g, '').padStart(4, '0').slice(-4);
+        let n = +m.slice(0, 2) * 60 + +m.slice(2); if (!isFinite(n)) n = tmin(el.min || '09:15');
+        el.value = tstr(Math.max(tmin(el.min || '09:15'), Math.min(tmin(el.max || '15:29'), n))); };
+    window.hvTKey = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hvTFix(e.target); hvT(e.target.id, e.key === 'ArrowUp' ? 15 : -15); }
+        if (e.key === 'Enter') e.target.blur(); };
     window.hvT = (id, d) => { const el = $(id); let n = tmin(el.value || '09:15') + d;
         n = Math.max(tmin(el.min || '09:15'), Math.min(tmin(el.max || '15:29'), n)); el.value = tstr(n); };
     // entry can't be earlier than 09:15, or earlier than now if the schedule is for today

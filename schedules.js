@@ -47,14 +47,14 @@
                 <label>Lots</label><input id="hvLots" type="number" min="1" value="1" style="width:64px">
                 <label>Product</label><select id="hvProd"><option>NRML</option><option>MIS</option></select></div>
             <div class="sc-row">
-                <label>Entry at</label><input id="hvAt" type="time" min="09:15" max="15:29" value="09:15">
-                <label>Exit at</label><input id="hvEx" type="time" min="09:16" max="15:29" value="15:15">
+                <label>Entry at</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvAt\',-15)">−</button><input id="hvAt" type="time" min="09:15" max="15:29" step="60" value="09:15"><button type="button" onclick="hvT(\'hvAt\',15)">+</button></span>
+                <label>Exit at</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvEx\',-15)">−</button><input id="hvEx" type="time" min="09:16" max="15:29" step="60" value="15:15"><button type="button" onclick="hvT(\'hvEx\',15)">+</button></span>
                 <span class="sc-sep">·</span>
                 <label>Arm a leg at +</label><input id="hvArm" type="number" min="1" max="300" value="30" style="width:64px"><span>%</span>
                 <label>book when</label><input id="hvTrail" type="number" min="1" max="90" value="8" style="width:56px"><span>% off its peak</span>
                 <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
-                <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px">
-                <label>No rolls after</label><input id="hvCut" type="time" min="09:16" max="15:29" value="15:00"></div>
+                <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="3" style="width:56px">
+                <label>No rolls after</label><span class="hv-ts"><button type="button" onclick="hvT(\'hvCut\',-15)">−</button><input id="hvCut" type="time" min="09:16" max="15:29" step="60" value="15:00"><button type="button" onclick="hvT(\'hvCut\',15)">+</button></span></div>
             <div id="hvPv" class="sc-pv">…</div>
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <span id="hvMsg" class="text-xs"></span>
@@ -118,8 +118,10 @@
         $('scTrail').onchange = trailUi;
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = submit;
-        segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', v !== 'strangle'); hvPreview(); });
-        segClick('hvIdx', v => { H.index = v; $('hvWidth').step = STEP[v]; $('hvWidth').value = v === 'BANKNIFTY' ? 200 : 100; hvExpiries(); });
+        segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', v !== 'strangle'); H.adj = { CE: 0, PE: 0 }; hvPreview(); });
+        segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = v === 'BANKNIFTY' ? 200 : 100; hvExpiries(); });
+        $('hvWidth').addEventListener('change', () => { H.adj = { CE: 0, PE: 0 }; });
+        hvEntryMin();
         segClick('hvMode', () => {});
         ['hvExp', 'hvLots', 'hvProd', 'hvWidth'].forEach(id => $(id).addEventListener('change', hvPreview));
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
@@ -131,12 +133,32 @@
     }
 
     // ── Spike harvest card ──
-    const H = { index: 'NIFTY' };
+    const H = { index: 'NIFTY', adj: { CE: 0, PE: 0 } };
+    // strikes are offsets from the ATM at fire time; ◂ ▸ move a leg one strike
+    function hvOff() {
+        const strangle = segVal('hvStrat') === 'strangle', w = strangle ? (+$('hvWidth').value || 100) : 0;
+        return { CE: w + H.adj.CE, PE: -w + H.adj.PE };
+    }
     function hvBody() {
-        const strangle = segVal('hvStrat') === 'strangle', w = +$('hvWidth').value || 100;
+        const o = hvOff(), sg = v => (v > 0 ? '+' : '') + v;
+        const name = segVal('hvStrat') === 'strangle' ? 'Long Strangle' : 'Long Straddle';
         return { index: H.index, expiry: $('hvExp').value, lots: +$('hvLots').value || 1, product: $('hvProd').value,
-                 name: `Spike harvest · ${strangle ? `Long Strangle ±${w}` : 'Long Straddle'}`,
-                 legs: [['BUY', 'CE', strangle ? w : 0, 1, ''], ['BUY', 'PE', strangle ? -w : 0, 1, '']], params: {} };
+                 name: `Spike harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
+                 legs: [['BUY', 'CE', o.CE, 1, ''], ['BUY', 'PE', o.PE, 1, '']], params: {} };
+    }
+    window.hvShift = (t, dir) => { H.adj[t] += dir * STEP[H.index]; hvPreview(); };
+    // time boxes: − / + move 15 minutes, or type any minute
+    const tmin = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+    const tstr = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+    window.hvT = (id, d) => { const el = $(id); let n = tmin(el.value || '09:15') + d;
+        n = Math.max(tmin(el.min || '09:15'), Math.min(tmin(el.max || '15:29'), n)); el.value = tstr(n); };
+    // entry can't be earlier than 09:15, or earlier than now if the schedule is for today
+    function hvEntryMin() {
+        const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+        const n = now.getHours() * 60 + now.getMinutes() + 1, wk = now.getDay() % 6 !== 0;
+        const min = wk && n > tmin('09:15') && n <= tmin('15:29') ? tstr(n) : '09:15';
+        $('hvAt').min = min;
+        if (tmin($('hvAt').value) < tmin(min)) $('hvAt').value = min;
     }
     async function hvExpiries() {
         try {
@@ -154,13 +176,19 @@
                 const d = await call('schedules/preview', 'POST', hvBody());
                 if (!d.success) throw new Error(d.error);
                 const f = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
-                $('hvPv').innerHTML = `<div class="sc-pv-legs">${d.orders.map(o => `<span class="st-b">B${o.lots > 1 ? ' ' + o.lots + '×' : ''} ${esc(o.tradingsymbol.replace(/^(NIFTY|BANKNIFTY)/, ''))}</span>`).join('')}</div>
+                const off = hvOff(), sg = v => v ? ` <small>ATM${v > 0 ? '+' : ''}${v}</small>` : ' <small>ATM</small>';
+                $('hvPv').innerHTML = `<div class="bt-legs">${d.orders.map(o => `<div class="bt-leg bk-buy"><span class="bk-side">B</span>
+                    <b>${o.strike} ${o.type}</b>${sg(off[o.type])}<small>${esc(o.tradingsymbol)}</small>
+                    <span class="bt-px">${o.ltp != null ? '@ ' + (+o.ltp).toFixed(2) : '—'}</span>
+                    <span class="tp-stepper"><button type="button" onclick="hvShift('${o.type}',-1)">◂</button><button type="button" onclick="hvShift('${o.type}',1)">▸</button></span>
+                    ${o.lots > 1 ? `<small>${o.lots} lots</small>` : ''}</div>`).join('')}</div>
                     <div class="sc-pv-m">At ${H.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}) · Required <b>${f(d.required)}</b> · Available <b>${f(d.available)}</b>
                     <span class="${d.sufficient ? 'text-green-400' : 'text-red-400'}">${d.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</span> · for <b>${dayTxt(d.day)}</b></div>`;
             } catch (e) { $('hvPv').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
         }, 250);
     }
     async function hvSubmit() {
+        hvEntryMin();
         const body = hvBody(), paper = segVal('hvMode') !== 'live';
         body.trigger = { kind: 'time', at: $('hvAt').value };
         body.exit = { at: $('hvEx').value };

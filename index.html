@@ -658,6 +658,10 @@
         .bt-steps { display: flex; gap: 4px; margin-left: auto; }
         .bt-steps button { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; font-weight: 700; font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-primary); }
         .bt-steps button:hover { border-color: #14b8a6; color: #14b8a6; }
+        @media (max-width: 768px) {
+            .bt-steps { margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+            .bt-steps button { padding: 6px 0; font-size: 11px; min-width: 0; }
+        }
         .bt-slider { width: 100%; }
         /* Straddle Lab */
         #labPage { color: var(--text-primary); }

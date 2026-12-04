@@ -53,18 +53,18 @@
             <div class="sc-row">
                 <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
-                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="60" style="width:76px"><span>min</span>
+                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="30" style="width:76px"><span>min</span>
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
-                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="3" style="width:66px"><span>%</span>
-                <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.5" style="width:66px"><span>%</span>
-                <label>wait</label><input id="hvWWait" type="number" min="0" max="120" value="5" style="width:56px"><span>min</span>
+                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="2" style="width:66px"><span>%</span>
+                <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.25" style="width:66px"><span>%</span>
+                <label>wait</label><input id="hvWWait" type="number" min="0" max="120" value="3" style="width:56px"><span>min</span>
                 <label>other-leg stop</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="2" style="width:66px"><span>%</span>
                 <label>total lock arm</label><input id="hvWTArm" type="number" min="0.05" step="0.05" value="1" style="width:66px"><span>%</span>
-                <label>step</label><input id="hvWTStep" type="number" min="0.01" step="0.05" value="0.2" style="width:66px"><span>%</span></span>
-                <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
-                <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="3" style="width:56px">
+                <label>step</label><input id="hvWTStep" type="number" min="0.01" step="0.05" value="0.5" style="width:66px"><span>%</span></span>
+                <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="200" style="width:72px"><span>pts OTM</span>
+                <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px">
                 <label>No rolls after</label><span class="hv-tw"><input id="hvCut" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:00" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',-15)">▾</button></span></span></div>
             <div id="hvPv" class="sc-pv">…</div>
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
@@ -352,7 +352,7 @@
         if (!$('hvExp').value) { $('hvMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
         const body = hvBody(), paper = segVal('hvMode') !== 'live';
         body.trigger = { kind: 'time', at: $('hvAt').value };
-        body.exit = { after: +$('hvExAfter').value || 60 };
+        body.exit = { after: +$('hvExAfter').value || 30 };
         body.repeat = repGet('hv');
         body.trail = { on: false };
         body.harvest = Object.assign({ on: true, paper }, hvRules());
@@ -516,7 +516,7 @@
             clickSeg('hvStrat', (short ? 's' : '') + (strangle ? 'strangle' : 'straddle'));
             if (strangle) $('hvWidth').value = kc; else H.adj = { CE: kc, PE: kp };
             $('hvLots').value = s.lots; $('hvProd').value = s.product;
-            $('hvAt').value = s.trigger.at; $('hvExAfter').value = (s.exit || {}).after || 60; repSet('hv', s.repeat, s.trigger.at);
+            $('hvAt').value = s.trigger.at; $('hvExAfter').value = (s.exit || {}).after || 30; repSet('hv', s.repeat, s.trigger.at);
             const h = s.harvest, ids = { warm: 'hvWArm', wstep: 'hvWStep', wait: 'hvWWait', wloss: 'hvWLoss', wsl: 'hvWSL', tparm: 'hvWTArm', tpstep: 'hvWTStep', dist: 'hvDist', maxr: 'hvMax', cutoff: 'hvCut' };
             Object.entries(ids).forEach(([k, i]) => { if (h[k] != null && $(i)) $(i).value = h[k]; });
             clickSeg('hvMode', h.paper ? 'paper' : 'live');

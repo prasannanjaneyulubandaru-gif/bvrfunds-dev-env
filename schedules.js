@@ -48,7 +48,7 @@
                 <span id="hvWidthW" class="sc-inline hidden"><label>Strikes ±</label><input id="hvWidth" type="number" min="50" step="50" value="100" style="width:80px"></span>
                 ${seg('hvIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
                 <label>Expiry</label><select id="hvExp"></select>
-                <label>Lots</label><input id="hvLots" type="number" min="1" value="1" style="width:64px">
+                <label>Lots</label><input id="hvLots" type="number" min="1" value="3" style="width:64px">
                 <label>Product</label><select id="hvProd"><option>NRML</option><option>MIS</option></select></div>
             <div class="sc-row">
                 <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
@@ -56,10 +56,10 @@
                 <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="30" style="width:76px"><span>min</span>
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
-                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="2" style="width:66px"><span>%</span>
+                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="1" style="width:66px"><span>%</span>
                 <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.25" style="width:66px"><span>%</span>
                 <label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
-                <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="2" style="width:66px"><span>%</span></span>
+                <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span></span>
             </div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvLockOn" onchange="hvOpt()"> 🔒 Protect profit</label>
                 <span id="hvLockW" class="sc-inline sc-dim"><label>total lock arm</label><input id="hvWTArm" type="number" min="0.05" step="0.05" value="1" style="width:66px"><span>%</span>
@@ -86,7 +86,7 @@
             <div class="sc-row"><span class="sc-sec0 m-0">📅 Range</span>
                 <label>from</label><input id="hvBrFrom" type="date" value="${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}">
                 <label>to</label><input id="hvBrTo" type="date" value="${new Date().toISOString().slice(0, 10)}">
-                <label>at times</label><input id="hvBrTimes" type="text" value="09:16, 10:15, 11:15, 12:15, 13:15, 14:15" style="width:280px">
+                <label>at times</label><input id="hvBrTimes" type="text" value="09:16, 13:15, 14:15" style="width:280px">
                 <button id="hvBrGo" class="sc-sim" type="button">Run backtest range</button><span id="hvBrMsg" class="text-xs text-gray-400">weekdays up to the expiry · each run exits after the card's Exit after</span></div>
             <div id="hvBtOut"></div>
         </div>

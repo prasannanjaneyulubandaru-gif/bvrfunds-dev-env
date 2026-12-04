@@ -42,16 +42,16 @@
             <div class="sc-row">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
             <div id="hvPosBox" class="hidden"></div>
             <div class="sc-row" id="hvNewRow">
-                ${seg('hvStrat', [['straddle', 'Long Straddle'], ['strangle', 'Long Strangle']], 'straddle')}
+                ${seg('hvStrat', [['straddle', 'Long Straddle'], ['strangle', 'Long Strangle'], ['sstraddle', 'Short Straddle'], ['sstrangle', 'Short Strangle']], 'straddle')}
                 <span id="hvWidthW" class="sc-inline hidden"><label>Strikes ±</label><input id="hvWidth" type="number" min="50" step="50" value="100" style="width:80px"></span>
                 ${seg('hvIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
                 <label>Expiry</label><select id="hvExp"></select>
                 <label>Lots</label><input id="hvLots" type="number" min="1" value="1" style="width:64px">
                 <label>Product</label><select id="hvProd"><option>NRML</option><option>MIS</option></select></div>
             <div class="sc-row">
-                <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="5" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
+                <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
-                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit at</label><span class="hv-tw"><input id="hvEx" type="text" inputmode="numeric" maxlength="5" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvEx\',-15)">▾</button></span></span>
+                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit at</label><span class="hv-tw"><input id="hvEx" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvEx\',-15)">▾</button></span></span>
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
                 <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="3" style="width:66px"><span>%</span>
@@ -63,14 +63,14 @@
                 <label>step</label><input id="hvWTStep" type="number" min="0.01" step="0.05" value="0.2" style="width:66px"><span>%</span></span>
                 <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
                 <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="3" style="width:56px">
-                <label>No rolls after</label><span class="hv-tw"><input id="hvCut" type="text" inputmode="numeric" maxlength="5" min="09:16" max="15:29" value="15:00" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',-15)">▾</button></span></span></div>
+                <label>No rolls after</label><span class="hv-tw"><input id="hvCut" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:00" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',-15)">▾</button></span></span></div>
             <div id="hvPv" class="sc-pv">…</div>
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <span id="hvMsg" class="text-xs"></span>
                 <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div>
             <div class="sc-row hv-btrow"><span class="sc-sec0 m-0">🧪 Backtest these settings on</span>
                 <input id="hvBtDay" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}">
-                <label>deploy at</label><span class="hv-tw"><input id="hvBtAt" type="text" inputmode="numeric" maxlength="5" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',-15)">▾</button></span></span><label>exit at</label><span class="hv-tw"><input id="hvBtEx" type="text" inputmode="numeric" maxlength="5" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',-15)">▾</button></span></span>
+                <label>deploy at</label><span class="hv-tw"><input id="hvBtAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',-15)">▾</button></span></span><label>exit at</label><span class="hv-tw"><input id="hvBtEx" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',-15)">▾</button></span></span>
                 <button id="hvBtGo" class="sc-sim" type="button">Run backtest</button><span id="hvBtMsg" class="text-xs text-gray-400">past day only — uses the strategy, expiry, lots and every rule above, minute by minute; nothing is placed</span></div>
             <div id="hvBtOut"></div>
         </div>
@@ -88,7 +88,7 @@
           <div class="sc-card">
             <div class="sc-sec0">Entry</div>
             <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price']], 'time')}</div>
-            <div class="sc-row" id="scTimeRow"><label>Time</label><input id="scAt" type="time" min="09:15" max="15:29" value="09:20"></div>
+            <div class="sc-row" id="scTimeRow"><label>Time</label><input id="scAt" type="time" min="09:15" max="15:29" step="1" value="09:20"><span class="text-xs text-gray-500">seconds allowed, e.g. 09:15:30</span></div>
             <div class="sc-row hidden" id="scPriceRow"><label>When <span class="scIdxName">NIFTY</span></label>
                 <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option><option value="between">is between</option></select>
                 <input id="scLevel" type="number" step="5" style="width:100px">
@@ -98,7 +98,7 @@
           <div class="sc-card">
             <div class="sc-sec0">Exit <span class="text-gray-500 font-normal text-xs">optional — whichever comes first</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExAtOn"> At time</label>
-                <input id="scExAt" type="time" min="09:15" max="15:29" value="15:15" disabled></div>
+                <input id="scExAt" type="time" min="09:15" max="15:29" step="1" value="15:15" disabled></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExRngOn"> If <span class="scIdxName">NIFTY</span> goes outside</label>
                 <select id="scExRng" disabled><option value="breakeven">the breakevens (from actual fills)</option><option value="custom">my own range</option></select>
                 <span id="scExCustom" class="hidden"><input id="scExLo" type="number" step="5" placeholder="low" style="width:90px"> –
@@ -132,7 +132,7 @@
         $('scTrail').onchange = trailUi;
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = submit;
-        segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', v !== 'strangle'); H.adj = { CE: 0, PE: 0 }; hvPreview(); });
+        segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', !/strangle/.test(v)); H.adj = { CE: 0, PE: 0 }; hvPreview(); });
         segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = v === 'BANKNIFTY' ? 200 : 100; hvExpiries(); });
         $('hvWidth').addEventListener('change', () => { H.adj = { CE: 0, PE: 0 }; });
         hvEntryMin();
@@ -155,15 +155,16 @@
     const H = { index: 'NIFTY', adj: { CE: 0, PE: 0 } };
     // strikes are offsets from the ATM at fire time; ◂ ▸ move a leg one strike
     function hvOff() {
-        const strangle = segVal('hvStrat') === 'strangle', w = strangle ? (+$('hvWidth').value || 100) : 0;
+        const strangle = /strangle/.test(segVal('hvStrat')), w = strangle ? (+$('hvWidth').value || 100) : 0;
         return { CE: w + H.adj.CE, PE: -w + H.adj.PE };
     }
     function hvBody() {
         const o = hvOff(), sg = v => (v > 0 ? '+' : '') + v;
-        const name = segVal('hvStrat') === 'strangle' ? 'Long Strangle' : 'Long Straddle';
+        const v = segVal('hvStrat'), side = v.startsWith('ss') ? 'SELL' : 'BUY';
+        const name = { straddle: 'Long Straddle', strangle: 'Long Strangle', sstraddle: 'Short Straddle', sstrangle: 'Short Strangle' }[v];
         return { index: H.index, expiry: $('hvExp').value, lots: +$('hvLots').value || 1, product: $('hvProd').value,
                  name: `Wing harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
-                 legs: [['BUY', 'CE', o.CE, 1, ''], ['BUY', 'PE', o.PE, 1, '']], params: {} };
+                 legs: [[side, 'CE', o.CE, 1, ''], [side, 'PE', o.PE, 1, '']], params: {} };
     }
     function hvRules() {
         const base = { dist: +$('hvDist').value, maxr: +$('hvMax').value, cutoff: $('hvCut').value };
@@ -230,8 +231,8 @@
                     tip.style.display = 'block'; tip.style.left = Math.min(X(i) / W * r.width + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '8px'; };
                 svg.onmouseleave = () => { tip.style.display = 'none'; g.style.display = 'none'; }; }, 0);
         }
-        const legs = d.legs.map(l => `<tr><td class="mono">${esc(l.symbol)}</td><td>${l.qty}</td><td>${(+l.entry).toFixed(2)}</td><td>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</td>
-            <td>${l.exit != null ? rs((l.exit - l.entry) * l.qty) : '—'}</td><td class="text-gray-400">${l.status}${l.rolls ? ` · roll ${l.rolls}` : ''}</td></tr>`).join('');
+        const legs = d.legs.map(l => `<tr><td class="mono"><span class="${l.side === 'SELL' ? 'text-red-400' : 'text-green-400'}">${l.side === 'SELL' ? 'S' : 'B'}</span> ${esc(l.symbol)}</td><td>${l.qty}</td><td>${(+l.entry).toFixed(2)}</td><td>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</td>
+            <td>${l.exit != null ? rs((l.side === 'SELL' ? -1 : 1) * (l.exit - l.entry) * l.qty) : '—'}</td><td class="text-gray-400">${l.status}${l.rolls ? ` · roll ${l.rolls}` : ''}</td></tr>`).join('');
         $('hvBtOut').innerHTML = `
             <div class="lb-cards sc-mt">
                 <div class="sc-card"><div class="lb-k">Result</div><div class="lb-v">${rs(d.final)}</div><div class="lb-s">${pc(d.final)} of capital</div></div>
@@ -247,13 +248,20 @@
     // time boxes: − / + move 15 minutes, or type any minute
     const tmin = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
     const tstr = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-    window.hvTFix = el => { const m = String(el.value).replace(/[^0-9]/g, '').padStart(4, '0').slice(-4);
-        let n = +m.slice(0, 2) * 60 + +m.slice(2); if (!isFinite(n)) n = tmin(el.min || '09:15');
-        el.value = tstr(Math.max(tmin(el.min || '09:15'), Math.min(tmin(el.max || '15:29'), n))); };
+    // seconds-aware: 0916 / 9:16 → 09:16 · 091530 / 9:15:30 → 09:15:30
+    const tsec = v => { const p = String(v).split(':').map(Number); return (p[0] || 0) * 3600 + (p[1] || 0) * 60 + (p[2] || 0); };
+    const tfmt = n => { const h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), x = n % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` + (x ? `:${String(x).padStart(2, '0')}` : ''); };
+    window.hvTFix = el => { const raw = String(el.value).trim(); let n;
+        if (raw.includes(':')) n = tsec(raw);
+        else { const g = raw.replace(/[^0-9]/g, ''); const q = g.length > 4 ? g.padStart(6, '0').slice(-6) : g.padStart(4, '0').slice(-4) + '00';
+            n = +q.slice(0, 2) * 3600 + +q.slice(2, 4) * 60 + +q.slice(4, 6); }
+        if (!isFinite(n)) n = tsec(el.min || '09:15');
+        el.value = tfmt(Math.max(tsec(el.min || '09:15'), Math.min(tsec(el.max || '15:29') + 59, n))); };
     window.hvTKey = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); hvTFix(e.target); hvT(e.target.id, e.key === 'ArrowUp' ? 15 : -15); }
         if (e.key === 'Enter') e.target.blur(); };
-    window.hvT = (id, d) => { const el = $(id); let n = tmin(el.value || '09:15') + d;
-        n = Math.max(tmin(el.min || '09:15'), Math.min(tmin(el.max || '15:29'), n)); el.value = tstr(n); };
+    window.hvT = (id, d) => { const el = $(id); let n = tsec(el.value || '09:15') + d * 60;
+        n = Math.max(tsec(el.min || '09:15'), Math.min(tsec(el.max || '15:29'), n)); el.value = tfmt(n); };
     // entry can't be earlier than 09:15, or earlier than now if the schedule is for today
     function hvEntryMin() {
         const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
@@ -266,6 +274,7 @@
         try {
             const d = await call('simulate/strikes', 'POST', { instrument: H.index });
             if (d.success) $('hvExp').innerHTML = d.expiries.slice(0, 8).map(e => `<option>${e}</option>`).join('');
+            if (H.wantExp) { $('hvExp').value = H.wantExp; H.wantExp = null; }
         } catch (e) { /* */ }
         hvPreview();
     }
@@ -279,7 +288,7 @@
                 if (!d.success) throw new Error(d.error);
                 const f = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
                 const off = hvOff(), sg = v => v ? ` <small>ATM${v > 0 ? '+' : ''}${v}</small>` : ' <small>ATM</small>';
-                $('hvPv').innerHTML = `<div class="bt-legs">${d.orders.map(o => `<div class="bt-leg bk-buy"><span class="bk-side">B</span>
+                $('hvPv').innerHTML = `<div class="bt-legs">${d.orders.map(o => `<div class="bt-leg ${o.transaction_type === 'SELL' ? 'bk-sell' : 'bk-buy'}"><span class="bk-side">${o.transaction_type === 'SELL' ? 'S' : 'B'}</span>
                     <b>${o.strike} ${o.type}</b>${sg(off[o.type])}<small>${esc(o.tradingsymbol)}</small>
                     <span class="bt-px">${o.ltp != null ? '@ ' + (+o.ltp).toFixed(2) : '—'}</span>
                     <span class="tp-stepper"><button type="button" onclick="hvShift('${o.type}',-1)">◂</button><button type="button" onclick="hvShift('${o.type}',1)">▸</button></span>
@@ -296,14 +305,14 @@
             const r = await fetch(`${API}/api/positions`, { headers: { 'X-User-ID': uid() } }).then(r => r.json());
             const nfo = (r.positions || []).filter(p => p.exchange === 'NFO' && p.quantity && /^(NIFTY|BANKNIFTY)\d/.test(p.tradingsymbol));
             H.pos = nfo;
-            const row = (p, i) => { const ok = p.quantity > 0 && /(CE|PE)$/.test(p.tradingsymbol);
+            const row = (p, i) => { const ok = p.quantity !== 0 && /(CE|PE)$/.test(p.tradingsymbol);
                 const ltp = p.last_price, up = p.average_price ? (ltp / p.average_price - 1) * 100 : 0;
                 return `<label class="hv-prow${ok ? '' : ' sc-dim'}"><input type="checkbox" data-i="${i}" ${ok ? 'checked' : 'disabled'}>
                     <b class="mono">${esc(p.tradingsymbol)}</b> <span>${p.quantity > 0 ? 'long' : 'short'} ${Math.abs(p.quantity)}</span> <span class="text-gray-400">${p.product}</span>
                     <span>avg <b>${(+p.average_price).toFixed(2)}</b> · LTP <b>${(+ltp).toFixed(2)}</b>
                     <span class="${up >= 0 ? 'text-green-400' : 'text-red-400'}">${up >= 0 ? '+' : ''}${up.toFixed(1)}%</span></span>
-                    <span class="text-xs text-gray-400">${!ok ? (/FUT$/.test(p.tradingsymbol) ? 'future — close before harvesting' : 'short — close before harvesting')
-                        : 'P&L measured from your average'}</span></label>`; };
+                    <span class="text-xs text-gray-400">${!ok ? 'future — close before harvesting'
+                        : p.quantity < 0 ? 'short — P&L = average − price; booking buys it back, a replacement is sold' : 'P&L measured from your average'}</span></label>`; };
             $('hvPosBox').innerHTML = nfo.length ? `<div class="hv-plist">${nfo.map(row).join('')}</div>
                 <div class="text-xs text-gray-500">Start price = your Kite average. Untick any leg you don't want harvested. Without an exit time the positions stay open after the rolls stop.</div>`
                 : '<div class="text-xs text-gray-400">No open NIFTY / BANKNIFTY F&amp;O positions.</div>';
@@ -311,7 +320,7 @@
     }
     async function hvPosSubmit() {
         const pick = [...$('hvPosBox').querySelectorAll('input[type=checkbox]:checked')].map(c => H.pos[+c.dataset.i]);
-        if (!pick.length) { $('hvMsg').innerHTML = '<span class="text-red-400">Tick at least one long option</span>'; return; }
+        if (!pick.length) { $('hvMsg').innerHTML = '<span class="text-red-400">Tick at least one option position</span>'; return; }
         const prods = [...new Set(pick.map(p => p.product))];
         if (prods.length > 1) { $('hvMsg').innerHTML = '<span class="text-red-400">Pick legs with one product (NRML or MIS)</span>'; return; }
         const paper = segVal('hvMode') !== 'live', exit = $('hvExOn').checked ? $('hvEx').value : null;
@@ -340,9 +349,11 @@
             `${hvRuleTxt(h)}\n\n` +
             (paper ? '📝 PAPER — fills recorded at the live price, nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders will be placed.'))) return;
         try {
+            if (H.editId) body.replace_id = H.editId;
             const d = await call('schedules', 'POST', body);
             if (!d.success) throw new Error(d.error);
-            $('hvMsg').innerHTML = `<span class="text-green-400">✓ ${paper ? 'Paper' : 'Live'} harvest scheduled for ${dayTxt(d.day)} at ${body.trigger.at}</span>`;
+            $('hvMsg').innerHTML = `<span class="text-green-400">✓ ${H.editId ? 'Saved changes — ' : ''}${paper ? 'Paper' : 'Live'} harvest scheduled for ${dayTxt(d.day)} at ${body.trigger.at}</span>`;
+            H.editId = null; $('hvGo').textContent = '🪽 Schedule harvest';
             list(d.schedules);
         } catch (e) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
@@ -365,6 +376,7 @@
             const d = await call('simulate/strikes', 'POST', { instrument: S.index });
             if (!d.success) throw new Error(d.error);
             $('scExp').innerHTML = d.expiries.slice(0, 8).map(e => `<option>${e}</option>`).join('');
+            if (S.wantExp) { $('scExp').value = S.wantExp; S.wantExp = null; }
             S.spot = d.spot;
             document.querySelectorAll('.scNow').forEach(e => e.textContent = d.spot ? `now ${(+d.spot).toFixed(2)}` : '');
             if (d.spot) { const r = Math.round(d.spot / 5) * 5; $('scLevel').value = r; $('scHigh').value = r + 100; }
@@ -416,9 +428,11 @@
         if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
             `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n\nOrders are placed automatically at MARKET.`)) return;
         try {
+            if (S.editId) body.replace_id = S.editId;
             const d = await call('schedules', 'POST', body);
             if (!d.success) throw new Error(d.error);
-            $('scMsg').innerHTML = `<span class="text-green-400">✓ Scheduled ${esc(body.name)} ${esc(when)}${ex ? ' · exit ' + esc(ex) : ''}</span>`;
+            $('scMsg').innerHTML = `<span class="text-green-400">✓ ${S.editId ? 'Saved changes — ' : ''}Scheduled ${esc(body.name)} ${esc(when)}${ex ? ' · exit ' + esc(ex) : ''}</span>`;
+            S.editId = null; $('scGo').textContent = '🗓️ Schedule';
             list(d.schedules);
         } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
@@ -426,6 +440,7 @@
     function list(items) {
         const el = $('scList');
         if (!el) return;
+        S.items = items || [];
         if (!items || !items.length) { el.innerHTML = 'None yet.'; return; }
         const trig = t => t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
         const exitTxt = (x, r) => !x ? 'manual exit' : [x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
@@ -435,7 +450,7 @@
         el.innerHTML = items.slice().reverse().map(s => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.expiry} · ${s.lots} lot · ${s.product} · ${dayTxt(s.day)}</span>
                 <span class="sc-badge ${badge[s.status] || ''}">${label[s.status] || s.status}</span>
-                ${['pending', 'open'].includes(s.status) ? `<button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">Cancel</button>`
+                ${['pending', 'open'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button><button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">Cancel</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</div>
             <div class="sc-item-r">Entry ${trig(s.trigger)} → Exit ${exitTxt(s.exit, s.result)} · Trail ${s.trail && s.trail.on ? `${s.trail.trail_points} pts${s.trail.hedges ? ' +hedges' : ''}` : 'off'}
                 ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
@@ -445,6 +460,7 @@
             ${s.harvest && s.harvest.on ? hvBlock(s) : ''}
             ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}</div>` : ''}
             ${s.note ? `<div class="sc-res">${esc(s.note)}</div>` : ''}
+            <div id="sced_${s.id}" class="sc-res sc-edbox hidden"></div>
         </div>`).join('');
     }
     function hvBlock(s) {
@@ -454,7 +470,8 @@
         if (!st) return `<div class="sc-res">${head}</div>`;
         const mark = st.mark || {};
         const open = st.legs.filter(l => l.status === 'open');
-        const mtm = open.reduce((a, l) => a + ((mark[l.symbol] ?? l.entry) - l.entry) * l.qty, 0);
+        const sg = l => l.side === 'SELL' ? -1 : 1;
+        const mtm = open.reduce((a, l) => a + sg(l) * ((mark[l.symbol] ?? l.entry) - l.entry) * l.qty, 0);
         const tot = (st.booked || 0) + mtm, rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
         const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${wg && st.lpct && st.lpct[l.symbol] != null ? ` <span class="${l.larmed ? 'text-yellow-400' : 'text-gray-500'}">${st.lpct[l.symbol].toFixed(2)}%${l.larmed ? ` · best ${l.lpeak.toFixed(2)}%` : ''}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}</span>`).join('');
         const capOf = () => st.cap || h.cap || (h.lock && h.lock.cap);
@@ -465,7 +482,74 @@
             ${legs ? `<div class="sc-hv-legs">${legs}</div>` : ''}
             <details><summary>Timeline (${(st.events || []).length})</summary><div class="sc-hv-ev">${(st.events || []).slice().reverse().map(e => `<div><span class="text-gray-500">${e.t}</span> ${esc(e.msg)}</div>`).join('')}</div></details></div>`;
     }
-    async function refresh() { try { const d = await call('schedules'); if (d.success) list(d.schedules); } catch (e) { /* */ } }
+    // ── edit: a pending schedule loads back into its card (Save replaces it); a running one edits exit + rules in place ──
+    const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) b.click(); };
+    const RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wait', 'wait min'], ['wloss', 'other-leg stop %'], ['wsl', 'stop-loss %'],
+                   ['tparm', 'lock arm %'], ['tpstep', 'lock step %'], ['dist', 'replace pts OTM'], ['maxr', 'max rolls'], ['cutoff', 'no rolls after']];
+    window.scEdit = id => {
+        const s = (S.items || []).find(x => x.id === id); if (!s) return;
+        if (s.status !== 'pending' || s.attach) return scEditInline(s);
+        const L = s.legs.map(l => (l.concat([0, 0, 0, 1, ''])).slice(0, 5));
+        if (s.harvest && s.harvest.on) {
+            const ce = L.find(l => l[1] === 'CE') || [], pe = L.find(l => l[1] === 'PE') || [], short = (ce[0] || 'BUY') === 'SELL';
+            const kc = +ce[2] || 0, kp = +pe[2] || 0, strangle = kc > 0 && kp === -kc;
+            clickSeg('hvSrc', 'new'); H.wantExp = s.expiry; clickSeg('hvIdx', s.index);
+            clickSeg('hvStrat', (short ? 's' : '') + (strangle ? 'strangle' : 'straddle'));
+            if (strangle) $('hvWidth').value = kc; else H.adj = { CE: kc, PE: kp };
+            $('hvLots').value = s.lots; $('hvProd').value = s.product;
+            $('hvAt').value = s.trigger.at; $('hvEx').value = (s.exit || {}).at || '15:15';
+            const h = s.harvest, ids = { warm: 'hvWArm', wstep: 'hvWStep', wait: 'hvWWait', wloss: 'hvWLoss', wsl: 'hvWSL', tparm: 'hvWTArm', tpstep: 'hvWTStep', dist: 'hvDist', maxr: 'hvMax', cutoff: 'hvCut' };
+            Object.entries(ids).forEach(([k, i]) => { if (h[k] != null && $(i)) $(i).value = h[k]; });
+            clickSeg('hvMode', h.paper ? 'paper' : 'live');
+            H.editId = id; $('hvGo').textContent = '💾 Save changes (replaces the schedule)';
+            $('hvMsg').innerHTML = `<span class="text-yellow-400">Editing ${esc(s.name)} — change anything, then Save</span>`;
+            hvPreview(); $('hvGo').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+            const key = Object.keys(pool()).find(k => pool()[k].name === s.name);
+            if (key) S.key = key;
+            S.params = s.params || {}; S.wantExp = s.expiry;
+            clickSeg('scIdx', s.index); paramsUi();
+            $('scLots').value = s.lots; $('scProd').value = s.product;
+            const t = s.trigger || {};
+            clickSeg('scTrig', t.kind);
+            if (t.kind === 'time') $('scAt').value = t.at;
+            else { $('scOp').value = t.op; $('scOp').onchange(); $('scLevel').value = t.op === 'between' ? t.low : t.level; if (t.op === 'between') $('scHigh').value = t.high; }
+            const x = s.exit || {};
+            $('scExAtOn').checked = !!x.at; $('scExAt').disabled = !x.at; if (x.at) $('scExAt').value = x.at;
+            $('scExRngOn').checked = !!x.range; $('scExRng').disabled = !x.range; if (x.range) $('scExRng').value = x.range;
+            if (x.range === 'custom') { $('scExLo').value = x.low ?? ''; $('scExHi').value = x.high ?? ''; }
+            $('scExRng').onchange();
+            const tr = s.trail || {};
+            $('scTrail').checked = !!tr.on; $('scTrail').onchange();
+            if (tr.on) { $('scTrailHedge').checked = !!tr.hedges; $('scTp').value = tr.trail_points; $('scTs').value = tr.trail_step_percent; $('scSl').value = tr.sl_order_type; }
+            S.editId = id; $('scGo').textContent = '💾 Save changes';
+            $('scMsg').innerHTML = `<span class="text-yellow-400">Editing ${esc(s.name)} — change anything, then Save</span>`;
+            $('scGo').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    };
+    function scEditInline(s) {
+        const box = $('sced_' + s.id); if (!box) return;
+        if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+        const h = s.harvest && s.harvest.on ? s.harvest : null;
+        box.innerHTML = `<div class="sc-row"><label>Exit at</label><input id="sce_x_${s.id}" type="time" step="1" value="${(s.exit || {}).at || ''}">
+            ${h ? RULES.map(([k, l]) => `<label>${l}</label><input id="sce_${k}_${s.id}" ${k === 'cutoff' ? 'type="time"' : 'type="number" step="any"'} value="${h[k] ?? ''}" style="width:${k === 'cutoff' ? 110 : 70}px">`).join('') : ''}
+            <button class="sc-sim" type="button" onclick="scEditSave('${s.id}')">💾 Save</button><span id="sce_m_${s.id}" class="text-xs"></span></div>
+            <div class="text-xs text-gray-500">${s.status === 'open' ? 'Running — the strikes stay as they are; the new exit time and rules apply from the next second.' : 'Positions harvest — exit time and rules can be changed.'}</div>`;
+        box.classList.remove('hidden');
+    }
+    window.scEditSave = async id => {
+        const s = (S.items || []).find(x => x.id === id); if (!s) return;
+        const body = { id, exit_at: $('sce_x_' + id).value || null };
+        if (s.harvest && s.harvest.on) {
+            body.harvest = {}; RULES.forEach(([k]) => { const v = $(`sce_${k}_${id}`).value; body.harvest[k] = k === 'cutoff' ? v : +v; });
+        }
+        try {
+            const d = await call('schedules/edit', 'POST', body);
+            if (!d.success) throw new Error(d.error);
+            list(d.schedules);
+        } catch (e) { $('sce_m_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+    };
+    async function refresh() { if (document.querySelector('.sc-edbox:not(.hidden)')) return; try { const d = await call('schedules'); if (d.success) list(d.schedules); } catch (e) { /* */ } }
     window.scSimulate = () => {
         const rows = (S.lastOrders || []).map(o => ({ symbol: o.tradingsymbol, sign: o.transaction_type === 'SELL' ? -1 : 1, lots: o.lots }));
         if (!rows.length) return;

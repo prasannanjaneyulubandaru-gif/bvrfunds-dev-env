@@ -70,7 +70,8 @@
                 <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div>
             <div class="sc-row hv-btrow"><span class="sc-sec0 m-0">🧪 Backtest these settings on</span>
                 <input id="hvBtDay" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}">
-                <button id="hvBtGo" class="sc-sim" type="button">Run backtest</button><span id="hvBtMsg" class="text-xs text-gray-400">uses the strategy, expiry, lots, entry / exit times and every rule above, minute by minute</span></div>
+                <label>deploy at</label><span class="hv-tw"><input id="hvBtAt" type="text" inputmode="numeric" maxlength="5" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',-15)">▾</button></span></span><label>exit at</label><span class="hv-tw"><input id="hvBtEx" type="text" inputmode="numeric" maxlength="5" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',-15)">▾</button></span></span>
+                <button id="hvBtGo" class="sc-sim" type="button">Run backtest</button><span id="hvBtMsg" class="text-xs text-gray-400">past day only — uses the strategy, expiry, lots and every rule above, minute by minute; nothing is placed</span></div>
             <div id="hvBtOut"></div>
         </div>
         <div class="sc-card sc-mt">
@@ -180,8 +181,9 @@
         const day = $('hvBtDay').value, exp = $('hvExp').value;
         if (!exp) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
         if (!day || day > exp) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Pick a day on or before the expiry</span>'; return; }
-        hvTFix($('hvAt')); hvTFix($('hvEx'));
-        const body = Object.assign(hvBody(), { day, at: $('hvAt').value < '09:16' ? '09:16' : $('hvAt').value, exit: $('hvEx').value,
+        hvTFix($('hvBtAt')); hvTFix($('hvBtEx'));
+        if ($('hvBtEx').value <= $('hvBtAt').value) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Exit must be after deploy</span>'; return; }
+        const body = Object.assign(hvBody(), { day, at: $('hvBtAt').value, exit: $('hvBtEx').value,
                                                harvest: Object.assign({ on: true }, hvRules()) });
         $('hvBtMsg').textContent = 'Replaying minute candles… (a few seconds; each new strike is fetched once)';
         $('hvBtGo').disabled = true;

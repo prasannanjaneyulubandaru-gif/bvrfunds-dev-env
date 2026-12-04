@@ -37,7 +37,7 @@
         <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-card sc-mt sc-hvcard">
-            <div class="sc-row"><span class="hidden">${seg('hvVer', [['wing', '🪽 Wing harvest']], 'wing')}</span><span class="sc-sec0 m-0">🪽 Wing harvest</span>
+            <div class="sc-row"><span class="sc-sec0 m-0">🪽 Wing harvest</span>
                 <span id="hvVerTxt" class="text-xs text-gray-400">each leg's own P&amp;L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; wait, then replace OTM — with a stop-loss, an other-leg stop and a total-profit lock</span></div>
             <div class="sc-row">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
             <div id="hvPosBox" class="hidden"></div>
@@ -53,18 +53,6 @@
 </span>
                 <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit at</label><span class="hv-tw"><input id="hvEx" type="text" inputmode="numeric" maxlength="5" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvEx\',-15)">▾</button></span></span>
                 <span class="sc-sep">·</span>
-                <span id="hvSpikeW" class="sc-inline hidden"><label>Arm a leg at +</label><input id="hvArm" type="number" min="1" max="300" value="30" style="width:64px"><span>%</span>
-                <label>book when</label><input id="hvTrail" type="number" min="1" max="90" value="8" style="width:56px"><span>% off its peak</span>
-                <label class="sc-chk"><input type="checkbox" id="hvLock" checked> after the first roll, lock profit:</label>
-                <span class="text-xs text-gray-400">(capital = Kite funds)</span>
-                <label>arm</label><input id="hvLArm" type="number" min="0.05" step="0.05" value="1" style="width:66px"><span>%</span>
-                <label>step</label><input id="hvLStep" type="number" min="0.05" step="0.05" value="0.2" style="width:66px"><span>%</span></span>
-                <span id="hvProfitW" class="sc-inline hidden"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
-                <label>Arm at</label><input id="hvPArm" type="number" min="0.05" step="0.05" value="1" style="width:66px"><span>%</span>
-                <label>step</label><input id="hvPStep" type="number" min="0.05" step="0.05" value="0.2" style="width:66px"><span>%</span>
-                <label>wait</label><input id="hvWait" type="number" min="0" max="120" value="5" style="width:56px"><span>min</span>
-                <label>stop while waiting</label><input id="hvPFloor" type="number" min="0" step="0.05" value="0.75" style="width:66px"><span>%</span>
-                <label>give back</label><input id="hvGive" type="number" min="1" max="90" value="15" style="width:56px"><span>% of max</span></span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
                 <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="3" style="width:66px"><span>%</span>
                 <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.5" style="width:66px"><span>%</span>
@@ -79,7 +67,11 @@
             <div id="hvPv" class="sc-pv">…</div>
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <span id="hvMsg" class="text-xs"></span>
-                <button id="hvGo" class="sc-go">🌾 Schedule harvest</button></div>
+                <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div>
+            <div class="sc-row hv-btrow"><span class="sc-sec0 m-0">🧪 Backtest these settings on</span>
+                <input id="hvBtDay" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}">
+                <button id="hvBtGo" class="sc-sim" type="button">Run backtest</button><span id="hvBtMsg" class="text-xs text-gray-400">uses the strategy, expiry, lots, entry / exit times and every rule above, minute by minute</span></div>
+            <div id="hvBtOut"></div>
         </div>
         <div class="sc-card sc-mt">
             <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>
@@ -146,12 +138,7 @@
         segClick('hvMode', () => {});
         ['hvExp', 'hvLots', 'hvProd', 'hvWidth'].forEach(id => $(id).addEventListener('change', hvPreview));
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
-        segClick('hvVer', v => {
-            $('hvSpikeW').classList.toggle('hidden', v !== 'spike'); $('hvProfitW').classList.toggle('hidden', v !== 'profit'); $('hvWingW').classList.toggle('hidden', v !== 'wing');
-            $('hvVerTxt').textContent = { profit: 'whole position P&L as % of capital: arm, ratchet a floor in steps, book the profit leg on the floor, wait, then replace OTM',
-                wing: "each leg's own P&L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; wait, then replace OTM — with an other-leg stop and a total-profit lock",
-                spike: 'when a leg spikes and then cools, book it and buy the same type further OTM' }[v];
-            hvPreview(); });
+        $('hvBtGo').onclick = hvBacktest;
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
@@ -163,7 +150,7 @@
         loadExpiries();
     }
 
-    // ── Spike harvest card ──
+    // ── Wing harvest card ──
     const H = { index: 'NIFTY', adj: { CE: 0, PE: 0 } };
     // strikes are offsets from the ATM at fire time; ◂ ▸ move a leg one strike
     function hvOff() {
@@ -174,27 +161,85 @@
         const o = hvOff(), sg = v => (v > 0 ? '+' : '') + v;
         const name = segVal('hvStrat') === 'strangle' ? 'Long Strangle' : 'Long Straddle';
         return { index: H.index, expiry: $('hvExp').value, lots: +$('hvLots').value || 1, product: $('hvProd').value,
-                 name: `${hvName()} harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
+                 name: `Wing harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
                  legs: [['BUY', 'CE', o.CE, 1, ''], ['BUY', 'PE', o.PE, 1, '']], params: {} };
     }
-    const hvProfit = () => segVal('hvVer') === 'profit';
-    const hvName = () => ({ profit: 'Profit', wing: 'Wing' })[segVal('hvVer')] || 'Spike';
     function hvRules() {
-        const base = { arm: +$('hvArm').value, trail: +$('hvTrail').value, dist: +$('hvDist').value, maxr: +$('hvMax').value, cutoff: $('hvCut').value };
-        if (segVal('hvVer') === 'wing') return Object.assign(base, { mode: 'wing', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wait: +$('hvWWait').value,
+        const base = { dist: +$('hvDist').value, maxr: +$('hvMax').value, cutoff: $('hvCut').value };
+        return Object.assign(base, { mode: 'wing', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wait: +$('hvWWait').value,
             wloss: +$('hvWLoss').value, wsl: +$('hvWSL').value, tparm: +$('hvWTArm').value, tpstep: +$('hvWTStep').value });
-        return hvProfit() ? Object.assign(base, { mode: 'profit', parm: +$('hvPArm').value, pstep: +$('hvPStep').value,
-            wait: +$('hvWait').value, pfloor: +$('hvPFloor').value, give: +$('hvGive').value })
-            : Object.assign(base, { mode: 'spike', lock: $('hvLock').checked ? { on: true, parm: +$('hvLArm').value, pstep: +$('hvLStep').value } : { on: false } });
     }
     function hvRuleTxt(h) {
         const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg, none after ${h.cutoff}`;
         if (h.mode === 'wing') return `Capital = today's Kite funds. A leg arms when its own P&L reaches ${h.warm}% of capital; the trigger steps up every ${h.wstep}% and the leg is booked ${h.wstep}% below the highest step (e.g. best ${h.warm + 2 * h.wstep}% → out at ${h.warm + h.wstep}%). ` +
             `Then wait ${h.wait} min and ${r}; while waiting, if the other leg loses another ${h.wloss}% of capital → close everything, stop. Any time: total P&L ≤ −${h.wsl ?? 2}% of capital → close everything, stop. Always: total P&L lock arms at ${h.tparm}%, floor rises every ${h.tpstep}%; back at the floor → close everything, stop.`;
-        if (h.mode !== 'profit') return `Arm a leg at +${h.arm}%, book it ${h.trail}% off its peak, ${r}.` + (h.lock && h.lock.on
-            ? ` After the first roll, profit lock on your Kite funds: arm at ${h.lock.parm}%, floor rises every ${h.lock.pstep}%; P&L back at the floor → close everything and stop for the day.` : '');
-        return `Whole-position P&L as % of today's Kite funds: arm at ${h.parm}% — that's the first floor — and raise the floor every ${h.pstep}%. ` +
-            `Back at the floor → book the leg in most profit, wait ${h.wait} min, then ${r}. While waiting: total ≤ ${h.pfloor}% or ${h.give}% off the max → close the rest and stop for the day.`;
+        return '';
+    }
+    // ── Wing harvest backtest: same rules, one past day, minute by minute ──
+    async function hvBacktest() {
+        const day = $('hvBtDay').value, exp = $('hvExp').value;
+        if (!exp) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
+        if (!day || day > exp) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Pick a day on or before the expiry</span>'; return; }
+        hvTFix($('hvAt')); hvTFix($('hvEx'));
+        const body = Object.assign(hvBody(), { day, at: $('hvAt').value < '09:16' ? '09:16' : $('hvAt').value, exit: $('hvEx').value,
+                                               harvest: Object.assign({ on: true }, hvRules()) });
+        $('hvBtMsg').textContent = 'Replaying minute candles… (a few seconds; each new strike is fetched once)';
+        $('hvBtGo').disabled = true;
+        try {
+            const d = await call('schedules/wing-backtest', 'POST', body);
+            if (!d.success) throw new Error(d.error);
+            $('hvBtMsg').textContent = `${dayTxt(d.day)} · entry ${d.at.slice(11, 16)} at ${H.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}) · capital ₹${Math.round(d.cap).toLocaleString('en-IN')}`;
+            hvBtDraw(d);
+        } catch (e) { $('hvBtMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+        $('hvBtGo').disabled = false;
+    }
+    function hvBtDraw(d) {
+        const rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
+        const pc = v => `${(v / d.cap * 100).toFixed(2)}%`;
+        const ser = d.series, W = 1000, H2 = 260, pl = 64, pr = 56, n = ser.length;
+        let chart = '<div class="text-xs text-gray-500">no minutes after entry</div>';
+        if (n) {
+            const P = ser.map(x => x[1]), S = ser.map(x => x[2]).filter(v => v != null);
+            let a = Math.min(0, ...P), b = Math.max(0, ...P); const mg = (b - a || 1) * .08; a -= mg; b += mg;
+            let sa = Math.min(...S), sb = Math.max(...S); const sm = (sb - sa || 1) * .08; sa -= sm; sb += sm;
+            const X = i => pl + (W - pl - pr) * i / Math.max(1, n - 1), Y = v => 8 + (H2 - 30) * (1 - (v - a) / (b - a)), YS = v => 8 + (H2 - 30) * (1 - (v - sa) / (sb - sa));
+            const path = (arr, y) => arr.map((v, i) => v == null ? '' : `${i ? 'L' : 'M'}${X(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+            const idx = {}; ser.forEach((x, i) => { idx[x[0]] = i; });
+            const marks = d.events.filter(e => /booked|bought|closed|armed|🏁/.test(e.msg) && idx[e.t.slice(0, 5)] != null && !/^bought \dL/.test(e.msg))
+                .map(e => { const i = idx[e.t.slice(0, 5)], c = /closed|🏁/.test(e.msg) ? '#ef4444' : /booked/.test(e.msg) ? '#22c55e' : /armed/.test(e.msg) ? '#facc15' : '#60a5fa';
+                    return `<circle cx="${X(i)}" cy="${Y(P[i])}" r="4" fill="${c}"><title>${e.t.slice(0, 5)} ${esc(e.msg)}</title></circle>`; }).join('');
+            const ticks = [a, 0, b].map(v => `<text x="2" y="${Y(v) + 4}" font-size="11" fill="#14b8a6">${v < 0 ? '-' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</text>`).join('')
+                + [sa, sb].map(v => `<text x="${W - 2}" y="${YS(v) + 4}" font-size="11" text-anchor="end" fill="#f59e0b">${Math.round(v)}</text>`).join('');
+            const hrs = ser.map((x, i) => x[0].endsWith(':00') ? `<text x="${X(i)}" y="${H2 - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${x[0]}</text>` : '').join('');
+            const lines = [[d.hv.wsl, '#ef4444', 'stop'], [d.hv.tparm, '#22c55e', 'lock arm']].map(([v, c, l]) => { const yv = Y((l === 'stop' ? -v : v) * d.cap / 100);
+                return yv > 4 && yv < H2 - 22 ? `<line x1="${pl}" x2="${W - pr}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-dasharray="4 4" opacity=".5"/><text x="${pl + 4}" y="${yv - 3}" font-size="10" fill="${c}">${l} ${l === 'stop' ? '−' : ''}${v}%</text>` : ''; }).join('');
+            chart = `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Total P&amp;L (left)</span><span><i style="background:#f59e0b"></i>${H.index} (right)</span>
+                <span><i style="background:#facc15"></i>armed</span><span><i style="background:#22c55e"></i>booked</span><span><i style="background:#60a5fa"></i>replacement</span><span><i style="background:#ef4444"></i>closed</span></div>
+                <div class="lb-wrap" id="hvBtC"><svg viewBox="0 0 ${W} ${H2}" class="lb-svg" preserveAspectRatio="none">${ticks}
+                <line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".3"/>${lines}
+                <path d="${path(ser.map(x => x[2]), YS)}" fill="none" stroke="#f59e0b" stroke-width="1.2" opacity=".8"/>
+                <path d="${path(P, Y)}" fill="none" stroke="#14b8a6" stroke-width="1.8"/>${marks}${hrs}
+                <line class="lb-guide" y1="4" y2="${H2 - 20}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
+            setTimeout(() => { const w = $('hvBtC'); if (!w) return; const svg = w.querySelector('svg'), tip = w.querySelector('.lb-tip'), g = svg.querySelector('.lb-guide');
+                svg.onmousemove = e => { const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width * W - pl) / (W - pl - pr) * (n - 1))));
+                    g.setAttribute('x1', X(i)); g.setAttribute('x2', X(i)); g.style.display = '';
+                    const ev = d.events.filter(x => x.t.slice(0, 5) === ser[i][0]);
+                    tip.innerHTML = `<b>${ser[i][0]}</b><div>P&amp;L ${rs(ser[i][1])} (${pc(ser[i][1])})</div><div>${H.index} ${ser[i][2] != null ? (+ser[i][2]).toFixed(1) : '—'}</div>${ev.map(x => `<div>• ${esc(x.msg)}</div>`).join('')}`;
+                    tip.style.display = 'block'; tip.style.left = Math.min(X(i) / W * r.width + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '8px'; };
+                svg.onmouseleave = () => { tip.style.display = 'none'; g.style.display = 'none'; }; }, 0);
+        }
+        const legs = d.legs.map(l => `<tr><td class="mono">${esc(l.symbol)}</td><td>${l.qty}</td><td>${(+l.entry).toFixed(2)}</td><td>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</td>
+            <td>${l.exit != null ? rs((l.exit - l.entry) * l.qty) : '—'}</td><td class="text-gray-400">${l.status}${l.rolls ? ` · roll ${l.rolls}` : ''}</td></tr>`).join('');
+        $('hvBtOut').innerHTML = `
+            <div class="lb-cards sc-mt">
+                <div class="sc-card"><div class="lb-k">Result</div><div class="lb-v">${rs(d.final)}</div><div class="lb-s">${pc(d.final)} of capital</div></div>
+                <div class="sc-card"><div class="lb-k">Best during the day</div><div class="lb-v">${rs(d.max)}</div><div class="lb-s">${pc(d.max)}</div></div>
+                <div class="sc-card"><div class="lb-k">Worst during the day</div><div class="lb-v">${rs(d.min)}</div><div class="lb-s">${pc(d.min)}</div></div>
+                <div class="sc-card"><div class="lb-k">Legs traded</div><div class="lb-v">${d.legs.length}</div><div class="lb-s">${d.legs.filter(l => l.rolls).length} replacement(s)</div></div>
+            </div>
+            <div class="sc-card sc-mt">${chart}</div>
+            <div class="sc-card sc-mt bt-mtable"><table><tr><th>Leg</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th></th></tr>${legs}</table></div>
+            <div class="sc-card sc-mt"><div class="sc-title">Timeline</div><div class="sc-hv-ev" style="max-height:none">${d.events.map(e => `<div><span class="text-gray-500">${e.t.slice(0, 5)}</span> ${esc(e.msg)}</div>`).join('')}</div></div>`;
     }
     window.hvShift = (t, dir) => { H.adj[t] += dir * STEP[H.index]; hvPreview(); };
     // time boxes: − / + move 15 minutes, or type any minute
@@ -249,7 +294,6 @@
             const r = await fetch(`${API}/api/positions`, { headers: { 'X-User-ID': uid() } }).then(r => r.json());
             const nfo = (r.positions || []).filter(p => p.exchange === 'NFO' && p.quantity && /^(NIFTY|BANKNIFTY)\d/.test(p.tradingsymbol));
             H.pos = nfo;
-            const arm = +$('hvArm').value || 30;
             const row = (p, i) => { const ok = p.quantity > 0 && /(CE|PE)$/.test(p.tradingsymbol);
                 const ltp = p.last_price, up = p.average_price ? (ltp / p.average_price - 1) * 100 : 0;
                 return `<label class="hv-prow${ok ? '' : ' sc-dim'}"><input type="checkbox" data-i="${i}" ${ok ? 'checked' : 'disabled'}>
@@ -257,7 +301,7 @@
                     <span>avg <b>${(+p.average_price).toFixed(2)}</b> · LTP <b>${(+ltp).toFixed(2)}</b>
                     <span class="${up >= 0 ? 'text-green-400' : 'text-red-400'}">${up >= 0 ? '+' : ''}${up.toFixed(1)}%</span></span>
                     <span class="text-xs text-gray-400">${!ok ? (/FUT$/.test(p.tradingsymbol) ? 'future — close before harvesting' : 'short — close before harvesting')
-                        : up >= arm ? `already +${arm}% — arms on its first tick` : `arms at ${(p.average_price * (1 + arm / 100)).toFixed(2)}`}</span></label>`; };
+                        : 'P&L measured from your average'}</span></label>`; };
             $('hvPosBox').innerHTML = nfo.length ? `<div class="hv-plist">${nfo.map(row).join('')}</div>
                 <div class="text-xs text-gray-500">Start price = your Kite average. Untick any leg you don't want harvested. Without an exit time the positions stay open after the rolls stop.</div>`
                 : '<div class="text-xs text-gray-400">No open NIFTY / BANKNIFTY F&amp;O positions.</div>';
@@ -270,8 +314,8 @@
         if (prods.length > 1) { $('hvMsg').innerHTML = '<span class="text-red-400">Pick legs with one product (NRML or MIS)</span>'; return; }
         const paper = segVal('hvMode') !== 'live', exit = $('hvExOn').checked ? $('hvEx').value : null;
         const body = Object.assign({ legs: pick.map(p => ({ symbol: p.tradingsymbol, qty: p.quantity, avg: p.average_price })), product: prods[0], paper, exit }, hvRules());
-        if (!confirm(`Spike harvest on ${pick.length} position(s):\n${pick.map(p => `  ${p.tradingsymbol} × ${p.quantity} avg ${(+p.average_price).toFixed(2)}`).join('\n')}\n\n` +
-            `${body.mode === 'profit' ? hvRuleTxt(body) : `Arm at average +${body.arm}% (or on the first tick if already above), book ${body.trail}% off the peak, replace ${body.dist} pts OTM. Max ${body.maxr} roll(s) per leg, none after ${body.cutoff}.`}\n` +
+        if (!confirm(`Wing harvest on ${pick.length} position(s):\n${pick.map(p => `  ${p.tradingsymbol} × ${p.quantity} avg ${(+p.average_price).toFixed(2)}`).join('\n')}\n\n` +
+            `${hvRuleTxt(body)}\n` +
             `Exit: ${exit ? 'all harvested legs at ' + exit : 'none — positions stay open'}.\n\n` +
             (paper ? '📝 PAPER — nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders will be placed.'))) return;
         try {

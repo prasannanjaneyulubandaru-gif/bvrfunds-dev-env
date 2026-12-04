@@ -83,6 +83,11 @@
                 <input id="hvBtDay" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}">
                 <label>deploy at</label><span class="hv-tw"><input id="hvBtAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',-15)">▾</button></span></span><label>exit at</label><span class="hv-tw"><input id="hvBtEx" readonly title="deploy + Exit after (from the card)" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',-15)">▾</button></span></span>
                 <button id="hvBtGo" class="sc-sim" type="button">Run backtest</button><span id="hvBtMsg" class="text-xs text-gray-400">past day only — uses the strategy, expiry, lots and every rule above, minute by minute; nothing is placed</span></div>
+            <div class="sc-row"><span class="sc-sec0 m-0">📅 Range</span>
+                <label>from</label><input id="hvBrFrom" type="date" value="${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}">
+                <label>to</label><input id="hvBrTo" type="date" value="${new Date().toISOString().slice(0, 10)}">
+                <label>at times</label><input id="hvBrTimes" type="text" value="09:16, 10:15, 11:15, 12:15, 13:15, 14:15" style="width:280px">
+                <button id="hvBrGo" class="sc-sim" type="button">Run backtest range</button><span id="hvBrMsg" class="text-xs text-gray-400">weekdays up to the expiry · each run exits after the card's Exit after</span></div>
             <div id="hvBtOut"></div>
         </div>
         <div class="sc-card sc-mt">
@@ -155,7 +160,7 @@
         segClick('hvMode', () => {});
         ['hvExp', 'hvLots', 'hvProd', 'hvWidth'].forEach(id => $(id).addEventListener('change', hvPreview));
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
-        $('hvBtGo').onclick = hvBacktest; hvOpt();
+        $('hvBtGo').onclick = hvBacktest; $('hvBrGo').onclick = hvBtRange; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
@@ -223,6 +228,70 @@
         } catch (e) { $('hvBtMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
         $('hvBtGo').disabled = false;
     }
+    // ── range: every weekday × every time, one run each (same rules), results in a table ──
+    async function hvBtRange() {
+        if (B_RUN.on) { B_RUN.stop = true; return; }
+        const exp = $('hvExp').value, today = new Date().toISOString().slice(0, 10);
+        if (!exp) { $('hvBrMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
+        let a = $('hvBrFrom').value, z = $('hvBrTo').value; if (a > z) [a, z] = [z, a];
+        const norm = v => { const q = v.split(':').map(Number); return `${String(q[0]).padStart(2, '0')}:${String(q[1] || 0).padStart(2, '0')}` + (q[2] ? `:${String(q[2]).padStart(2, '0')}` : ''); };
+        const times = [...new Set($('hvBrTimes').value.split(/[,\s]+/).filter(Boolean).map(norm))].sort();
+        const days = [];
+        for (let d = new Date(a + 'T12:00:00'); d.toISOString().slice(0, 10) <= z; d.setDate(d.getDate() + 1)) {
+            const iso = d.toISOString().slice(0, 10);
+            if (d.getDay() % 6 && iso <= exp && iso <= today) days.push(iso);
+        }
+        if (!days.length || !times.length) { $('hvBrMsg').innerHTML = '<span class="text-red-400">No weekdays (on or before the expiry) or no times</span>'; return; }
+        const after = +$('hvExAfter').value || 30, rules = Object.assign({ on: true }, hvRules()), base = hvBody();
+        const rows = [], total = days.length * times.length;
+        B_RUN.on = true; B_RUN.stop = false; $('hvBrGo').textContent = '■ Stop';
+        hvBrDraw(rows, total);
+        for (const day of days) for (const at of times) {
+            if (B_RUN.stop) break;
+            const ex = tfmt(Math.min(tsec('15:29'), tsec(at) + 60 * after));
+            $('hvBrMsg').textContent = `running ${rows.length + 1} of ${total} · ${day} ${at}…`;
+            try {
+                const d = await call('schedules/wing-backtest', 'POST', Object.assign({}, base, { day, at, exit: ex, harvest: rules }));
+                rows.push(d.success ? { day, at, d } : { day, at, err: d.error });
+            } catch (e) { rows.push({ day, at, err: e.message }); }
+            hvBrDraw(rows, total);
+        }
+        B_RUN.on = false; $('hvBrGo').textContent = 'Run backtest range';
+        $('hvBrMsg').textContent = `${rows.length} run(s) done${B_RUN.stop ? ' (stopped)' : ''} · click a row to open it as a full backtest`;
+    }
+    const B_RUN = { on: false, stop: false };
+    function hvBrDraw(rows, total) {
+        const rs = v => v == null ? '—' : `<span class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</span>`;
+        const ok = rows.filter(r => r.d), sum = ok.reduce((a, r) => a + r.d.final, 0), wins = ok.filter(r => r.d.final > 0).length;
+        const why = d => { const e = [...d.events].reverse().find(x => /🏁|closed .*\(|stop-loss|floor/.test(x.msg)); if (!e) return '—';
+            const m = e.msg; return /stop-loss/.test(m) ? 'stop-loss' : /floor/.test(m) ? 'profit lock' : /trailing stop/.test(m) ? 'trailing stop' : /exit time/.test(m) ? 'exit time' : /all legs closed/.test(m) ? 'all legs closed' : m.slice(0, 40); };
+        const byTime = {}; ok.forEach(r => { (byTime[r.at] = byTime[r.at] || []).push(r.d.final); });
+        const pc = (v, d) => `${(v / d.cap * 100).toFixed(2)}%`;
+        $('hvBtOut').innerHTML = `
+            <div class="lb-cards sc-mt">
+                <div class="sc-card"><div class="lb-k">Total · ${ok.length} run(s)</div><div class="lb-v">${rs(sum)}</div><div class="lb-s">avg ${rs(ok.length ? sum / ok.length : 0)} per run</div></div>
+                <div class="sc-card"><div class="lb-k">Win rate</div><div class="lb-v">${ok.length ? Math.round(wins / ok.length * 100) : 0}%</div><div class="lb-s">${wins} up · ${ok.length - wins} down${rows.length < total ? ` · ${total - rows.length} to go` : ''}</div></div>
+                <div class="sc-card"><div class="lb-k">Best run</div><div class="lb-v">${rs(ok.length ? Math.max(...ok.map(r => r.d.final)) : null)}</div></div>
+                <div class="sc-card"><div class="lb-k">Worst run</div><div class="lb-v">${rs(ok.length ? Math.min(...ok.map(r => r.d.final)) : null)}</div></div>
+            </div>
+            <div class="sc-card sc-mt bt-mtable"><div class="sc-title">By time of day</div><table><tr><th>Time</th><th>Runs</th><th>Total</th><th>Avg</th><th>Win rate</th></tr>
+                ${Object.keys(byTime).sort().map(t => { const v = byTime[t], s2 = v.reduce((a, x) => a + x, 0);
+                    return `<tr><td>${t}</td><td>${v.length}</td><td>${rs(s2)}</td><td>${rs(s2 / v.length)}</td><td>${Math.round(v.filter(x => x > 0).length / v.length * 100)}%</td></tr>`; }).join('')}</table></div>
+            <div class="sc-card sc-mt bt-mtable"><table>
+                <tr><th>Day</th><th>Time</th><th>${H.index} at entry</th><th>ATM</th><th>Result</th><th>%</th><th>Best</th><th>Worst</th><th>Legs</th><th>Repl.</th><th>Ended by</th></tr>
+                ${rows.map((r, i) => r.err ? `<tr><td>${dayTxt(r.day)}</td><td>${r.at}</td><td colspan="9" class="text-gray-500">${esc(r.err)}</td></tr>` : `<tr class="hv-brrow" onclick="hvBrOpen(${i})">
+                    <td>${dayTxt(r.day)}</td><td>${r.at}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm}</td>
+                    <td><b>${rs(r.d.final)}</b></td><td>${pc(r.d.final, r.d)}</td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td>
+                    <td>${r.d.legs.length}</td><td>${r.d.legs.filter(l => l.rolls).length}</td><td class="text-gray-400">${why(r.d)}</td></tr>`).join('')}
+            </table></div>`;
+        B_RUN.rows = rows;
+    }
+    window.hvBrOpen = i => { const r = (B_RUN.rows || [])[i]; if (!r || !r.d) return;
+        $('hvBtDay').value = r.day; $('hvBtAt').value = r.at;
+        $('hvBtMsg').textContent = `${dayTxt(r.d.day)} · entry ${r.d.at.slice(11, 16)} at ${H.index} ${(+r.d.spot).toFixed(1)} (ATM ${r.d.atm}) · capital ₹${Math.round(r.d.cap).toLocaleString('en-IN')}`;
+        hvBtDraw(r.d); $('hvBtOut').insertAdjacentHTML('afterbegin', '<div class="sc-row"><button class="sc-sim" type="button" onclick="hvBrDraw2()">← back to the range table</button></div>');
+        $('hvBtOut').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    window.hvBrDraw2 = () => hvBrDraw(B_RUN.rows || [], (B_RUN.rows || []).length);
     function hvBtDraw(d) {
         const rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
         const pc = v => `${(v / d.cap * 100).toFixed(2)}%`;

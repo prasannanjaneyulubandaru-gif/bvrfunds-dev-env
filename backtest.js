@@ -114,7 +114,7 @@
             const d = await call('lab/bt/data', { index: B.index, at: B.entry.at, legs: B.legs });
             if (!d.success) throw new Error(d.error);
             if (!d.times.length) throw new Error('no candles after the entry time');
-            B.data = d; B.i = 0; B.exits = {};
+            B.data = d; B.i = 0; B.exits = {}; B.ovF = null;   // chart range follows each new deploy (entry day → end)
             // entry price = first available price of each leg
             B.entryPx = d.prices.map(p => p.find(v => v != null));
             render();

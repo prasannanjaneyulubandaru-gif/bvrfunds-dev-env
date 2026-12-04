@@ -65,7 +65,7 @@
                 <label>step</label><input id="hvWTStep" type="number" min="0.01" step="0.05" value="0.5" style="width:66px"><span>%</span></span>
                 <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="200" style="width:72px"><span>pts OTM</span>
                 <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px">
-                <label>No rolls after</label><span class="hv-tw"><input id="hvCut" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:00" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',-15)">▾</button></span></span></div>
+            </div>
             <div id="hvPv" class="sc-pv">…</div>
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
                 <span id="hvRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="hvDay" value="${i}" checked> ${d}</label>`).join('')}
@@ -179,12 +179,12 @@
                  legs: [[side, 'CE', o.CE, 1, ''], [side, 'PE', o.PE, 1, '']], params: {} };
     }
     function hvRules() {
-        const base = { dist: +$('hvDist').value, maxr: +$('hvMax').value, cutoff: $('hvCut').value };
+        const base = { dist: +$('hvDist').value, maxr: +$('hvMax').value };
         return Object.assign(base, { mode: 'wing', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wait: +$('hvWWait').value,
             wloss: +$('hvWLoss').value, wsl: +$('hvWSL').value, tparm: +$('hvWTArm').value, tpstep: +$('hvWTStep').value });
     }
     function hvRuleTxt(h) {
-        const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg, none after ${h.cutoff}`;
+        const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg`;
         if (h.mode === 'wing') return `Capital = today's Kite funds. A leg arms when its own P&L reaches ${h.warm}% of capital; the trigger steps up every ${h.wstep}% and the leg is booked ${h.wstep}% below the highest step (e.g. best ${h.warm + 2 * h.wstep}% → out at ${h.warm + h.wstep}%). ` +
             `Then wait ${h.wait} min and ${r}; while waiting, if the other leg loses another ${h.wloss}% of capital → close everything, stop. Any time: total P&L ≤ −${h.wsl ?? 2}% of capital → close everything, stop. Always: total P&L lock arms at ${h.tparm}%, floor rises every ${h.tpstep}%; back at the floor → close everything, stop.`;
         return '';
@@ -504,7 +504,7 @@
     // ── edit: a pending schedule loads back into its card (Save replaces it); a running one edits exit + rules in place ──
     const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) b.click(); };
     const RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wait', 'wait min'], ['wloss', 'other-leg stop %'], ['wsl', 'stop-loss %'],
-                   ['tparm', 'lock arm %'], ['tpstep', 'lock step %'], ['dist', 'replace pts OTM'], ['maxr', 'max rolls'], ['cutoff', 'no rolls after']];
+                   ['tparm', 'lock arm %'], ['tpstep', 'lock step %'], ['dist', 'replace pts OTM'], ['maxr', 'max rolls']];
     window.scEdit = id => {
         const s = (S.items || []).find(x => x.id === id); if (!s) return;
         if (!['pending', 'repeat'].includes(s.status) || s.attach) return scEditInline(s);
@@ -517,7 +517,7 @@
             if (strangle) $('hvWidth').value = kc; else H.adj = { CE: kc, PE: kp };
             $('hvLots').value = s.lots; $('hvProd').value = s.product;
             $('hvAt').value = s.trigger.at; $('hvExAfter').value = (s.exit || {}).after || 30; repSet('hv', s.repeat, s.trigger.at);
-            const h = s.harvest, ids = { warm: 'hvWArm', wstep: 'hvWStep', wait: 'hvWWait', wloss: 'hvWLoss', wsl: 'hvWSL', tparm: 'hvWTArm', tpstep: 'hvWTStep', dist: 'hvDist', maxr: 'hvMax', cutoff: 'hvCut' };
+            const h = s.harvest, ids = { warm: 'hvWArm', wstep: 'hvWStep', wait: 'hvWWait', wloss: 'hvWLoss', wsl: 'hvWSL', tparm: 'hvWTArm', tpstep: 'hvWTStep', dist: 'hvDist', maxr: 'hvMax' };
             Object.entries(ids).forEach(([k, i]) => { if (h[k] != null && $(i)) $(i).value = h[k]; });
             clickSeg('hvMode', h.paper ? 'paper' : 'live');
             H.editId = id; $('hvGo').textContent = '💾 Save changes (replaces the schedule)';

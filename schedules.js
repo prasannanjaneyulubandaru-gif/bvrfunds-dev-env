@@ -69,7 +69,7 @@
             <div id="hvPv" class="sc-pv">…</div>
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
                 <span id="hvRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="hvDay" value="${i}" checked> ${d}</label>`).join('')}
-                <label>at</label><input id="hvTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
+                <label>at times</label><input id="hvTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
                 <span class="text-xs text-gray-500">each time is its own entry · expiry stays the same distance away (e.g. next weekly)</span></span></div>
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <span id="hvMsg" class="text-xs"></span>
@@ -97,7 +97,7 @@
             <div class="sc-row" id="scTimeRow"><label>Time</label><input id="scAt" type="time" min="09:15" max="15:29" step="1" value="09:20"><span class="text-xs text-gray-500">seconds allowed, e.g. 09:15:30</span></div>
             <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="scRep" onchange="repUi('sc')"> 🔁 Repeat on</label>
                 <span id="scRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="scDay" value="${i}" checked> ${d}</label>`).join('')}
-                <label>at</label><input id="scTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
+                <label>at times</label><input id="scTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
                 <span class="text-xs text-gray-500">each time is its own entry · expiry stays the same distance away (e.g. next weekly)</span></span></div>
             <div class="sc-row hidden" id="scPriceRow"><label>When <span class="scIdxName">NIFTY</span></label>
                 <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option><option value="between">is between</option></select>
@@ -571,19 +571,25 @@
         } catch (e) { $('sce_m_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
     // ── repeat helpers ──
-    window.repUi = p => { $(p + 'RepW').classList.toggle('sc-dim', !$(p + 'Rep').checked); };
+    // with Repeat ticked, the times box holds ALL the times (it starts with the entry time) and the single Time box is hidden
+    window.repUi = p => { const on = $(p + 'Rep').checked, tb = $(p === 'hv' ? 'hvAt' : 'scAt');
+        $(p + 'RepW').classList.toggle('sc-dim', !on);
+        const row = p === 'hv' ? $('hvEntryW') : $('scTimeRow'); if (row) row.style.display = on ? 'none' : '';
+        if (on && !$(p + 'Times').value.trim()) $(p + 'Times').value = tb.value; };
     const DN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
     function repGet(p) {
         if (!$(p + 'Rep') || !$(p + 'Rep').checked) return null;
         const days = [...document.querySelectorAll('.' + p + 'Day:checked')].map(c => +c.value);
-        const first = $(p === 'hv' ? 'hvAt' : 'scAt').value;
-        const times = [first].concat($(p + 'Times').value.split(/[,\s]+/).filter(Boolean)).filter(Boolean);
+        const norm = v => { const q = v.split(':').map(Number); return `${String(q[0]).padStart(2, '0')}:${String(q[1] || 0).padStart(2, '0')}` + (q[2] ? `:${String(q[2]).padStart(2, '0')}` : ''); };
+        const times = [...new Set($(p + 'Times').value.split(/[,\s]+/).filter(Boolean).map(norm))].sort();
+        if (!times.length) times.push(norm($(p === 'hv' ? 'hvAt' : 'scAt').value));
+        $(p === 'hv' ? 'hvAt' : 'scAt').value = times[0];
         return { days, times };
     }
     function repSet(p, r, first) {
         $(p + 'Rep').checked = !!r; repUi(p);
         document.querySelectorAll('.' + p + 'Day').forEach(c => { c.checked = !r || r.days.includes(+c.value); });
-        $(p + 'Times').value = r ? r.times.filter(x => x !== first).join(', ') : '';
+        $(p + 'Times').value = r ? r.times.join(', ') : ''; repUi(p);
     }
     const repTxt = r => `every ${r.days.length === 5 ? 'weekday' : r.days.map(d => DN[d]).join(', ')} at ${r.times.join(', ')}`;
     async function refresh() { if (document.querySelector('.sc-edbox:not(.hidden)')) return; try { const d = await call('schedules'); if (d.success) list(d.schedules); } catch (e) { /* */ } }

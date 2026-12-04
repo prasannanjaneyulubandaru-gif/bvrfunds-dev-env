@@ -70,7 +70,8 @@
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
                 <span id="hvRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="hvDay" value="${i}" checked> ${d}</label>`).join('')}
                 <label>at times</label><input id="hvTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
-                <span class="text-xs text-gray-500">each time is its own entry · expiry stays the same distance away (e.g. next weekly)</span></span></div>
+                <label>expiry</label><select id="hvExpRule"><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
+                <span class="text-xs text-gray-500">each time is its own entry · the expiry rule is kept every day until you Edit it</span></span></div>
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <span id="hvMsg" class="text-xs"></span>
                 <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div>
@@ -98,7 +99,8 @@
             <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="scRep" onchange="repUi('sc')"> 🔁 Repeat on</label>
                 <span id="scRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="scDay" value="${i}" checked> ${d}</label>`).join('')}
                 <label>at times</label><input id="scTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
-                <span class="text-xs text-gray-500">each time is its own entry · expiry stays the same distance away (e.g. next weekly)</span></span></div>
+                <label>expiry</label><select id="scExpRule"><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
+                <span class="text-xs text-gray-500">each time is its own entry · the expiry rule is kept every day until you Edit it</span></span></div>
             <div class="sc-row hidden" id="scPriceRow"><label>When <span class="scIdxName">NIFTY</span></label>
                 <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option><option value="between">is between</option></select>
                 <input id="scLevel" type="number" step="5" style="width:100px">
@@ -465,7 +467,7 @@
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
         el.innerHTML = items.slice().reverse().map(s => `<div class="sc-item">
-            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `expiry #${(s.repeat.exp_pos || 0) + 1} (${s.expiry} now)` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
+            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${badge[s.status] || ''}">${label[s.status] || s.status}</span>
                 ${['pending', 'open', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button><button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</div>
@@ -584,12 +586,12 @@
         const times = [...new Set($(p + 'Times').value.split(/[,\s]+/).filter(Boolean).map(norm))].sort();
         if (!times.length) times.push(norm($(p === 'hv' ? 'hvAt' : 'scAt').value));
         $(p === 'hv' ? 'hvAt' : 'scAt').value = times[0];
-        return { days, times };
+        return { days, times, exp_rule: $(p + 'ExpRule').value };
     }
     function repSet(p, r, first) {
         $(p + 'Rep').checked = !!r; repUi(p);
         document.querySelectorAll('.' + p + 'Day').forEach(c => { c.checked = !r || r.days.includes(+c.value); });
-        $(p + 'Times').value = r ? r.times.join(', ') : ''; repUi(p);
+        $(p + 'Times').value = r ? r.times.join(', ') : ''; if (r && r.exp_rule && r.exp_rule !== 'pos') $(p + 'ExpRule').value = r.exp_rule; repUi(p);
     }
     const repTxt = r => `every ${r.days.length === 5 ? 'weekday' : r.days.map(d => DN[d]).join(', ')} at ${r.times.join(', ')}`;
     async function refresh() { if (document.querySelector('.sc-edbox:not(.hidden)')) return; try { const d = await call('schedules'); if (d.success) list(d.schedules); } catch (e) { /* */ } }

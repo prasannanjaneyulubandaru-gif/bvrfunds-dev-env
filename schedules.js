@@ -40,7 +40,7 @@
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-card sc-mt sc-hvcard">
             <div class="sc-row"><span class="sc-sec0 m-0">🪽 Wing harvest</span>
-                <span id="hvVerTxt" class="text-xs text-gray-400">each leg's own P&amp;L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; wait, then replace OTM — with a stop-loss, an other-leg stop and a total-profit lock</span></div>
+                <span id="hvVerTxt" class="text-xs text-gray-400">each leg's own P&amp;L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement</span></div>
             <div class="sc-row">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
             <div id="hvPosBox" class="hidden"></div>
             <div class="sc-row" id="hvNewRow">
@@ -239,7 +239,7 @@
             const ticks = [a, 0, b].map(v => `<text x="2" y="${Y(v) + 4}" font-size="11" fill="#14b8a6">${v < 0 ? '-' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</text>`).join('')
                 + [sa, sb].map(v => `<text x="${W - 2}" y="${YS(v) + 4}" font-size="11" text-anchor="end" fill="#f59e0b">${Math.round(v)}</text>`).join('');
             const hrs = ser.map((x, i) => x[0].endsWith(':00') ? `<text x="${X(i)}" y="${H2 - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${x[0]}</text>` : '').join('');
-            const lines = [[d.hv.wsl, '#ef4444', 'stop'], [d.hv.tparm, '#22c55e', 'lock arm']].map(([v, c, l]) => { const yv = Y((l === 'stop' ? -v : v) * d.cap / 100);
+            const lines = [[d.hv.wsl, '#ef4444', 'stop'], ...((d.hv.lock_on ?? true) ? [[d.hv.tparm, '#22c55e', 'lock arm']] : [])].map(([v, c, l]) => { const yv = Y((l === 'stop' ? -v : v) * d.cap / 100);
                 return yv > 4 && yv < H2 - 22 ? `<line x1="${pl}" x2="${W - pr}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-dasharray="4 4" opacity=".5"/><text x="${pl + 4}" y="${yv - 3}" font-size="10" fill="${c}">${l} ${l === 'stop' ? '−' : ''}${v}%</text>` : ''; }).join('');
             chart = `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Total P&amp;L (left)</span><span><i style="background:#f59e0b"></i>${H.index} (right)</span>
                 <span><i style="background:#facc15"></i>armed</span><span><i style="background:#22c55e"></i>booked</span><span><i style="background:#60a5fa"></i>replacement</span><span><i style="background:#ef4444"></i>closed</span></div>

@@ -58,13 +58,17 @@
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
                 <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="2" style="width:66px"><span>%</span>
                 <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.25" style="width:66px"><span>%</span>
-                <label>wait</label><input id="hvWWait" type="number" min="0" max="120" value="3" style="width:56px"><span>min</span>
-                <label>other-leg stop</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
-                <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="2" style="width:66px"><span>%</span>
-                <label>total lock arm</label><input id="hvWTArm" type="number" min="0.05" step="0.05" value="1" style="width:66px"><span>%</span>
+                <label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
+                <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="2" style="width:66px"><span>%</span></span>
+            </div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvLockOn" onchange="hvOpt()"> 🔒 Protect profit</label>
+                <span id="hvLockW" class="sc-inline sc-dim"><label>total lock arm</label><input id="hvWTArm" type="number" min="0.05" step="0.05" value="1" style="width:66px"><span>%</span>
                 <label>step</label><input id="hvWTStep" type="number" min="0.01" step="0.05" value="0.5" style="width:66px"><span>%</span></span>
-                <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="200" style="width:72px"><span>pts OTM</span>
-                <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px">
+                <span class="sc-sep">·</span>
+                <label class="sc-chk"><input type="checkbox" id="hvReplOn" onchange="hvOpt()"> ♻️ Replacement</label>
+                <span id="hvReplW" class="sc-inline sc-dim"><label>wait</label><input id="hvWWait" type="number" min="0" max="120" value="3" style="width:56px"><span>min</span>
+                <label>replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="200" style="width:72px"><span>pts OTM</span>
+                <label>max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px"></span>
             </div>
             <div id="hvPv" class="sc-pv">…</div>
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
@@ -151,7 +155,7 @@
         segClick('hvMode', () => {});
         ['hvExp', 'hvLots', 'hvProd', 'hvWidth'].forEach(id => $(id).addEventListener('change', hvPreview));
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
-        $('hvBtGo').onclick = hvBacktest;
+        $('hvBtGo').onclick = hvBacktest; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
@@ -178,15 +182,24 @@
                  name: `Wing harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
                  legs: [[side, 'CE', o.CE, 1, ''], [side, 'PE', o.PE, 1, '']], params: {} };
     }
+    window.hvOpt = () => { ['Lock', 'Repl'].forEach(k => { const on = $(`hv${k}On`).checked;
+        $(`hv${k}W`).classList.toggle('sc-dim', !on); $(`hv${k}W`).querySelectorAll('input').forEach(i => { i.disabled = !on; }); }); };
     function hvRules() {
         const base = { dist: +$('hvDist').value, maxr: +$('hvMax').value };
         return Object.assign(base, { mode: 'wing', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wait: +$('hvWWait').value,
-            wloss: +$('hvWLoss').value, wsl: +$('hvWSL').value, tparm: +$('hvWTArm').value, tpstep: +$('hvWTStep').value });
+            wloss: +$('hvWLoss').value, wsl: +$('hvWSL').value, tparm: +$('hvWTArm').value, tpstep: +$('hvWTStep').value,
+            lock_on: $('hvLockOn').checked, repl_on: $('hvReplOn').checked });
     }
     function hvRuleTxt(h) {
         const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg`;
-        if (h.mode === 'wing') return `Capital = today's Kite funds. A leg arms when its own P&L reaches ${h.warm}% of capital; the trigger steps up every ${h.wstep}% and the leg is booked ${h.wstep}% below the highest step (e.g. best ${h.warm + 2 * h.wstep}% → out at ${h.warm + h.wstep}%). ` +
-            `Then wait ${h.wait} min and ${r}; while waiting, if the other leg loses another ${h.wloss}% of capital → close everything, stop. Any time: total P&L ≤ −${h.wsl ?? 2}% of capital → close everything, stop. Always: total P&L lock arms at ${h.tparm}%, floor rises every ${h.tpstep}%; back at the floor → close everything, stop.`;
+        if (h.mode === 'wing') {
+            const lock = h.lock_on ?? true, repl = h.repl_on ?? true;
+            return `Capital = today's Kite funds. A leg arms when its own P&L reaches ${h.warm}% of capital; the trigger steps up every ${h.wstep}% and the leg is booked ${h.wstep}% below its highest step. ` +
+                `Then the other leg trails: it is closed if its P&L falls ${h.wloss}% of capital below its best since the booking (a recovery raises the stop). ` +
+                (repl ? `Replacement ON: after ${h.wait} min, ${r}. ` : 'Replacement OFF. ') +
+                (lock ? `Protect profit ON: total lock arms at ${h.tparm}%, floor rises every ${h.tpstep}%; back at the floor → close everything. ` : 'Protect profit OFF. ') +
+                `Any time: total ≤ −${h.wsl ?? 2}% of capital → close everything, stop.`;
+        }
         return '';
     }
     // ── Wing harvest backtest: same rules, one past day, minute by minute ──
@@ -485,7 +498,7 @@
     function hvBlock(s) {
         const h = s.harvest, st = (s.result || {}).hv;
         const pr = h.mode === 'profit', wg = h.mode === 'wing';
-        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 ${st && st.cap ? `funds ₹${Math.round(st.cap).toLocaleString('en-IN')} · ` : ''}arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `🪽 leg ${h.warm}% +${h.wstep}% · wait ${h.wait}m · other-leg stop ${h.wloss}%${h.wsl ? ` · stop-loss −${h.wsl}%` : ''} · total lock ${h.tparm}% +${h.tpstep}% · replace ${h.dist} pts OTM${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% ${st && st.cap ? ` on ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
+        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 ${st && st.cap ? `funds ₹${Math.round(st.cap).toLocaleString('en-IN')} · ` : ''}arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `🪽 leg ${h.warm}% +${h.wstep}% · trail ${h.wloss}%${h.wsl ? ` · stop-loss −${h.wsl}%` : ''}${(h.lock_on ?? true) ? ` · 🔒 lock ${h.tparm}% +${h.tpstep}%` : ''}${(h.repl_on ?? true) ? ` · ♻️ ${h.dist} pts OTM after ${h.wait}m` : ''}${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% ${st && st.cap ? ` on ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
         if (!st) return `<div class="sc-res">${head}</div>`;
         const mark = st.mark || {};
         const open = st.legs.filter(l => l.status === 'open');
@@ -503,7 +516,7 @@
     }
     // ── edit: a pending schedule loads back into its card (Save replaces it); a running one edits exit + rules in place ──
     const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) b.click(); };
-    const RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wait', 'wait min'], ['wloss', 'other-leg stop %'], ['wsl', 'stop-loss %'],
+    const RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wloss', 'trail other leg %'], ['wsl', 'stop-loss %'], ['lock_on', '🔒 protect profit'], ['repl_on', '♻️ replacement'], ['wait', 'wait min'],
                    ['tparm', 'lock arm %'], ['tpstep', 'lock step %'], ['dist', 'replace pts OTM'], ['maxr', 'max rolls']];
     window.scEdit = id => {
         const s = (S.items || []).find(x => x.id === id); if (!s) return;
@@ -519,6 +532,7 @@
             $('hvAt').value = s.trigger.at; $('hvExAfter').value = (s.exit || {}).after || 30; repSet('hv', s.repeat, s.trigger.at);
             const h = s.harvest, ids = { warm: 'hvWArm', wstep: 'hvWStep', wait: 'hvWWait', wloss: 'hvWLoss', wsl: 'hvWSL', tparm: 'hvWTArm', tpstep: 'hvWTStep', dist: 'hvDist', maxr: 'hvMax' };
             Object.entries(ids).forEach(([k, i]) => { if (h[k] != null && $(i)) $(i).value = h[k]; });
+            $('hvLockOn').checked = h.lock_on ?? true; $('hvReplOn').checked = h.repl_on ?? true; hvOpt();
             clickSeg('hvMode', h.paper ? 'paper' : 'live');
             H.editId = id; $('hvGo').textContent = '💾 Save changes (replaces the schedule)';
             $('hvMsg').innerHTML = `<span class="text-yellow-400">Editing ${esc(s.name)} — change anything, then Save</span>`;
@@ -555,7 +569,8 @@
         if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
         const h = s.harvest && s.harvest.on ? s.harvest : null;
         box.innerHTML = `<div class="sc-row"><label>Exit at</label><input id="sce_x_${s.id}" type="time" step="1" value="${(s.exit || {}).at || ''}">
-            ${h ? RULES.map(([k, l]) => `<label>${l}</label><input id="sce_${k}_${s.id}" ${k === 'cutoff' ? 'type="time"' : 'type="number" step="any"'} value="${h[k] ?? ''}" style="width:${k === 'cutoff' ? 110 : 70}px">`).join('') : ''}
+            ${h ? RULES.map(([k, l]) => /_on$/.test(k) ? `<label class="sc-chk"><input id="sce_${k}_${s.id}" type="checkbox" ${(h[k] ?? true) ? 'checked' : ''}> ${l}</label>`
+                : `<label>${l}</label><input id="sce_${k}_${s.id}" type="number" step="any" value="${h[k] ?? ''}" style="width:70px">`).join('') : ''}
             <button class="sc-sim" type="button" onclick="scEditSave('${s.id}')">💾 Save</button><span id="sce_m_${s.id}" class="text-xs"></span></div>
             <div class="text-xs text-gray-500">${s.status === 'open' ? 'Running — the strikes stay as they are; the new exit time and rules apply from the next second.' : 'Positions harvest — exit time and rules can be changed.'}</div>`;
         box.classList.remove('hidden');
@@ -564,7 +579,7 @@
         const s = (S.items || []).find(x => x.id === id); if (!s) return;
         const body = { id, exit_at: $('sce_x_' + id).value || null };
         if (s.harvest && s.harvest.on) {
-            body.harvest = {}; RULES.forEach(([k]) => { const v = $(`sce_${k}_${id}`).value; body.harvest[k] = k === 'cutoff' ? v : +v; });
+            body.harvest = {}; RULES.forEach(([k]) => { const el = $(`sce_${k}_${id}`); body.harvest[k] = /_on$/.test(k) ? el.checked : +el.value; });
         }
         try {
             const d = await call('schedules/edit', 'POST', body);

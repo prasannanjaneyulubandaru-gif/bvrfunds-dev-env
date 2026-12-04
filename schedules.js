@@ -37,7 +37,7 @@
         <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-card sc-mt sc-hvcard">
-            <div class="sc-row">${seg('hvVer', [['spike', '🌾 Spike harvest'], ['profit', '💰 Profit harvest']], 'spike')}
+            <div class="sc-row">${seg('hvVer', [['spike', '🌾 Spike harvest'], ['profit', '💰 Profit harvest'], ['wing', '🪽 Wing harvest']], 'spike')}
                 <span id="hvVerTxt" class="text-xs text-gray-400">when a leg spikes and then cools, book it and buy the same type further OTM</span></div>
             <div class="sc-row">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
             <div id="hvPosBox" class="hidden"></div>
@@ -65,6 +65,13 @@
                 <label>wait</label><input id="hvWait" type="number" min="0" max="120" value="5" style="width:56px"><span>min</span>
                 <label>stop while waiting</label><input id="hvPFloor" type="number" min="0" step="0.05" value="0.75" style="width:66px"><span>%</span>
                 <label>give back</label><input id="hvGive" type="number" min="1" max="90" value="15" style="width:56px"><span>% of max</span></span>
+                <span id="hvWingW" class="sc-inline hidden"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
+                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="3" style="width:66px"><span>%</span>
+                <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.5" style="width:66px"><span>%</span>
+                <label>wait</label><input id="hvWWait" type="number" min="0" max="120" value="5" style="width:56px"><span>min</span>
+                <label>other-leg stop</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
+                <label>total lock arm</label><input id="hvWTArm" type="number" min="0.05" step="0.05" value="1" style="width:66px"><span>%</span>
+                <label>step</label><input id="hvWTStep" type="number" min="0.01" step="0.05" value="0.2" style="width:66px"><span>%</span></span>
                 <label>Replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="100" style="width:72px"><span>pts OTM</span>
                 <label>Max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="3" style="width:56px">
                 <label>No rolls after</label><span class="hv-tw"><input id="hvCut" type="text" inputmode="numeric" maxlength="5" min="09:16" max="15:29" value="15:00" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvCut\',-15)">▾</button></span></span></div>
@@ -138,10 +145,11 @@
         segClick('hvMode', () => {});
         ['hvExp', 'hvLots', 'hvProd', 'hvWidth'].forEach(id => $(id).addEventListener('change', hvPreview));
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
-        segClick('hvVer', v => { const pr = v === 'profit';
-            $('hvSpikeW').classList.toggle('hidden', pr); $('hvProfitW').classList.toggle('hidden', !pr);
-            $('hvVerTxt').textContent = pr ? 'whole position P&L as % of capital: arm, ratchet a floor in steps, book the profit leg on the floor, wait, then replace OTM'
-                : 'when a leg spikes and then cools, book it and buy the same type further OTM';
+        segClick('hvVer', v => {
+            $('hvSpikeW').classList.toggle('hidden', v !== 'spike'); $('hvProfitW').classList.toggle('hidden', v !== 'profit'); $('hvWingW').classList.toggle('hidden', v !== 'wing');
+            $('hvVerTxt').textContent = { profit: 'whole position P&L as % of capital: arm, ratchet a floor in steps, book the profit leg on the floor, wait, then replace OTM',
+                wing: "each leg's own P&L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; wait, then replace OTM — with an other-leg stop and a total-profit lock",
+                spike: 'when a leg spikes and then cools, book it and buy the same type further OTM' }[v];
             hvPreview(); });
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
         segClick('hvSrc', v => { const pos = v === 'pos';
@@ -165,18 +173,23 @@
         const o = hvOff(), sg = v => (v > 0 ? '+' : '') + v;
         const name = segVal('hvStrat') === 'strangle' ? 'Long Strangle' : 'Long Straddle';
         return { index: H.index, expiry: $('hvExp').value, lots: +$('hvLots').value || 1, product: $('hvProd').value,
-                 name: `${hvProfit() ? 'Profit' : 'Spike'} harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
+                 name: `${hvName()} harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
                  legs: [['BUY', 'CE', o.CE, 1, ''], ['BUY', 'PE', o.PE, 1, '']], params: {} };
     }
     const hvProfit = () => segVal('hvVer') === 'profit';
+    const hvName = () => ({ profit: 'Profit', wing: 'Wing' })[segVal('hvVer')] || 'Spike';
     function hvRules() {
         const base = { arm: +$('hvArm').value, trail: +$('hvTrail').value, dist: +$('hvDist').value, maxr: +$('hvMax').value, cutoff: $('hvCut').value };
+        if (segVal('hvVer') === 'wing') return Object.assign(base, { mode: 'wing', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wait: +$('hvWWait').value,
+            wloss: +$('hvWLoss').value, tparm: +$('hvWTArm').value, tpstep: +$('hvWTStep').value });
         return hvProfit() ? Object.assign(base, { mode: 'profit', cap: +$('hvCap').value, parm: +$('hvPArm').value, pstep: +$('hvPStep').value,
             wait: +$('hvWait').value, pfloor: +$('hvPFloor').value, give: +$('hvGive').value })
             : Object.assign(base, { mode: 'spike', lock: $('hvLock').checked ? { on: true, cap: +$('hvLCap').value, parm: +$('hvLArm').value, pstep: +$('hvLStep').value } : { on: false } });
     }
     function hvRuleTxt(h) {
         const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg, none after ${h.cutoff}`;
+        if (h.mode === 'wing') return `Capital = today's Kite funds. A leg arms when its own P&L reaches ${h.warm}% of capital; the trigger steps up every ${h.wstep}% and the leg is booked ${h.wstep}% below the highest step (e.g. best ${h.warm + 2 * h.wstep}% → out at ${h.warm + h.wstep}%). ` +
+            `Then wait ${h.wait} min and ${r}; while waiting, if the other leg loses another ${h.wloss}% of capital → close everything, stop. Always: total P&L lock arms at ${h.tparm}%, floor rises every ${h.tpstep}%; back at the floor → close everything, stop.`;
         if (h.mode !== 'profit') return `Arm a leg at +${h.arm}%, book it ${h.trail}% off its peak, ${r}.` + (h.lock && h.lock.on
             ? ` After the first roll, profit lock on capital ₹${(+h.lock.cap).toLocaleString('en-IN')}: arm at ${h.lock.parm}%, floor rises every ${h.lock.pstep}%; P&L back at the floor → close everything and stop for the day.` : '');
         const c = v => '₹' + Math.round(h.cap * v / 100).toLocaleString('en-IN');
@@ -389,16 +402,17 @@
     }
     function hvBlock(s) {
         const h = s.harvest, st = (s.result || {}).hv;
-        const pr = h.mode === 'profit';
-        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 capital ₹${(+h.cap).toLocaleString('en-IN')} · arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (pr ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% on ₹${(+h.lock.cap).toLocaleString('en-IN')}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
+        const pr = h.mode === 'profit', wg = h.mode === 'wing';
+        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 capital ₹${(+h.cap).toLocaleString('en-IN')} · arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `🪽 leg ${h.warm}% +${h.wstep}% · wait ${h.wait}m · other-leg stop ${h.wloss}% · total lock ${h.tparm}% +${h.tpstep}% · replace ${h.dist} pts OTM${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% on ₹${(+h.lock.cap).toLocaleString('en-IN')}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
         if (!st) return `<div class="sc-res">${head}</div>`;
         const mark = st.mark || {};
         const open = st.legs.filter(l => l.status === 'open');
         const mtm = open.reduce((a, l) => a + ((mark[l.symbol] ?? l.entry) - l.entry) * l.qty, 0);
         const tot = (st.booked || 0) + mtm, rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
-        const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}</span>`).join('');
-        const lad = pr || (h.lock && st.legs.some(l => l.status === 'booked')) ? `<div class="text-xs">${st.armed ? `${pr ? '' : '🔒 '}floor <b>${(st.floor / (h.cap || h.lock.cap) * 100).toFixed(2)}%</b> (₹${Math.round(st.floor).toLocaleString('en-IN')})` : `arms at ${pr ? h.parm : h.lock.parm}%`}
-            · now <b>${((st.total || 0) / (h.cap || h.lock.cap) * 100).toFixed(2)}%</b> · max ${((st.max || 0) / (h.cap || h.lock.cap) * 100).toFixed(2)}%${st.phase === 'wait' ? ` · <span class="text-yellow-400">waiting — replacement at ${new Date(st.wait_until * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>` : ''}</div>` : '';
+        const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${wg && st.lpct && st.lpct[l.symbol] != null ? ` <span class="${l.larmed ? 'text-yellow-400' : 'text-gray-500'}">${st.lpct[l.symbol].toFixed(2)}%${l.larmed ? ` · best ${l.lpeak.toFixed(2)}%` : ''}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}</span>`).join('');
+        const capOf = () => wg ? st.cap : (h.cap || h.lock.cap);
+        const lad = (wg && st.cap) || pr || (h.lock && st.legs.some(l => l.status === 'booked')) ? `<div class="text-xs">${st.armed ? `${pr ? '' : '🔒 '}floor <b>${(st.floor / capOf() * 100).toFixed(2)}%</b> (₹${Math.round(st.floor).toLocaleString('en-IN')})` : `${wg ? 'total lock arms at ' + h.tparm : 'arms at ' + (pr ? h.parm : h.lock.parm)}%`}
+            · now <b>${((st.total || 0) / capOf() * 100).toFixed(2)}%</b> · max ${((st.max || 0) / capOf() * 100).toFixed(2)}%${st.phase === 'wait' ? ` · <span class="text-yellow-400">waiting — replacement at ${new Date(st.wait_until * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>` : ''}</div>` : '';
         return `<div class="sc-res sc-hv">${head}${lad}
             <div class="sc-hv-pnl">P&amp;L ${rs(tot)} <span class="text-gray-500">booked ${rs(st.booked || 0)} · open ${rs(mtm)}${st.mark_t ? ` · ${st.mark_t}` : ''}</span>${st.halted ? ` <span class="text-red-400">⛔ stopped: ${esc(st.halted)}</span>` : ''}</div>
             ${legs ? `<div class="sc-hv-legs">${legs}</div>` : ''}

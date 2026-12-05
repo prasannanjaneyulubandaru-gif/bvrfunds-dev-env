@@ -121,9 +121,10 @@
         } catch (e) { $('btOut').innerHTML = `<div class="sc-card sc-mt text-red-400 text-sm">${esc(e.message)}</div>`; }
     }
 
-    function pnlAt(i) {
+    function pnlAt(i, typ) {
         let t = 0;
         B.legs.forEach((l, j) => {
+            if (typ && l.type !== typ) return;
             const ex = B.exits[j], px = ex && i >= ex.i ? ex.px : B.data.prices[j][i];
             if (px != null && B.entryPx[j] != null) t += qty(l) * (px - B.entryPx[j]);
         });
@@ -233,6 +234,8 @@
     }
     window.btOvF = (k, v) => { ovF()[k] = v; render(); };
     function overlay(path, i) {
+        const has = typ => B.legs.some(l => l.type === typ);
+        const ce = has('CE') ? B.data.times.map((_, k) => pnlAt(k, 'CE')) : null, pe = has('PE') ? B.data.times.map((_, k) => pnlAt(k, 'PE')) : null;
         const d = B.data, W = 1000, H = 400, padL = 76, padR = 64, base = d.spot[0], F = ovF();
         const mv = d.spot.map(v => v == null ? null : v - base);
         const hi = [], lo = []; let h = 0, l = 0;
@@ -245,7 +248,7 @@
         const n = vis.length, X = k => padL + (W - padL - padR) * (pos[k] ?? 0) / Math.max(1, n - 1);
         const rng = arr => { const ok = vis.map(k => arr[k]).filter(v => v != null); let a = Math.min(...ok), b = Math.max(...ok);
             const m = (b - a || 1) * 0.08; return [a - m, b + m]; };
-        const [pa, pb] = rng(path), nb0 = rng(mv), [na, nb] = [Math.min(nb0[0], ...vis.map(k => lo[k])), Math.max(nb0[1], ...vis.map(k => hi[k]))];
+        const pr0 = [path, ce, pe].filter(Boolean).map(rng), [pa, pb] = [Math.min(...pr0.map(r => r[0])), Math.max(...pr0.map(r => r[1]))], nb0 = rng(mv), [na, nb] = [Math.min(nb0[0], ...vis.map(k => lo[k])), Math.max(nb0[1], ...vis.map(k => hi[k]))];
         const top = 10, bot = H - 30;
         const YP = v => top + (bot - top) * (1 - (v - pa) / (pb - pa)), YN = v => top + (bot - top) * (1 - (v - na) / (nb - na));
         // draw only the visible indices between two raw indices (inclusive)
@@ -261,8 +264,9 @@
         const rt = [na, (na + nb) / 2, nb].map(v => `<text x="${W - 2}" y="${YN(v) + 4}" font-size="11" text-anchor="end" fill="#f59e0b">${pts(v)}</text>`).join('');
         const id = 'btov', inView = pos[i] != null;
         (B.hov = B.hov || {})[id] = { X: q => X(vis[q]), n, W, idx: vis, text: q => { const k = vis[q]; return tipAt(k) +
+            (ce || pe ? `<div>${ce ? `CE <b>${rupee(ce[k])}</b>` : ''}${ce && pe ? ' · ' : ''}${pe ? `PE <b>${rupee(pe[k])}</b>` : ''}</div>` : '') +
             `<div style="margin-top:4px;opacity:.85">NIFTY move <b>${pts(mv[k] ?? 0)}</b> · max up <b>${pts(hi[k])}</b> · max down <b>${pts(lo[k])}</b></div>`; } };
-        return `<div class="lb-legend"><span><i style="background:#14b8a6"></i>P&L (left, ₹)</span><span><i style="background:#f59e0b"></i>${B.index} move since entry (right, pts)</span>
+        return `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Net P&L (left, ₹)</span>${ce ? '<span><i style="background:#22d3ee"></i>CE P&L</span>' : ''}${pe ? '<span><i style="background:#f472b6"></i>PE P&L</span>' : ''}<span><i style="background:#f59e0b"></i>${B.index} move since entry (right, pts)</span>
                 <span><i style="background:#f59e0b;opacity:.35"></i>highest / lowest move so far</span>
                 <span style="margin-left:auto">At cursor: max up <b class="text-green-400">${pts(hi[i])}</b> · max down <b class="text-red-400">${pts(lo[i])}</b> · now <b>${pts(mv[i] ?? 0)}</b></span></div>
             <div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${lt}${rt}
@@ -274,7 +278,9 @@
             <path d="${pathOf(mv, YN, i, Infinity)}" fill="none" stroke="#f59e0b" stroke-width="1.2" opacity=".2"/>
             <path d="${pathOf(path, YP, i, Infinity)}" fill="none" stroke="#14b8a6" stroke-width="1.2" opacity=".2"/>
             <path d="${pathOf(mv, YN, 0, i)}" fill="none" stroke="#f59e0b" stroke-width="1.6"/>
-            <path d="${pathOf(path, YP, 0, i)}" fill="none" stroke="#14b8a6" stroke-width="1.8"/>
+            ${ce ? `<path d="${pathOf(ce, YP, i, Infinity)}" fill="none" stroke="#22d3ee" stroke-width="1" opacity=".2"/><path d="${pathOf(ce, YP, 0, i)}" fill="none" stroke="#22d3ee" stroke-width="1.3"/>` : ''}
+            ${pe ? `<path d="${pathOf(pe, YP, i, Infinity)}" fill="none" stroke="#f472b6" stroke-width="1" opacity=".2"/><path d="${pathOf(pe, YP, 0, i)}" fill="none" stroke="#f472b6" stroke-width="1.3"/>` : ''}
+            <path d="${pathOf(path, YP, 0, i)}" fill="none" stroke="#14b8a6" stroke-width="2.2"/>
             ${inView ? `<line x1="${X(i)}" x2="${X(i)}" y1="${top}" y2="${bot}" stroke="#f8fafc" stroke-width="1.5"/>
             <circle cx="${X(i)}" cy="${YP(path[i])}" r="4" fill="#14b8a6"/><circle cx="${X(i)}" cy="${YN(mv[i] ?? 0)}" r="4" fill="#f59e0b"/>` : ''}
             ${days}<line class="lb-guide" y1="${top}" y2="${bot}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;

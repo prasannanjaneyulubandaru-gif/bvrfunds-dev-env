@@ -298,8 +298,9 @@
         const ser = d.series, W = 1000, H2 = 260, pl = 64, pr = 56, n = ser.length;
         let chart = '<div class="text-xs text-gray-500">no minutes after entry</div>';
         if (n) {
-            const P = ser.map(x => x[1]), S = ser.map(x => x[2]).filter(v => v != null);
-            let a = Math.min(0, ...P), b = Math.max(0, ...P); const mg = (b - a || 1) * .08; a -= mg; b += mg;
+            const P = ser.map(x => x[1]), S = ser.map(x => x[2]).filter(v => v != null), CE = ser.map(x => x[3] ?? null), PE = ser.map(x => x[4] ?? null);
+            const all = P.concat(CE, PE).filter(v => v != null);
+            let a = Math.min(0, ...all), b = Math.max(0, ...all); const mg = (b - a || 1) * .08; a -= mg; b += mg;
             let sa = Math.min(...S), sb = Math.max(...S); const sm = (sb - sa || 1) * .08; sa -= sm; sb += sm;
             const X = i => pl + (W - pl - pr) * i / Math.max(1, n - 1), Y = v => 8 + (H2 - 30) * (1 - (v - a) / (b - a)), YS = v => 8 + (H2 - 30) * (1 - (v - sa) / (sb - sa));
             const path = (arr, y) => arr.map((v, i) => v == null ? '' : `${i ? 'L' : 'M'}${X(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
@@ -312,18 +313,20 @@
             const hrs = ser.map((x, i) => x[0].endsWith(':00') ? `<text x="${X(i)}" y="${H2 - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${x[0]}</text>` : '').join('');
             const lines = [[d.hv.wsl, '#ef4444', 'stop'], ...((d.hv.lock_on ?? true) ? [[d.hv.tparm, '#22c55e', 'lock arm']] : [])].map(([v, c, l]) => { const yv = Y((l === 'stop' ? -v : v) * d.cap / 100);
                 return yv > 4 && yv < H2 - 22 ? `<line x1="${pl}" x2="${W - pr}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-dasharray="4 4" opacity=".5"/><text x="${pl + 4}" y="${yv - 3}" font-size="10" fill="${c}">${l} ${l === 'stop' ? '−' : ''}${v}%</text>` : ''; }).join('');
-            chart = `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Total P&amp;L (left)</span><span><i style="background:#f59e0b"></i>${H.index} (right)</span>
+            chart = `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Net P&amp;L (left)</span><span><i style="background:#22d3ee"></i>CE P&amp;L</span><span><i style="background:#f472b6"></i>PE P&amp;L</span><span><i style="background:#f59e0b"></i>${H.index} (right)</span>
                 <span><i style="background:#facc15"></i>armed</span><span><i style="background:#22c55e"></i>booked</span><span><i style="background:#60a5fa"></i>replacement</span><span><i style="background:#ef4444"></i>closed</span></div>
                 <div class="lb-wrap" id="hvBtC"><svg viewBox="0 0 ${W} ${H2}" class="lb-svg" preserveAspectRatio="none">${ticks}
                 <line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".3"/>${lines}
-                <path d="${path(ser.map(x => x[2]), YS)}" fill="none" stroke="#f59e0b" stroke-width="1.2" opacity=".8"/>
-                <path d="${path(P, Y)}" fill="none" stroke="#14b8a6" stroke-width="1.8"/>${marks}${hrs}
+                <path d="${path(ser.map(x => x[2]), YS)}" fill="none" stroke="#f59e0b" stroke-width="1.1" opacity=".6"/>
+                <path d="${path(CE, Y)}" fill="none" stroke="#22d3ee" stroke-width="1.3" opacity=".9"/>
+                <path d="${path(PE, Y)}" fill="none" stroke="#f472b6" stroke-width="1.3" opacity=".9"/>
+                <path d="${path(P, Y)}" fill="none" stroke="#14b8a6" stroke-width="2.2"/>${marks}${hrs}
                 <line class="lb-guide" y1="4" y2="${H2 - 20}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
             setTimeout(() => { const w = $('hvBtC'); if (!w) return; const svg = w.querySelector('svg'), tip = w.querySelector('.lb-tip'), g = svg.querySelector('.lb-guide');
                 svg.onmousemove = e => { const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width * W - pl) / (W - pl - pr) * (n - 1))));
                     g.setAttribute('x1', X(i)); g.setAttribute('x2', X(i)); g.style.display = '';
                     const ev = d.events.filter(x => x.t.slice(0, 5) === ser[i][0]);
-                    tip.innerHTML = `<b>${ser[i][0]}</b><div>P&amp;L ${rs(ser[i][1])} (${pc(ser[i][1])})</div><div>${H.index} ${ser[i][2] != null ? (+ser[i][2]).toFixed(1) : '—'}</div>${ev.map(x => `<div>• ${esc(x.msg)}</div>`).join('')}`;
+                    tip.innerHTML = `<b>${ser[i][0]}</b><div>Net P&amp;L ${rs(ser[i][1])} (${pc(ser[i][1])})</div>${ser[i][3] != null ? `<div>CE ${rs(ser[i][3])} · PE ${rs(ser[i][4])}</div>` : ''}<div>${H.index} ${ser[i][2] != null ? (+ser[i][2]).toFixed(1) : '—'}</div>${ev.map(x => `<div>• ${esc(x.msg)}</div>`).join('')}`;
                     tip.style.display = 'block'; tip.style.left = Math.min(X(i) / W * r.width + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '8px'; };
                 svg.onmouseleave = () => { tip.style.display = 'none'; g.style.display = 'none'; }; }, 0);
         }

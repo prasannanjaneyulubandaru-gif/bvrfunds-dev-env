@@ -39,9 +39,10 @@
         <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-card sc-mt sc-hvcard">
-            <div class="sc-row"><span class="sc-sec0 m-0">🪽 Wing harvest</span>
+            <div class="sc-row">${seg('hvKind', [['wing', '🪽 Wing harvest'], ['candle', '🕯️ Candle harvest']], 'wing')}</div>
+            <div class="sc-row"><span id="hvTitle" class="sc-sec0 m-0">🪽 Wing harvest</span>
                 <span id="hvVerTxt" class="text-xs text-gray-400">each leg's own P&amp;L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement</span></div>
-            <div class="sc-row">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
+            <div class="sc-row" id="hvSrcRow">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
             <div id="hvPosBox" class="hidden"></div>
             <div class="sc-row" id="hvNewRow">
                 ${seg('hvStrat', [['straddle', 'Long Straddle'], ['strangle', 'Long Strangle'], ['sstraddle', 'Short Straddle'], ['sstrangle', 'Short Strangle']], 'straddle')}
@@ -60,8 +61,13 @@
                 <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.25" style="width:66px"><span>%</span>
                 <label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span></span>
+                <span id="hvCandleW" class="sc-inline" style="display:none"><span class="text-xs text-gray-400">at each 5-min close (−30 s) ·</span>
+                <label>book the winner at ≥ +</label><input id="hvCMin" type="number" min="0.5" step="0.5" value="5" style="width:62px"><span>% of its fill</span>
+                <label>loser trail</label><input id="hvCTrail" type="number" min="0.5" step="0.5" value="10" style="width:62px"><span>%</span>
+                <label>step</label><input id="hvCStep" type="number" min="1" step="10" value="50" style="width:62px"><span>%</span>
+                <label>stop-loss</label><input id="hvCSL" type="number" min="0.1" step="0.25" value="1" style="width:62px"><span>% of capital</span></span>
             </div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvLockOn" onchange="hvOpt()"> 🔒 Protect profit</label>
+            <div class="sc-row" id="hvLRRow"><label class="sc-chk"><input type="checkbox" id="hvLockOn" onchange="hvOpt()"> 🔒 Protect profit</label>
                 <span id="hvLockW" class="sc-inline sc-dim"><label>total lock arm</label><input id="hvWTArm" type="number" min="0.05" step="0.05" value="1" style="width:66px"><span>%</span>
                 <label>step</label><input id="hvWTStep" type="number" min="0.01" step="0.05" value="0.5" style="width:66px"><span>%</span></span>
                 <span class="sc-sep">·</span>
@@ -162,6 +168,7 @@
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
         $('hvBtGo').onclick = hvBacktest; $('hvBrGo').onclick = hvBtRange; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
+        segClick('hvKind', v => hvKind(v));
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
             $('hvEntryW').style.display = pos ? 'none' : ''; $('hvExChkW').style.display = pos ? '' : 'none';
@@ -173,7 +180,29 @@
     }
 
     // ── Wing harvest card ──
-    const H = { index: 'NIFTY', adj: { CE: 0, PE: 0 } };
+    const H = { index: 'NIFTY', adj: { CE: 0, PE: 0 }, kind: 'wing', keep: {} };
+    // Candle harvest: entries only 30 s before a 15-minute candle closes (09:29:30 … 15:14:30)
+    const C_WIN = (() => { const a = []; for (let m = 9 * 60 + 29; m <= 15 * 60 + 14; m += 15) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:30`); return a; })();
+    const C_DEF = { hvAt: '09:29:30', hvExAfter: 15, hvTimes: '09:29:30, 14:14:30', hvBtAt: '09:29:30', hvBrTimes: C_WIN.join(', ') };
+    const isCandle = () => H.kind === 'candle';
+    function cBad(times) { const bad = times.filter(t => !C_WIN.includes(t.length === 5 ? t + ':00' : t));
+        return bad.length ? `Candle harvest enters only 30 s before a 15-min candle closes: ${C_WIN[0]}, ${C_WIN[1]} … ${C_WIN[C_WIN.length - 1]} (not ${bad.join(', ')})` : ''; }
+    window.hvKind = v => {
+        if (v === H.kind) return;
+        H.keep[H.kind] = Object.fromEntries(Object.keys(C_DEF).map(k => [k, $(k).value]));
+        H.kind = v; const c = v === 'candle';
+        Object.entries(H.keep[v] || (c ? C_DEF : {})).forEach(([k, x]) => { $(k).value = x; });
+        $('hvTitle').textContent = c ? '🕯️ Candle harvest' : '🪽 Wing harvest';
+        $('hvVerTxt').textContent = c ? 'long straddle / strangle, in 30 s before a 15-min candle closes · at each 5-min close book the leg up ≥ the minimum, then auto-trail the other leg in % of its fill · stop-loss on the total'
+            : "each leg's own P&L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement";
+        $('hvWingW').style.display = c ? 'none' : ''; $('hvCandleW').style.display = c ? '' : 'none';
+        $('hvLRRow').style.display = c ? 'none' : ''; $('hvSrcRow').style.display = c ? 'none' : '';
+        if (c && segVal('hvSrc') === 'pos') clickSeg('hvSrc', 'new');
+        [...$('hvStrat').children].forEach(b => { if (/^ss/.test(b.dataset.v)) b.style.display = c ? 'none' : ''; });
+        if (c && /^ss/.test(segVal('hvStrat'))) clickSeg('hvStrat', segVal('hvStrat') === 'sstrangle' ? 'strangle' : 'straddle');
+        if (!H.editId) $('hvGo').textContent = c ? '🕯️ Schedule candle harvest' : '🪽 Schedule harvest';
+        $('hvBtOut').innerHTML = '';
+    };
     // strikes are offsets from the ATM at fire time; ◂ ▸ move a leg one strike
     function hvOff() {
         const strangle = /strangle/.test(segVal('hvStrat')), w = strangle ? (+$('hvWidth').value || 100) : 0;
@@ -184,18 +213,22 @@
         const v = segVal('hvStrat'), side = v.startsWith('ss') ? 'SELL' : 'BUY';
         const name = { straddle: 'Long Straddle', strangle: 'Long Strangle', sstraddle: 'Short Straddle', sstrangle: 'Short Strangle' }[v];
         return { index: H.index, expiry: $('hvExp').value, lots: +$('hvLots').value || 1, product: $('hvProd').value,
-                 name: `Wing harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
+                 name: `${isCandle() ? 'Candle' : 'Wing'} harvest · ${name}${o.CE || o.PE ? ` (CE ATM${o.CE ? sg(o.CE) : ''}, PE ATM${o.PE ? sg(o.PE) : ''})` : ''}`,
                  legs: [[side, 'CE', o.CE, 1, ''], [side, 'PE', o.PE, 1, '']], params: {} };
     }
     window.hvOpt = () => { ['Lock', 'Repl'].forEach(k => { const on = $(`hv${k}On`).checked;
         $(`hv${k}W`).classList.toggle('sc-dim', !on); $(`hv${k}W`).querySelectorAll('input').forEach(i => { i.disabled = !on; }); }); };
     function hvRules() {
+        if (isCandle()) return { mode: 'candle', cmin: +$('hvCMin').value, ctrail: +$('hvCTrail').value, cstep: +$('hvCStep').value, wsl: +$('hvCSL').value };
         const base = { dist: +$('hvDist').value, maxr: +$('hvMax').value };
         return Object.assign(base, { mode: 'wing', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wait: +$('hvWWait').value,
             wloss: +$('hvWLoss').value, wsl: +$('hvWSL').value, tparm: +$('hvWTArm').value, tpstep: +$('hvWTStep').value,
             lock_on: $('hvLockOn').checked, repl_on: $('hvReplOn').checked });
     }
     function hvRuleTxt(h) {
+        if (h.mode === 'candle') return `Capital = today's Kite funds. At each 5-minute candle close (30 s before it), the leg furthest up is booked if it is at least +${h.cmin}% above its fill; if none is, wait for the next 5-minute close. ` +
+            `The other leg then auto-trails in % of its own fill: stop ${h.ctrail}% below the price, moved up (to price − ${h.ctrail}%) once the price is ${h.ctrail}% + ${h.cstep}% of that above the stop; checked at the 5-minute closes only. ` +
+            `Any time: total ≤ −${h.wsl}% of capital → close everything. Exit time closes whatever is left.`;
         const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg`;
         if (h.mode === 'wing') {
             const lock = h.lock_on ?? true, repl = h.repl_on ?? true;
@@ -216,6 +249,7 @@
         // exit = deploy + the card's "Exit after" minutes (capped at 15:29), exactly like the live schedule
         $('hvBtEx').value = tfmt(Math.min(tsec('15:29'), tsec($('hvBtAt').value) + 60 * (+$('hvExAfter').value || 30)));
         if ($('hvBtEx').value <= $('hvBtAt').value) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Exit must be after deploy</span>'; return; }
+        if (isCandle() && cBad([$('hvBtAt').value])) { $('hvBtMsg').innerHTML = `<span class="text-red-400">${esc(cBad([$('hvBtAt').value]))}</span>`; return; }
         const body = Object.assign(hvBody(), { day, at: $('hvBtAt').value, exit: $('hvBtEx').value,
                                                harvest: Object.assign({ on: true }, hvRules()) });
         $('hvBtMsg').textContent = 'Replaying minute candles… (a few seconds; each new strike is fetched once)';
@@ -241,6 +275,7 @@
             const iso = d.toISOString().slice(0, 10);
             if (d.getDay() % 6 && iso <= exp && iso <= today) days.push(iso);
         }
+        if (isCandle() && cBad(times)) { $('hvBrMsg').innerHTML = `<span class="text-red-400">${esc(cBad(times))}</span>`; return; }
         if (!days.length || !times.length) { $('hvBrMsg').innerHTML = '<span class="text-red-400">No weekdays (on or before the expiry) or no times</span>'; return; }
         const after = +$('hvExAfter').value || 30, rules = Object.assign({ on: true }, hvRules()), base = hvBody();
         const rows = [], total = days.length * times.length;
@@ -444,6 +479,7 @@
         if (!$('hvExp').value) { $('hvMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
         const body = hvBody(), paper = segVal('hvMode') !== 'live';
         body.trigger = { kind: 'time', at: $('hvAt').value };
+        if (isCandle()) { const rp = repGet('hv'), e = cBad(rp ? rp.times : [body.trigger.at]); if (e) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(e)}</span>`; return; } }
         body.exit = { after: +$('hvExAfter').value || 30 };
         body.repeat = repGet('hv');
         body.trail = { on: false };
@@ -576,17 +612,17 @@
     }
     function hvBlock(s) {
         const h = s.harvest, st = (s.result || {}).hv;
-        const pr = h.mode === 'profit', wg = h.mode === 'wing';
-        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 ${st && st.cap ? `funds ₹${Math.round(st.cap).toLocaleString('en-IN')} · ` : ''}arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `🪽 leg ${h.warm}% +${h.wstep}% · trail ${h.wloss}%${h.wsl ? ` · stop-loss −${h.wsl}%` : ''}${(h.lock_on ?? true) ? ` · 🔒 lock ${h.tparm}% +${h.tpstep}%` : ''}${(h.repl_on ?? true) ? ` · ♻️ ${h.dist} pts OTM after ${h.wait}m` : ''}${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% ${st && st.cap ? ` on ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
+        const pr = h.mode === 'profit', cd = h.mode === 'candle', wg = h.mode === 'wing';
+        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 ${st && st.cap ? `funds ₹${Math.round(st.cap).toLocaleString('en-IN')} · ` : ''}arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `🪽 leg ${h.warm}% +${h.wstep}% · trail ${h.wloss}%${h.wsl ? ` · stop-loss −${h.wsl}%` : ''}${(h.lock_on ?? true) ? ` · 🔒 lock ${h.tparm}% +${h.tpstep}%` : ''}${(h.repl_on ?? true) ? ` · ♻️ ${h.dist} pts OTM after ${h.wait}m` : ''}${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (cd ? `🕯️ book ≥ +${h.cmin}% at 5-min closes · loser trail ${h.ctrail}% step ${h.cstep}% · stop-loss −${h.wsl}%${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg || cd ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% ${st && st.cap ? ` on ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
         if (!st) return `<div class="sc-res">${head}</div>`;
         const mark = st.mark || {};
         const open = st.legs.filter(l => l.status === 'open');
         const sg = l => l.side === 'SELL' ? -1 : 1;
         const mtm = open.reduce((a, l) => a + sg(l) * ((mark[l.symbol] ?? l.entry) - l.entry) * l.qty, 0);
         const tot = (st.booked || 0) + mtm, rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
-        const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${wg && st.lpct && st.lpct[l.symbol] != null ? ` <span class="${l.larmed ? 'text-yellow-400' : 'text-gray-500'}">${st.lpct[l.symbol].toFixed(2)}%${l.larmed ? ` · best ${l.lpeak.toFixed(2)}%` : ''}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}</span>`).join('');
+        const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${cd && st.lpct && st.lpct[l.symbol] != null ? ` <span class="text-gray-400">${st.lpct[l.symbol] >= 0 ? '+' : ''}${st.lpct[l.symbol].toFixed(1)}%${l.stop != null ? ` · stop ${(+l.stop).toFixed(2)}` : ''}</span>` : ''}${wg && st.lpct && st.lpct[l.symbol] != null ? ` <span class="${l.larmed ? 'text-yellow-400' : 'text-gray-500'}">${st.lpct[l.symbol].toFixed(2)}%${l.larmed ? ` · best ${l.lpeak.toFixed(2)}%` : ''}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}</span>`).join('');
         const capOf = () => st.cap || h.cap || (h.lock && h.lock.cap);
-        const lad = !capOf() ? '' : (wg && st.cap) || pr || (h.lock && st.legs.some(l => l.status === 'booked')) ? `<div class="text-xs">${st.armed ? `${pr ? '' : '🔒 '}floor <b>${(st.floor / capOf() * 100).toFixed(2)}%</b> (₹${Math.round(st.floor).toLocaleString('en-IN')})` : `${wg ? 'total lock arms at ' + h.tparm : 'arms at ' + (pr ? h.parm : h.lock.parm)}%`}
+        const lad = cd || !capOf() ? '' : (wg && st.cap) || pr || (h.lock && st.legs.some(l => l.status === 'booked')) ? `<div class="text-xs">${st.armed ? `${pr ? '' : '🔒 '}floor <b>${(st.floor / capOf() * 100).toFixed(2)}%</b> (₹${Math.round(st.floor).toLocaleString('en-IN')})` : `${wg ? 'total lock arms at ' + h.tparm : 'arms at ' + (pr ? h.parm : h.lock.parm)}%`}
             · now <b>${((st.total || 0) / capOf() * 100).toFixed(2)}%</b> · max ${((st.max || 0) / capOf() * 100).toFixed(2)}%${st.phase === 'wait' && !st.halted ? ` · <span class="text-yellow-400">waiting — replacement at ${new Date(st.wait_until * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>` : ''}</div>` : '';
         return `<div class="sc-res sc-hv">${head}${lad}
             <div class="sc-hv-pnl">P&amp;L ${rs(tot)} <span class="text-gray-500">booked ${rs(st.booked || 0)} · open ${rs(mtm)}${st.mark_t ? ` · ${st.mark_t}` : ''}</span>${st.halted ? ` <span class="text-red-400">⛔ stopped: ${esc(st.halted)}</span>` : ''}</div>
@@ -595,6 +631,8 @@
     }
     // ── edit: a pending schedule loads back into its card (Save replaces it); a running one edits exit + rules in place ──
     const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) b.click(); };
+    const C_RULES = [['cmin', 'book winner ≥ %'], ['ctrail', 'loser trail %'], ['cstep', 'trail step %'], ['wsl', 'stop-loss %']];
+    const rulesOf = h => h && h.mode === 'candle' ? C_RULES : RULES;
     const RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wloss', 'trail other leg %'], ['wsl', 'stop-loss %'], ['lock_on', '🔒 protect profit'], ['repl_on', '♻️ replacement'], ['wait', 'wait min'],
                    ['tparm', 'lock arm %'], ['tpstep', 'lock step %'], ['dist', 'replace pts OTM'], ['maxr', 'max rolls']];
     window.scEdit = id => {
@@ -604,13 +642,14 @@
         if (s.harvest && s.harvest.on) {
             const ce = L.find(l => l[1] === 'CE') || [], pe = L.find(l => l[1] === 'PE') || [], short = (ce[0] || 'BUY') === 'SELL';
             const kc = +ce[2] || 0, kp = +pe[2] || 0, strangle = kc > 0 && kp === -kc;
+            clickSeg('hvKind', s.harvest.mode === 'candle' ? 'candle' : 'wing');
             clickSeg('hvSrc', 'new'); H.wantExp = s.expiry; clickSeg('hvIdx', s.index);
             clickSeg('hvStrat', (short ? 's' : '') + (strangle ? 'strangle' : 'straddle'));
             if (strangle) $('hvWidth').value = kc; else H.adj = { CE: kc, PE: kp };
             $('hvLots').value = s.lots; $('hvProd').value = s.product;
             $('hvAt').value = s.trigger.at; $('hvExAfter').value = (s.exit || {}).after || 30; repSet('hv', s.repeat, s.trigger.at);
             const h = s.harvest, ids = { warm: 'hvWArm', wstep: 'hvWStep', wait: 'hvWWait', wloss: 'hvWLoss', wsl: 'hvWSL', tparm: 'hvWTArm', tpstep: 'hvWTStep', dist: 'hvDist', maxr: 'hvMax' };
-            Object.entries(ids).forEach(([k, i]) => { if (h[k] != null && $(i)) $(i).value = h[k]; });
+            Object.entries(h.mode === 'candle' ? { cmin: 'hvCMin', ctrail: 'hvCTrail', cstep: 'hvCStep', wsl: 'hvCSL' } : ids).forEach(([k, i]) => { if (h[k] != null && $(i)) $(i).value = h[k]; });
             $('hvLockOn').checked = h.lock_on ?? true; $('hvReplOn').checked = h.repl_on ?? true; hvOpt();
             clickSeg('hvMode', h.paper ? 'paper' : 'live');
             H.editId = id; $('hvGo').textContent = '💾 Save changes (replaces the schedule)';
@@ -648,7 +687,7 @@
         if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
         const h = s.harvest && s.harvest.on ? s.harvest : null;
         box.innerHTML = `<div class="sc-row"><label>Exit at</label><input id="sce_x_${s.id}" type="time" step="1" value="${(s.exit || {}).at || ''}">
-            ${h ? RULES.map(([k, l]) => /_on$/.test(k) ? `<label class="sc-chk"><input id="sce_${k}_${s.id}" type="checkbox" ${(h[k] ?? true) ? 'checked' : ''}> ${l}</label>`
+            ${h ? rulesOf(h).map(([k, l]) => /_on$/.test(k) ? `<label class="sc-chk"><input id="sce_${k}_${s.id}" type="checkbox" ${(h[k] ?? true) ? 'checked' : ''}> ${l}</label>`
                 : `<label>${l}</label><input id="sce_${k}_${s.id}" type="number" step="any" value="${h[k] ?? ''}" style="width:70px">`).join('') : ''}
             <button class="sc-sim" type="button" onclick="scEditSave('${s.id}')">💾 Save</button><span id="sce_m_${s.id}" class="text-xs"></span></div>
             <div class="text-xs text-gray-500">${s.status === 'open' ? 'Running — the strikes stay as they are; the new exit time and rules apply from the next second.' : 'Positions harvest — exit time and rules can be changed.'}</div>`;
@@ -658,7 +697,7 @@
         const s = (S.items || []).find(x => x.id === id); if (!s) return;
         const body = { id, exit_at: $('sce_x_' + id).value || null };
         if (s.harvest && s.harvest.on) {
-            body.harvest = {}; RULES.forEach(([k]) => { const el = $(`sce_${k}_${id}`); body.harvest[k] = /_on$/.test(k) ? el.checked : +el.value; });
+            body.harvest = {}; rulesOf(s.harvest).forEach(([k]) => { const el = $(`sce_${k}_${id}`); body.harvest[k] = /_on$/.test(k) ? el.checked : +el.value; });
         }
         try {
             const d = await call('schedules/edit', 'POST', body);

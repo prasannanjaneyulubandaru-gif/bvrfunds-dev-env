@@ -169,6 +169,7 @@
         $('hvBtGo').onclick = hvBacktest; $('hvBrGo').onclick = hvBtRange; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
         segClick('hvKind', v => hvKind(v));
+        ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(id => $(id).addEventListener('blur', () => { if (isCandle()) cFix(id); }));
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
             $('hvEntryW').style.display = pos ? 'none' : ''; $('hvExChkW').style.display = pos ? '' : 'none';
@@ -183,8 +184,12 @@
     const H = { index: 'NIFTY', adj: { CE: 0, PE: 0 }, kind: 'wing', keep: {} };
     // Candle harvest: entries only 30 s before a 15-minute candle closes (09:29:30 … 15:14:30)
     const C_WIN = (() => { const a = []; for (let m = 9 * 60 + 29; m <= 15 * 60 + 14; m += 15) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:30`); return a; })();
-    const C_DEF = { hvAt: '09:29:30', hvExAfter: 15, hvTimes: '09:29:30, 14:14:30', hvBtAt: '09:29:30', hvBrTimes: C_WIN.join(', ') };
+    const C_DEF = { hvAt: '09:29:30', hvExAfter: 15, hvTimes: '09:29:30, 14:14:30', hvBtAt: '09:29:30', hvBrTimes: '09:29:30, 14:14:30' };
     const isCandle = () => H.kind === 'candle';
+    // a typed time (10:45, 9:30, 14:15 …) snaps to the nearest window (10:44:30 …)
+    const cSnap = t => { const x = tsec(t); return C_WIN.reduce((a, w) => Math.abs(tsec(w) - x) < Math.abs(tsec(a) - x) ? w : a); };
+    function cFix(id) { const el = $(id); if (!el || !el.value.trim()) return [];
+        const v = [...new Set(el.value.split(/[,\s]+/).filter(Boolean).map(cSnap))].sort(); el.value = v.join(', '); return v; }
     function cBad(times) { const bad = times.filter(t => !C_WIN.includes(t.length === 5 ? t + ':00' : t));
         return bad.length ? `Candle harvest enters only 30 s before a 15-min candle closes: ${C_WIN[0]}, ${C_WIN[1]} … ${C_WIN[C_WIN.length - 1]} (not ${bad.join(', ')})` : ''; }
     window.hvKind = v => {
@@ -245,7 +250,7 @@
         const day = $('hvBtDay').value, exp = $('hvExp').value;
         if (!exp) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
         if (!day || day > exp) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Pick a day on or before the expiry</span>'; return; }
-        hvTFix($('hvBtAt'));
+        hvTFix($('hvBtAt')); if (isCandle()) cFix('hvBtAt');
         // exit = deploy + the card's "Exit after" minutes (capped at 15:29), exactly like the live schedule
         $('hvBtEx').value = tfmt(Math.min(tsec('15:29'), tsec($('hvBtAt').value) + 60 * (+$('hvExAfter').value || 30)));
         if ($('hvBtEx').value <= $('hvBtAt').value) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Exit must be after deploy</span>'; return; }
@@ -269,6 +274,7 @@
         if (!exp) { $('hvBrMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
         let a = $('hvBrFrom').value, z = $('hvBrTo').value; if (a > z) [a, z] = [z, a];
         const norm = v => { const q = v.split(':').map(Number); return `${String(q[0]).padStart(2, '0')}:${String(q[1] || 0).padStart(2, '0')}` + (q[2] ? `:${String(q[2]).padStart(2, '0')}` : ''); };
+        if (isCandle()) cFix('hvBrTimes');
         const times = [...new Set($('hvBrTimes').value.split(/[,\s]+/).filter(Boolean).map(norm))].sort();
         const days = [];
         for (let d = new Date(a + 'T12:00:00'); d.toISOString().slice(0, 10) <= z; d.setDate(d.getDate() + 1)) {
@@ -477,6 +483,7 @@
     async function hvSubmit() {
         hvEntryMin();
         if (!$('hvExp').value) { $('hvMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
+        if (isCandle()) { cFix('hvAt'); cFix('hvTimes'); }
         const body = hvBody(), paper = segVal('hvMode') !== 'live';
         body.trigger = { kind: 'time', at: $('hvAt').value };
         if (isCandle()) { const rp = repGet('hv'), e = cBad(rp ? rp.times : [body.trigger.at]); if (e) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(e)}</span>`; return; } }

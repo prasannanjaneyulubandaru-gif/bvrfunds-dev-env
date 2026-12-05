@@ -621,8 +621,10 @@
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
         el.innerHTML = items.slice().reverse().map(s => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
-                <span class="sc-badge ${badge[s.status] || ''}">${label[s.status] || s.status}</span>
-                ${['pending', 'open', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button><button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : 'Cancel'}</button>`
+                <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
+                ${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}
+                ${s.status === 'open' ? `<button class="sc-x sc-ed" onclick="scExitNow('${s.id}')" title="Exit every leg this schedule holds now (smart exit when it is on)">🚪 Exit now</button>` : ''}
+                ${['pending', 'open', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button><button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</div>
             <div class="sc-item-r">Entry ${s.repeat ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)} → Exit ${exitTxt(s.exit, s.result)} · Trail ${s.trail && s.trail.on ? `${s.trail.trail_points} pts${s.trail.hedges ? ' +hedges' : ''}` : 'off'}
                 ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
@@ -762,6 +764,17 @@
     window.scDelete = async id => {
         if (!confirm('Remove this schedule from the list?')) return;
         const d = await call('schedules', 'DELETE', { id, remove: true }); if (d.success) list(d.schedules);
+    };
+    window.scPause = async (id, on) => {
+        const d = await call('schedules/pause', 'POST', { id, paused: on });
+        if (d.success) list(d.schedules); else alert(d.error);
+    };
+    window.scExitNow = async id => {
+        const s = (S.items || []).find(x => x.id === id); if (!s) return;
+        const live = !(s.harvest && s.harvest.on && s.harvest.paper);
+        if (!confirm(`Exit ${s.name} now?\n\nEvery leg this schedule still holds is closed${live ? ' with real MARKET orders (smart exit when it is on)' : ' (paper — nothing is sent to Kite)'}, and it stops watching.`)) return;
+        const d = await call('schedules/exit-now', 'POST', { id });
+        if (d.success) list(d.schedules); else alert(d.error);
     };
     window.scCancel = async (id, st) => {
         if (!confirm(st === 'repeat' ? 'Stop repeating? Entries already made for today stay as they are.' : st === 'open' ? 'Stop watching the exit? The positions stay open and you manage them yourself.' : 'Cancel this schedule?')) return;

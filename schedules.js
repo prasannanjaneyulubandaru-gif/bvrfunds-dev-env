@@ -80,6 +80,9 @@
                 <label>replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="200" style="width:72px"><span>pts OTM</span>
                 <label>max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px"></span>
             </div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvCapOn" onchange="hvCapUi()"> 💰 Use my own capital</label>
+                <span id="hvCapW" class="sc-inline sc-dim"><label>₹</label><input id="hvCap" type="number" min="1000" step="10000" value="138506" style="width:110px" disabled></span>
+                <span class="text-xs text-gray-400">every % rule (arm, step, trail, stop-loss, target) is measured on this · unticked = today's Kite opening balance</span></div>
             <div id="hvPv" class="sc-pv">…</div>
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
                 <span id="hvRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="hvDay" value="${i}" checked> ${d}</label>`).join('')}
@@ -237,7 +240,10 @@
     }
     window.hvOpt = () => { ['Lock', 'Repl'].forEach(k => { const on = $(`hv${k}On`).checked;
         $(`hv${k}W`).classList.toggle('sc-dim', !on); $(`hv${k}W`).querySelectorAll('input').forEach(i => { i.disabled = !on; }); }); };
-    function hvRules() {
+    window.hvCapUi = () => { const on = $('hvCapOn').checked; $('hvCap').disabled = !on; $('hvCapW').classList.toggle('sc-dim', !on); };
+    const hvCap = () => $('hvCapOn').checked && +$('hvCap').value >= 1000 ? +$('hvCap').value : 0;
+    function hvRules() { return Object.assign(hvRules0(), { cap: hvCap() }); }
+    function hvRules0() {
         if (isCandle()) return { mode: 'candle', cframe: cFrame(), cwin: +$('hvCWin').value || 5, cmin: +$('hvCMin').value, ctrail: +$('hvCTrail').value, cstep: +$('hvCStep').value, wsl: +$('hvCSL').value, ctgt: +$('hvCTgt').value, cgive: +$('hvCGive').value };
         const base = { dist: +$('hvDist').value, maxr: +$('hvMax').value };
         return Object.assign(base, { mode: 'wing', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wait: +$('hvWWait').value,
@@ -245,12 +251,12 @@
             lock_on: $('hvLockOn').checked, repl_on: $('hvReplOn').checked });
     }
     function hvRuleTxt(h) {
-        if (h.mode === 'candle') return `Capital = today's Kite funds. Entry at a ${h.cframe || 15}-min candle close. At each ${h.cwin || 5}-minute candle close after entry, the leg furthest up is booked flat${+h.cmin ? ` (if it is at least +${h.cmin}%, else at the next 5-minute close)` : ''}; the other leg is left unprotected. ` +
+        if (h.mode === 'candle') return `Capital = ${h.cap ? `₹${(+h.cap).toLocaleString('en-IN')} (your figure)` : "today's Kite funds"}. Entry at a ${h.cframe || 15}-min candle close. At each ${h.cwin || 5}-minute candle close after entry, the leg furthest up is booked flat${+h.cmin ? ` (if it is at least +${h.cmin}%, else at the next 5-minute close)` : ''}; the other leg is left unprotected. ` +
             `Before that: net ≤ −${h.wsl}% of capital → close everything. After the booking, every second: base = the net P&L then; stop at base − ${h.wsl}%; once the net reaches base + ${h.ctgt ?? 1}%, the best net is tracked and everything closes if it falls ${h.cgive ?? 30}% below that best (keeps ${100 - (h.cgive ?? 30)}%). Exit time closes whatever is left.`;
         const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg`;
         if (h.mode === 'wing') {
             const lock = h.lock_on ?? true, repl = h.repl_on ?? true;
-            return `Capital = today's Kite funds. A leg arms when its own P&L reaches ${h.warm}% of capital; the trigger steps up every ${h.wstep}% and the leg is booked ${h.wstep}% below its highest step. ` +
+            return `Capital = ${h.cap ? `₹${(+h.cap).toLocaleString('en-IN')} (your figure)` : "today's Kite funds"}. A leg arms when its own P&L reaches ${h.warm}% of capital; the trigger steps up every ${h.wstep}% and the leg is booked ${h.wstep}% below its highest step. ` +
                 `Then the other leg trails: it is closed if its P&L falls ${h.wloss}% of capital below its best since the booking (a recovery raises the stop). ` +
                 (repl ? `Replacement ON: after ${h.wait} min, ${r}. ` : 'Replacement OFF. ') +
                 (lock ? `Protect profit ON: total lock arms at ${h.tparm}%, floor rises every ${h.tpstep}%; back at the floor → close everything. ` : 'Protect profit OFF. ') +
@@ -670,6 +676,7 @@
             const ce = L.find(l => l[1] === 'CE') || [], pe = L.find(l => l[1] === 'PE') || [], short = (ce[0] || 'BUY') === 'SELL';
             const kc = +ce[2] || 0, kp = +pe[2] || 0, strangle = kc > 0 && kp === -kc;
             clickSeg('hvKind', s.harvest.mode === 'candle' ? 'candle' : 'wing');
+            $('hvCapOn').checked = !!s.harvest.cap; if (s.harvest.cap) $('hvCap').value = s.harvest.cap; hvCapUi();
             if (s.harvest.mode === 'candle') { $('hvCFrame').value = s.harvest.cframe || 15; $('hvCWin').value = s.harvest.cwin || 5; }
             clickSeg('hvSrc', 'new'); H.wantExp = s.expiry; clickSeg('hvIdx', s.index);
             clickSeg('hvStrat', (short ? 's' : '') + (strangle ? 'strangle' : 'straddle'));

@@ -62,7 +62,7 @@
                 <label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span></span>
                 <span id="hvCandleW" class="sc-inline" style="display:none"><label>candle</label><select id="hvCFrame" onchange="hvCFrameUi()"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>1 hour</option></select>
-                <label>book at each</label><input id="hvCWin" type="number" min="1" max="60" value="10" style="width:52px"><span>-min close (−30 s): the leg furthest up, flat ·</span>
+                <label>book at each</label><input id="hvCWin" type="number" min="1" max="60" value="10" style="width:52px"><span>-min close: the leg furthest up, flat ·</span>
                 <label>min gain</label><input id="hvCMin" type="number" min="0" step="0.5" value="0" style="width:56px"><span>% (0 = any)</span>
                 <label>stop-loss</label><input id="hvCSL" type="number" min="0.1" step="0.25" value="1" style="width:62px"><span>% of capital on the net,</span>
 <span class="text-xs text-gray-400">· after the booking: base = net then, stop base − that %,</span>
@@ -186,26 +186,26 @@
 
     // ── Wing harvest card ──
     const H = { index: 'NIFTY', adj: { CE: 0, PE: 0 }, kind: 'wing', keep: {} };
-    // Candle harvest: entries only 30 s before a 15-minute candle closes (09:29:30 … 15:14:30)
+    // Candle harvest: entries only at a candle close (15 min: 09:30 … 15:15 · 1 hour: 10:15 … 15:15)
     const cFrame = () => +($('hvCFrame') ? $('hvCFrame').value : 15) || 15;
-    const cWins = () => { const f = cFrame(), a = []; for (let m = 9 * 60 + 15 + f - 1; m <= 15 * 60 + 14; m += f) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:30`); return a; };
+    const cWins = () => { const f = cFrame(), a = []; for (let m = 9 * 60 + 15 + f; m <= 15 * 60 + 15; m += f) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); return a; };
     window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 10 }[f]; $('hvExAfter').value = f;
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(cFix); };
-    const C_DEF = { hvAt: '12:14:30', hvExAfter: 60, hvTimes: '12:14:30, 13:14:30, 14:14:30', hvBtAt: '12:14:30', hvBrTimes: '12:14:30, 13:14:30, 14:14:30' };
+    const C_DEF = { hvAt: '12:15', hvExAfter: 60, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
     const isCandle = () => H.kind === 'candle';
     // a typed time (10:45, 9:30, 14:15 …) snaps to the nearest window (10:44:30 …)
     const cSnap = t => { const x = tsec(t); const W = cWins(); return W.reduce((a, w) => Math.abs(tsec(w) - x) < Math.abs(tsec(a) - x) ? w : a); };
     function cFix(id) { const el = $(id); if (!el || !el.value.trim()) return [];
         const v = [...new Set(el.value.split(/[,\s]+/).filter(Boolean).map(cSnap))].sort(); el.value = v.join(', '); return v; }
-    function cBad(times) { const W = cWins(), bad = times.filter(t => !W.includes(t.length === 5 ? t + ':00' : t));
-        return bad.length ? `Candle harvest enters only 30 s before a ${cFrame()}-min candle closes: ${W[0]}, ${W[1] || ''} … ${W[W.length - 1]} (not ${bad.join(', ')})` : ''; }
+    function cBad(times) { const W = cWins(), bad = times.filter(t => !W.includes(t.slice(0, 5)) || (t.length > 5 && !t.endsWith(':00')));
+        return bad.length ? `Candle harvest enters only at a ${cFrame()}-min candle close: ${W[0]}, ${W[1] || ''} … ${W[W.length - 1]} (not ${bad.join(', ')})` : ''; }
     window.hvKind = v => {
         if (v === H.kind) return;
         H.keep[H.kind] = Object.fromEntries(Object.keys(C_DEF).map(k => [k, $(k).value]));
         H.kind = v; const c = v === 'candle';
         Object.entries(H.keep[v] || (c ? C_DEF : {})).forEach(([k, x]) => { $(k).value = x; });
         $('hvTitle').textContent = c ? '🕯️ Candle harvest' : '🪽 Wing harvest';
-        $('hvVerTxt').textContent = c ? 'long straddle / strangle, in 30 s before a 15 / 30 / 60-min candle closes · at each 5 / 10 / 15-min close the leg furthest up is booked · net stop-loss, then target and give-back'
+        $('hvVerTxt').textContent = c ? 'long straddle / strangle, entered at a 15 / 30 / 60-min candle close · at each 5 / 10-min close the leg furthest up is booked · net stop-loss, then target and give-back'
             : "each leg's own P&L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement";
         $('hvWingW').style.display = c ? 'none' : ''; $('hvCandleW').style.display = c ? '' : 'none';
         $('hvLRRow').style.display = c ? 'none' : ''; $('hvSrcRow').style.display = c ? 'none' : '';
@@ -238,7 +238,7 @@
             lock_on: $('hvLockOn').checked, repl_on: $('hvReplOn').checked });
     }
     function hvRuleTxt(h) {
-        if (h.mode === 'candle') return `Capital = today's Kite funds. Entry 30 s before a ${h.cframe || 15}-min candle closes. 30 s before each ${h.cwin || 5}-minute candle close (from entry), the leg furthest up is booked flat${+h.cmin ? ` (if it is at least +${h.cmin}%, else at the next 5-minute close)` : ''}; the other leg is left unprotected. ` +
+        if (h.mode === 'candle') return `Capital = today's Kite funds. Entry at a ${h.cframe || 15}-min candle close. At each ${h.cwin || 5}-minute candle close after entry, the leg furthest up is booked flat${+h.cmin ? ` (if it is at least +${h.cmin}%, else at the next 5-minute close)` : ''}; the other leg is left unprotected. ` +
             `Before that: net ≤ −${h.wsl}% of capital → close everything. After the booking, every second: base = the net P&L then; stop at base − ${h.wsl}%; once the net reaches base + ${h.ctgt ?? 1}%, the best net is tracked and everything closes if it falls ${h.cgive ?? 30}% below that best (keeps ${100 - (h.cgive ?? 30)}%). Exit time closes whatever is left.`;
         const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg`;
         if (h.mode === 'wing') {

@@ -61,8 +61,8 @@
                 <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.25" style="width:66px"><span>%</span>
                 <label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span></span>
-                <span id="hvCandleW" class="sc-inline" style="display:none"><label>candle</label><select id="hvCFrame" onchange="hvCFrameUi()"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option></select>
-                <label>book at each</label><input id="hvCWin" type="number" min="1" max="60" value="5" style="width:52px"><span>-min close (−30 s): the leg furthest up, flat ·</span>
+                <span id="hvCandleW" class="sc-inline" style="display:none"><label>candle</label><select id="hvCFrame" onchange="hvCFrameUi()"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>1 hour</option></select>
+                <label>book at each</label><input id="hvCWin" type="number" min="1" max="60" value="10" style="width:52px"><span>-min close (−30 s): the leg furthest up, flat ·</span>
                 <label>min gain</label><input id="hvCMin" type="number" min="0" step="0.5" value="0" style="width:56px"><span>% (0 = any)</span>
                 <label>stop-loss</label><input id="hvCSL" type="number" min="0.1" step="0.25" value="1" style="width:62px"><span>% of capital on the net,</span>
 <span class="text-xs text-gray-400">· after the booking: base = net then, stop base − that %,</span>
@@ -189,9 +189,9 @@
     // Candle harvest: entries only 30 s before a 15-minute candle closes (09:29:30 … 15:14:30)
     const cFrame = () => +($('hvCFrame') ? $('hvCFrame').value : 15) || 15;
     const cWins = () => { const f = cFrame(), a = []; for (let m = 9 * 60 + 15 + f - 1; m <= 15 * 60 + 14; m += f) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:30`); return a; };
-    window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 15 }[f]; $('hvExAfter').value = f;
+    window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 10 }[f]; $('hvExAfter').value = f;
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(cFix); };
-    const C_DEF = { hvAt: '09:29:30', hvExAfter: 15, hvTimes: '09:29:30, 14:14:30', hvBtAt: '09:29:30', hvBrTimes: '09:29:30, 14:14:30' };
+    const C_DEF = { hvAt: '12:14:30', hvExAfter: 60, hvTimes: '12:14:30, 13:14:30, 14:14:30', hvBtAt: '12:14:30', hvBrTimes: '12:14:30, 13:14:30, 14:14:30' };
     const isCandle = () => H.kind === 'candle';
     // a typed time (10:45, 9:30, 14:15 …) snaps to the nearest window (10:44:30 …)
     const cSnap = t => { const x = tsec(t); const W = cWins(); return W.reduce((a, w) => Math.abs(tsec(w) - x) < Math.abs(tsec(a) - x) ? w : a); };

@@ -189,9 +189,9 @@
     // Candle harvest: entries only at a candle close (15 min: 09:30 … 15:15 · 1 hour: 10:15 … 15:15)
     const cFrame = () => +($('hvCFrame') ? $('hvCFrame').value : 15) || 15;
     const cWins = () => { const f = cFrame(), a = []; for (let m = 9 * 60 + 15 + f; m <= 15 * 60 + 15; m += f) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); return a; };
-    window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 10 }[f]; $('hvExAfter').value = f;
+    window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 10 }[f]; $('hvExAfter').value = f - 2;   // out 2 min before the next candle closes
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(cFix); };
-    const C_DEF = { hvAt: '12:15', hvExAfter: 60, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
+    const C_DEF = { hvAt: '12:15', hvExAfter: 58, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
     const isCandle = () => H.kind === 'candle';
     // a typed time (10:45, 9:30, 14:15 …) snaps to the nearest window (10:44:30 …)
     const cSnap = t => { const x = tsec(t); const W = cWins(); return W.reduce((a, w) => Math.abs(tsec(w) - x) < Math.abs(tsec(a) - x) ? w : a); };

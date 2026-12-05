@@ -63,7 +63,7 @@
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span></span>
                 <span id="hvCandleW" class="sc-inline" style="display:none"><span class="text-xs text-gray-400">at each 5-min close (−30 s) ·</span>
                 <label>book the winner at ≥ +</label><input id="hvCMin" type="number" min="0.5" step="0.5" value="5" style="width:62px"><span>% of its fill</span>
-                <label>loser trail</label><input id="hvCTrail" type="number" min="0.5" step="0.5" value="10" style="width:62px"><span>%</span>
+                <label>then the other leg trails in ₹ by</label><input id="hvCTrail" type="number" min="1" step="10" value="50" style="width:62px"><span>% of the booked profit</span>
                 <label>step</label><input id="hvCStep" type="number" min="1" step="10" value="50" style="width:62px"><span>%</span>
                 <label>stop-loss</label><input id="hvCSL" type="number" min="0.1" step="0.25" value="1" style="width:62px"><span>% of capital</span></span>
             </div>
@@ -232,8 +232,8 @@
     }
     function hvRuleTxt(h) {
         if (h.mode === 'candle') return `Capital = today's Kite funds. At each 5-minute candle close (30 s before it), the leg furthest up is booked if it is at least +${h.cmin}% above its fill; if none is, wait for the next 5-minute close. ` +
-            `The other leg then auto-trails in % of its own fill: stop ${h.ctrail}% below the price, moved up (to price − ${h.ctrail}%) once the price is ${h.ctrail}% + ${h.cstep}% of that above the stop; checked at the 5-minute closes only. ` +
-            `Any time: total ≤ −${h.wsl}% of capital → close everything. Exit time closes whatever is left.`;
+            `After that, every second: the other leg closes if the net P&L falls to −(the smaller of ${h.wsl}% of capital and 2 × the booked profit), or on a ₹ auto-trail of its own P&L, ${h.ctrail}% of the booked profit behind, moving up in ${h.cstep}% steps (it keeps trailing after it turns positive). ` +
+            `Before the booking: total ≤ −${h.wsl}% of capital → close everything. Exit time closes whatever is left.`;
         const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg`;
         if (h.mode === 'wing') {
             const lock = h.lock_on ?? true, repl = h.repl_on ?? true;
@@ -620,14 +620,14 @@
     function hvBlock(s) {
         const h = s.harvest, st = (s.result || {}).hv;
         const pr = h.mode === 'profit', cd = h.mode === 'candle', wg = h.mode === 'wing';
-        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 ${st && st.cap ? `funds ₹${Math.round(st.cap).toLocaleString('en-IN')} · ` : ''}arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `🪽 leg ${h.warm}% +${h.wstep}% · trail ${h.wloss}%${h.wsl ? ` · stop-loss −${h.wsl}%` : ''}${(h.lock_on ?? true) ? ` · 🔒 lock ${h.tparm}% +${h.tpstep}%` : ''}${(h.repl_on ?? true) ? ` · ♻️ ${h.dist} pts OTM after ${h.wait}m` : ''}${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (cd ? `🕯️ book ≥ +${h.cmin}% at 5-min closes · loser trail ${h.ctrail}% step ${h.cstep}% · stop-loss −${h.wsl}%${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg || cd ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% ${st && st.cap ? ` on ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
+        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 ${st && st.cap ? `funds ₹${Math.round(st.cap).toLocaleString('en-IN')} · ` : ''}arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `🪽 leg ${h.warm}% +${h.wstep}% · trail ${h.wloss}%${h.wsl ? ` · stop-loss −${h.wsl}%` : ''}${(h.lock_on ?? true) ? ` · 🔒 lock ${h.tparm}% +${h.tpstep}%` : ''}${(h.repl_on ?? true) ? ` · ♻️ ${h.dist} pts OTM after ${h.wait}m` : ''}${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (cd ? `🕯️ book ≥ +${h.cmin}% at 5-min closes · other leg ₹ trail ${h.ctrail}% of booked, step ${h.cstep}% · stop-loss −${h.wsl}%${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg || cd ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% ${st && st.cap ? ` on ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
         if (!st) return `<div class="sc-res">${head}</div>`;
         const mark = st.mark || {};
         const open = st.legs.filter(l => l.status === 'open');
         const sg = l => l.side === 'SELL' ? -1 : 1;
         const mtm = open.reduce((a, l) => a + sg(l) * ((mark[l.symbol] ?? l.entry) - l.entry) * l.qty, 0);
         const tot = (st.booked || 0) + mtm, rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
-        const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${cd && st.lpct && st.lpct[l.symbol] != null ? ` <span class="text-gray-400">${st.lpct[l.symbol] >= 0 ? '+' : ''}${st.lpct[l.symbol].toFixed(1)}%${l.stop != null ? ` · stop ${(+l.stop).toFixed(2)}` : ''}</span>` : ''}${wg && st.lpct && st.lpct[l.symbol] != null ? ` <span class="${l.larmed ? 'text-yellow-400' : 'text-gray-500'}">${st.lpct[l.symbol].toFixed(2)}%${l.larmed ? ` · best ${l.lpeak.toFixed(2)}%` : ''}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}</span>`).join('');
+        const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${cd && st.lpct && st.lpct[l.symbol] != null ? ` <span class="text-gray-400">${st.lpct[l.symbol] >= 0 ? '+' : ''}${st.lpct[l.symbol].toFixed(1)}%${l.astop != null ? ` · ₹ stop ${Math.round(l.astop).toLocaleString('en-IN')}` : ''}</span>` : ''}${wg && st.lpct && st.lpct[l.symbol] != null ? ` <span class="${l.larmed ? 'text-yellow-400' : 'text-gray-500'}">${st.lpct[l.symbol].toFixed(2)}%${l.larmed ? ` · best ${l.lpeak.toFixed(2)}%` : ''}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}</span>`).join('');
         const capOf = () => st.cap || h.cap || (h.lock && h.lock.cap);
         const lad = cd || !capOf() ? '' : (wg && st.cap) || pr || (h.lock && st.legs.some(l => l.status === 'booked')) ? `<div class="text-xs">${st.armed ? `${pr ? '' : '🔒 '}floor <b>${(st.floor / capOf() * 100).toFixed(2)}%</b> (₹${Math.round(st.floor).toLocaleString('en-IN')})` : `${wg ? 'total lock arms at ' + h.tparm : 'arms at ' + (pr ? h.parm : h.lock.parm)}%`}
             · now <b>${((st.total || 0) / capOf() * 100).toFixed(2)}%</b> · max ${((st.max || 0) / capOf() * 100).toFixed(2)}%${st.phase === 'wait' && !st.halted ? ` · <span class="text-yellow-400">waiting — replacement at ${new Date(st.wait_until * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>` : ''}</div>` : '';
@@ -638,7 +638,7 @@
     }
     // ── edit: a pending schedule loads back into its card (Save replaces it); a running one edits exit + rules in place ──
     const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) b.click(); };
-    const C_RULES = [['cmin', 'book winner ≥ %'], ['ctrail', 'loser trail %'], ['cstep', 'trail step %'], ['wsl', 'stop-loss %']];
+    const C_RULES = [['cmin', 'book winner ≥ %'], ['ctrail', '₹ trail % of booked'], ['cstep', 'trail step %'], ['wsl', 'stop-loss %']];
     const rulesOf = h => h && h.mode === 'candle' ? C_RULES : RULES;
     const RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wloss', 'trail other leg %'], ['wsl', 'stop-loss %'], ['lock_on', '🔒 protect profit'], ['repl_on', '♻️ replacement'], ['wait', 'wait min'],
                    ['tparm', 'lock arm %'], ['tpstep', 'lock step %'], ['dist', 'replace pts OTM'], ['maxr', 'max rolls']];

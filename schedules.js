@@ -50,7 +50,7 @@
                 ${seg('hvIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
                 <label>Expiry</label><select id="hvExp"></select>
                 <label>Lots</label><input id="hvLots" type="number" min="1" value="3" style="width:64px">
-                <label>Product</label><select id="hvProd"><option>NRML</option><option>MIS</option></select></div>
+                <label>Product</label><select id="hvProd"><option>NRML</option><option selected>MIS</option></select></div>
             <div class="sc-row">
                 <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
@@ -191,7 +191,7 @@
     const cWins = () => { const f = cFrame(), a = []; for (let m = 9 * 60 + 15 + f; m <= 15 * 60 + 15; m += f) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); return a; };
     window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 10 }[f]; $('hvExAfter').value = f - 2;   // out 2 min before the next candle closes
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(cFix); };
-    const C_DEF = { hvAt: '12:15', hvExAfter: 58, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
+    const C_DEF = { hvProd: 'NRML', hvAt: '12:15', hvExAfter: 58, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
     const isCandle = () => H.kind === 'candle';
     // a typed time (10:45, 9:30, 14:15 …) snaps to the nearest window (10:44:30 …)
     const cSnap = t => { const x = tsec(t); const W = cWins(); return W.reduce((a, w) => Math.abs(tsec(w) - x) < Math.abs(tsec(a) - x) ? w : a); };

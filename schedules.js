@@ -80,8 +80,9 @@
                 <label>replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="200" style="width:72px"><span>pts OTM</span>
                 <label>max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px"></span>
             </div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvCapOn" onchange="hvCapUi()"> 💰 Use my own capital</label>
-                <span id="hvCapW" class="sc-inline sc-dim"><label>₹</label><input id="hvCap" type="number" min="1000" step="10000" value="138506" style="width:110px" disabled></span>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvCapOn" checked onchange="hvCapUi(true)"> 💰 Use my own capital</label>
+                <span id="hvCapW" class="sc-inline"><label>₹</label><input id="hvCap" type="number" min="1000" step="10000" value="138506" style="width:120px" oninput="hvCapUi()" onchange="hvCapUi(true)">
+                <b id="hvCapTxt" class="text-yellow-300"></b></span>
                 <span class="text-xs text-gray-400">every % rule (arm, step, trail, stop-loss, target) is measured on this · unticked = today's Kite opening balance</span></div>
             <div id="hvPv" class="sc-pv">…</div>
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
@@ -175,6 +176,7 @@
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
         $('hvBtGo').onclick = hvBacktest; $('hvBrGo').onclick = hvBtRange; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
+        hvCapLoad();
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v));
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(id => $(id).addEventListener('blur', () => { if (isCandle()) cFix(id); }));
@@ -240,7 +242,20 @@
     }
     window.hvOpt = () => { ['Lock', 'Repl'].forEach(k => { const on = $(`hv${k}On`).checked;
         $(`hv${k}W`).classList.toggle('sc-dim', !on); $(`hv${k}W`).querySelectorAll('input').forEach(i => { i.disabled = !on; }); }); };
-    window.hvCapUi = () => { const on = $('hvCapOn').checked; $('hvCap').disabled = !on; $('hvCapW').classList.toggle('sc-dim', !on); };
+    // ₹1,38,506 → "₹1.39 L" · ₹50,000 → "₹50 k" · ₹1,20,00,000 → "₹1.2 Cr" — so an extra zero stands out
+    const inLk = v => !v ? '' : v >= 1e7 ? `₹${+(v / 1e7).toFixed(2)} Cr` : v >= 1e5 ? `₹${+(v / 1e5).toFixed(2)} L` : `₹${+(v / 1e3).toFixed(1)} k`;
+    window.hvCapUi = save => { const on = $('hvCapOn').checked, v = +$('hvCap').value || 0;
+        $('hvCap').disabled = !on; $('hvCapW').classList.toggle('sc-dim', !on);
+        $('hvCapTxt').textContent = on ? (v >= 1000 ? `= ${inLk(v)}` : 'enter at least ₹1,000') : '';
+        if (save && !H.editId) { const val = { on, v };     // kept until you change it — on this device and across sign-ins
+            try { localStorage.setItem('bvr_hv_cap', JSON.stringify(val)); } catch (e) { /* */ }
+            if (uid()) fetch(`${API}/api/prefs`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() }, body: JSON.stringify({ key: 'hv_cap', value: val }) }).catch(() => {}); } };
+    function hvCapLoad() {
+        const put = c => { if (!c || typeof c.v !== 'number') return; $('hvCapOn').checked = !!c.on; $('hvCap').value = c.v; hvCapUi(); };
+        try { put(JSON.parse(localStorage.getItem('bvr_hv_cap') || 'null')); } catch (e) { /* */ }
+        hvCapUi();
+        if (uid()) fetch(`${API}/api/prefs`, { headers: { 'X-User-ID': uid() } }).then(r => r.json()).then(d => put((d.prefs || {}).hv_cap)).catch(() => {});
+    }
     const hvCap = () => $('hvCapOn').checked && +$('hvCap').value >= 1000 ? +$('hvCap').value : 0;
     function hvRules() { return Object.assign(hvRules0(), { cap: hvCap() }); }
     function hvRules0() {
@@ -676,7 +691,7 @@
             const ce = L.find(l => l[1] === 'CE') || [], pe = L.find(l => l[1] === 'PE') || [], short = (ce[0] || 'BUY') === 'SELL';
             const kc = +ce[2] || 0, kp = +pe[2] || 0, strangle = kc > 0 && kp === -kc;
             clickSeg('hvKind', s.harvest.mode === 'candle' ? 'candle' : 'wing');
-            $('hvCapOn').checked = !!s.harvest.cap; if (s.harvest.cap) $('hvCap').value = s.harvest.cap; hvCapUi();
+            H.editId = id; $('hvCapOn').checked = !!s.harvest.cap; if (s.harvest.cap) $('hvCap').value = s.harvest.cap; hvCapUi();
             if (s.harvest.mode === 'candle') { $('hvCFrame').value = s.harvest.cframe || 15; $('hvCWin').value = s.harvest.cwin || 5; }
             clickSeg('hvSrc', 'new'); H.wantExp = s.expiry; clickSeg('hvIdx', s.index);
             clickSeg('hvStrat', (short ? 's' : '') + (strangle ? 'strangle' : 'straddle'));

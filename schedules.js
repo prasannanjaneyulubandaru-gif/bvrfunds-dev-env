@@ -172,6 +172,7 @@
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
         $('hvBtGo').onclick = hvBacktest; $('hvBrGo').onclick = hvBtRange; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
+        H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v));
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(id => $(id).addEventListener('blur', () => { if (isCandle()) cFix(id); }));
         segClick('hvSrc', v => { const pos = v === 'pos';
@@ -202,6 +203,7 @@
     window.hvKind = v => {
         if (v === H.kind) return;
         H.keep[H.kind] = Object.fromEntries(Object.keys(C_DEF).map(k => [k, $(k).value]));
+        const R0 = RES[H.kind]; R0.m = Object.assign(R0.m || {}, { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML });
         H.kind = v; const c = v === 'candle';
         Object.entries(H.keep[v] || (c ? C_DEF : {})).forEach(([k, x]) => { $(k).value = x; });
         $('hvTitle').textContent = c ? '🕯️ Candle harvest' : '🪽 Wing harvest';
@@ -213,8 +215,13 @@
         [...$('hvStrat').children].forEach(b => { if (/^ss/.test(b.dataset.v)) b.style.display = c ? 'none' : ''; });
         if (c && /^ss/.test(segVal('hvStrat'))) clickSeg('hvStrat', segVal('hvStrat') === 'sstrangle' ? 'strangle' : 'straddle');
         if (!H.editId) $('hvGo').textContent = c ? '🕯️ Schedule candle harvest' : '🪽 Schedule harvest';
-        $('hvBtOut').innerHTML = '';
+        const R = RES[v]; $('hvBtOut').innerHTML = ''; if (R.view) R.view();
+        ['hvBtMsg', 'hvBrMsg'].forEach(id => { $(id).innerHTML = (R.m && R.m[id]) || H.defMsg[id]; });
+        $('hvBrGo').textContent = !B_RUN.on ? 'Run backtest range' : B_RUN.kind === v ? '■ Stop' : `⏳ ${B_RUN.kind} range running — tap to stop`;
     };
+    // results kept per mode for this session (switching modes doesn't lose or mix them)
+    const RES = { wing: {}, candle: {} };
+    const setMsg = (kind, id, html) => { const R = RES[kind]; R.m = R.m || {}; R.m[id] = html; if (kind === H.kind) $(id).innerHTML = html; };
     // strikes are offsets from the ATM at fire time; ◂ ▸ move a leg one strike
     function hvOff() {
         const strangle = /strangle/.test(segVal('hvStrat')), w = strangle ? (+$('hvWidth').value || 100) : 0;
@@ -263,14 +270,15 @@
         if (isCandle() && cBad([$('hvBtAt').value])) { $('hvBtMsg').innerHTML = `<span class="text-red-400">${esc(cBad([$('hvBtAt').value]))}</span>`; return; }
         const body = Object.assign(hvBody(), { day, at: $('hvBtAt').value, exit: $('hvBtEx').value,
                                                harvest: Object.assign({ on: true }, hvRules()) });
-        $('hvBtMsg').textContent = 'Replaying minute candles… (a few seconds; each new strike is fetched once)';
+        const kind = H.kind;
+        setMsg(kind, 'hvBtMsg', 'Replaying minute candles… (a few seconds; each new strike is fetched once)');
         $('hvBtGo').disabled = true;
         try {
             const d = await call('schedules/wing-backtest', 'POST', body);
             if (!d.success) throw new Error(d.error);
-            $('hvBtMsg').textContent = `${dayTxt(d.day)} · entry ${d.at.slice(11, 16)} at ${H.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}) · capital ₹${Math.round(d.cap).toLocaleString('en-IN')}`;
-            hvBtDraw(d);
-        } catch (e) { $('hvBtMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+            setMsg(kind, 'hvBtMsg', esc(`${dayTxt(d.day)} · entry ${d.at.slice(11, 16)} at ${H.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}) · capital ₹${Math.round(d.cap).toLocaleString('en-IN')}`));
+            hvBtDraw(d, kind);
+        } catch (e) { setMsg(kind, 'hvBtMsg', `<span class="text-red-400">${esc(e.message)}</span>`); }
         $('hvBtGo').disabled = false;
     }
     // ── range: every weekday × every time, one run each (same rules), results in a table ──
@@ -290,24 +298,26 @@
         if (isCandle() && cBad(times)) { $('hvBrMsg').innerHTML = `<span class="text-red-400">${esc(cBad(times))}</span>`; return; }
         if (!days.length || !times.length) { $('hvBrMsg').innerHTML = '<span class="text-red-400">No weekdays (on or before the expiry) or no times</span>'; return; }
         const after = +$('hvExAfter').value || 30, rules = Object.assign({ on: true }, hvRules()), base = hvBody();
-        const rows = [], total = days.length * times.length;
-        B_RUN.on = true; B_RUN.stop = false; $('hvBrGo').textContent = '■ Stop';
-        hvBrDraw(rows, total);
+        const rows = [], total = days.length * times.length, kind = H.kind;
+        B_RUN.on = true; B_RUN.stop = false; B_RUN.kind = kind; $('hvBrGo').textContent = '■ Stop';
+        hvBrDraw(rows, total, kind);
         for (const day of days) for (const at of times) {
             if (B_RUN.stop) break;
             const ex = tfmt(Math.min(tsec('15:29'), tsec(at) + 60 * after));
-            $('hvBrMsg').textContent = `running ${rows.length + 1} of ${total} · ${day} ${at}…`;
+            setMsg(kind, 'hvBrMsg', `running ${rows.length + 1} of ${total} · ${day} ${at}…`);
             try {
                 const d = await call('schedules/wing-backtest', 'POST', Object.assign({}, base, { day, at, exit: ex, harvest: rules }));
                 rows.push(d.success ? { day, at, d } : { day, at, err: d.error });
             } catch (e) { rows.push({ day, at, err: e.message }); }
-            hvBrDraw(rows, total);
+            hvBrDraw(rows, total, kind);
         }
         B_RUN.on = false; $('hvBrGo').textContent = 'Run backtest range';
-        $('hvBrMsg').textContent = `${rows.length} run(s) done${B_RUN.stop ? ' (stopped)' : ''} · click a row to open it as a full backtest`;
+        setMsg(kind, 'hvBrMsg', `${rows.length} run(s) done${B_RUN.stop ? ' (stopped)' : ''} · click a row to open it as a full backtest`);
     }
     const B_RUN = { on: false, stop: false };
-    function hvBrDraw(rows, total) {
+    function hvBrDraw(rows, total, kind = H.kind) {
+        Object.assign(RES[kind], { rows, view: () => hvBrDraw(rows, total, kind) });
+        if (kind !== H.kind) return;
         const rs = v => v == null ? '—' : `<span class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</span>`;
         const ok = rows.filter(r => r.d), sum = ok.reduce((a, r) => a + r.d.final, 0), wins = ok.filter(r => r.d.final > 0).length;
         const why = d => { const e = [...d.events].reverse().find(x => /🏁|closed .*\(|stop-loss|floor/.test(x.msg)); if (!e) return '—';
@@ -336,15 +346,17 @@
                     <td><b>${rs(r.d.final)}</b></td><td>${pc(r.d.final, r.d)}</td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td>
                     <td>${r.d.legs.length}</td><td>${r.d.legs.filter(l => l.rolls).length}</td><td class="text-gray-400">${why(r.d)}</td></tr>`).join('')}
             </table></div>`;
-        B_RUN.rows = rows;
     }
-    window.hvBrOpen = i => { const r = (B_RUN.rows || [])[i]; if (!r || !r.d) return;
+    window.hvBrOpen = i => { const kind = H.kind, r = (RES[kind].rows || [])[i]; if (!r || !r.d) return;
         $('hvBtDay').value = r.day; $('hvBtAt').value = r.at;
         $('hvBtMsg').textContent = `${dayTxt(r.d.day)} · entry ${r.d.at.slice(11, 16)} at ${H.index} ${(+r.d.spot).toFixed(1)} (ATM ${r.d.atm}) · capital ₹${Math.round(r.d.cap).toLocaleString('en-IN')}`;
-        hvBtDraw(r.d); $('hvBtOut').insertAdjacentHTML('afterbegin', '<div class="sc-row"><button class="sc-sim" type="button" onclick="hvBrDraw2()">← back to the range table</button></div>');
+        const open = () => { hvBtDraw(r.d, kind, true); $('hvBtOut').insertAdjacentHTML('afterbegin', '<div class="sc-row"><button class="sc-sim" type="button" onclick="hvBrDraw2()">← back to the range table</button></div>'); };
+        open(); RES[kind].view = open;
         $('hvBtOut').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-    window.hvBrDraw2 = () => hvBrDraw(B_RUN.rows || [], (B_RUN.rows || []).length);
-    function hvBtDraw(d) {
+    window.hvBrDraw2 = () => { const R = RES[H.kind]; hvBrDraw(R.rows || [], (R.rows || []).length); };
+    function hvBtDraw(d, kind = H.kind, keep) {
+        if (!keep) RES[kind].view = () => hvBtDraw(d, kind, true);
+        if (kind !== H.kind) return;
         const rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
         const pc = v => `${(v / d.cap * 100).toFixed(2)}%`;
         const ser = d.series, W = 1000, H2 = 260, pl = 64, pr = 56, n = ser.length;

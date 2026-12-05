@@ -53,10 +53,10 @@
             <div class="sc-row">
                 <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
-                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="30" style="width:76px"><span>min</span>
+                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="20" style="width:76px"><span>min</span>
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
-                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="1" style="width:66px"><span>%</span>
+                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="2" style="width:66px"><span>%</span>
                 <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.25" style="width:66px"><span>%</span>
                 <label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span>
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span></span>
@@ -73,7 +73,7 @@
             <div id="hvPv" class="sc-pv">…</div>
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
                 <span id="hvRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="hvDay" value="${i}" checked> ${d}</label>`).join('')}
-                <label>at times</label><input id="hvTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
+                <label>at times</label><input id="hvTimes" type="text" value="09:16, 14:15" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
                 <label>expiry</label><select id="hvExpRule"><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
                 <span class="text-xs text-gray-500">each time is its own entry · the expiry rule is kept every day until you Edit it</span></span></div>
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
@@ -86,7 +86,7 @@
             <div class="sc-row"><span class="sc-sec0 m-0">📅 Range</span>
                 <label>from</label><input id="hvBrFrom" type="date" value="${new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10)}">
                 <label>to</label><input id="hvBrTo" type="date" value="${new Date().toISOString().slice(0, 10)}">
-                <label>at times</label><input id="hvBrTimes" type="text" value="09:16, 13:15, 14:15" style="width:280px">
+                <label>at times</label><input id="hvBrTimes" type="text" value="09:16, 10:15, 11:15, 12:15, 13:15, 14:15" style="width:280px">
                 <button id="hvBrGo" class="sc-sim" type="button">Run backtest range</button><span id="hvBrMsg" class="text-xs text-gray-400">weekdays up to the expiry · each run exits after the card's Exit after</span></div>
             <div id="hvBtOut"></div>
         </div>
@@ -265,18 +265,23 @@
         const ok = rows.filter(r => r.d), sum = ok.reduce((a, r) => a + r.d.final, 0), wins = ok.filter(r => r.d.final > 0).length;
         const why = d => { const e = [...d.events].reverse().find(x => /🏁|closed .*\(|stop-loss|floor/.test(x.msg)); if (!e) return '—';
             const m = e.msg; return /stop-loss/.test(m) ? 'stop-loss' : /floor/.test(m) ? 'profit lock' : /trailing stop/.test(m) ? 'trailing stop' : /exit time/.test(m) ? 'exit time' : /all legs closed/.test(m) ? 'all legs closed' : m.slice(0, 40); };
-        const byTime = {}; ok.forEach(r => { (byTime[r.at] = byTime[r.at] || []).push(r.d.final); });
+        const byTime = {}; ok.forEach(r => { (byTime[r.at] = byTime[r.at] || []).push(r.d); });
+        // three ways to count a win: the result; the best P&L reached; the best less 0.25% of capital (a realistic exit off the peak)
+        const W3 = [['result', d => d.final], ['best', d => d.max], ['best − 0.25%', d => d.max - d.cap * 0.0025]];
+        const wr = (ds, f) => ds.length ? Math.round(ds.filter(d => f(d) > 0).length / ds.length * 100) : 0;
+        const ds = ok.map(r => r.d);
         const pc = (v, d) => `${(v / d.cap * 100).toFixed(2)}%`;
         $('hvBtOut').innerHTML = `
             <div class="lb-cards sc-mt">
                 <div class="sc-card"><div class="lb-k">Total · ${ok.length} run(s)</div><div class="lb-v">${rs(sum)}</div><div class="lb-s">avg ${rs(ok.length ? sum / ok.length : 0)} per run</div></div>
-                <div class="sc-card"><div class="lb-k">Win rate</div><div class="lb-v">${ok.length ? Math.round(wins / ok.length * 100) : 0}%</div><div class="lb-s">${wins} up · ${ok.length - wins} down${rows.length < total ? ` · ${total - rows.length} to go` : ''}</div></div>
+                ${W3.map(([l, f], k) => { const up = ds.filter(d => f(d) > 0).length;
+                    return `<div class="sc-card"><div class="lb-k">Win rate · ${l}</div><div class="lb-v">${wr(ds, f)}%</div><div class="lb-s">${up} up · ${ds.length - up} down${!k && rows.length < total ? ` · ${total - rows.length} to go` : ''}</div></div>`; }).join('')}
                 <div class="sc-card"><div class="lb-k">Best run</div><div class="lb-v">${rs(ok.length ? Math.max(...ok.map(r => r.d.final)) : null)}</div></div>
                 <div class="sc-card"><div class="lb-k">Worst run</div><div class="lb-v">${rs(ok.length ? Math.min(...ok.map(r => r.d.final)) : null)}</div></div>
             </div>
-            <div class="sc-card sc-mt bt-mtable"><div class="sc-title">By time of day</div><table><tr><th>Time</th><th>Runs</th><th>Total</th><th>Avg</th><th>Win rate</th></tr>
-                ${Object.keys(byTime).sort().map(t => { const v = byTime[t], s2 = v.reduce((a, x) => a + x, 0);
-                    return `<tr><td>${t}</td><td>${v.length}</td><td>${rs(s2)}</td><td>${rs(s2 / v.length)}</td><td>${Math.round(v.filter(x => x > 0).length / v.length * 100)}%</td></tr>`; }).join('')}</table></div>
+            <div class="sc-card sc-mt bt-mtable"><div class="sc-title">By time of day</div><table><tr><th>Time</th><th>Runs</th><th>Total</th><th>Avg</th>${W3.map(([l]) => `<th>Win · ${l}</th>`).join('')}</tr>
+                ${Object.keys(byTime).sort().map(t => { const v = byTime[t], s2 = v.reduce((a, d) => a + d.final, 0);
+                    return `<tr><td>${t}</td><td>${v.length}</td><td>${rs(s2)}</td><td>${rs(s2 / v.length)}</td>${W3.map(([, f]) => `<td>${wr(v, f)}%</td>`).join('')}</tr>`; }).join('')}</table></div>
             <div class="sc-card sc-mt bt-mtable"><table>
                 <tr><th>Day</th><th>Time</th><th>${H.index} at entry</th><th>ATM</th><th>Result</th><th>%</th><th>Best</th><th>Worst</th><th>Legs</th><th>Repl.</th><th>Ended by</th></tr>
                 ${rows.map((r, i) => r.err ? `<tr><td>${dayTxt(r.day)}</td><td>${r.at}</td><td colspan="9" class="text-gray-500">${esc(r.err)}</td></tr>` : `<tr class="hv-brrow" onclick="hvBrOpen(${i})">

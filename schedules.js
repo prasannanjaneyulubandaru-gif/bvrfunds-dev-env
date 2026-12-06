@@ -98,6 +98,9 @@
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <span id="hvMsg" class="text-xs"></span>
                 <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div>
+            <div class="sc-row"><span class="sc-sec0 m-0">📦 Backtest expiry</span>
+                <select id="hvBtExp"><option value="pick">the expiry picked above</option><option value="nearx" selected>nearest weekly — next weekly on expiry day</option><option value="near">nearest weekly each day</option><option value="next">next weekly each day</option></select>
+                <span id="hvArchTxt" class="text-xs text-gray-400"></span></div>
             <div class="sc-row hv-btrow"><span class="sc-sec0 m-0">🧪 Backtest these settings on</span>
                 <input id="hvBtDay" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}">
                 <label>deploy at</label><span class="hv-tw"><input id="hvBtAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',-15)">▾</button></span></span><label>exit at</label><span class="hv-tw"><input id="hvBtEx" readonly title="deploy + Exit after (from the card)" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',-15)">▾</button></span></span>
@@ -182,6 +185,9 @@
         $('hvBtGo').onclick = hvBacktest; $('hvBrGo').onclick = hvBtRange; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
         hvCapLoad();
+        fetch(`${API}/api/schedules/archive`).then(r => r.json()).then(d => { const ds = (d.days || []).map(x => x.day);
+            $('hvArchTxt').textContent = ds.length ? `📦 archived: ${ds.length} day(s), ${dayTxt(ds[0])} → ${dayTxt(ds[ds.length - 1])} · archived days replay from the saved candles (expired contracts too); other days from Kite (live contracts only)`
+                : 'no days archived yet — saved every weekday after 15:40'; }).catch(() => {});
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v));
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(id => $(id).addEventListener('blur', () => { if (isCandle()) cFix(id); }));
@@ -300,13 +306,14 @@
     async function hvBacktest() {
         const day = $('hvBtDay').value, exp = $('hvExp').value;
         if (!exp) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
-        if (!day || day > exp) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Pick a day on or before the expiry</span>'; return; }
+        const xr = $('hvBtExp').value;
+        if (!day || (xr === 'pick' && day > exp)) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Pick a day on or before the expiry (or a per-day expiry rule)</span>'; return; }
         hvTFix($('hvBtAt')); if (isCandle()) cFix('hvBtAt');
         // exit = deploy + the card's "Exit after" minutes (capped at 15:29), exactly like the live schedule
         $('hvBtEx').value = tfmt(Math.min(tsec('15:29'), tsec($('hvBtAt').value) + 60 * (+$('hvExAfter').value || 30)));
         if ($('hvBtEx').value <= $('hvBtAt').value) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Exit must be after deploy</span>'; return; }
         if (isCandle() && cBad([$('hvBtAt').value])) { $('hvBtMsg').innerHTML = `<span class="text-red-400">${esc(cBad([$('hvBtAt').value]))}</span>`; return; }
-        const body = Object.assign(hvBody(), { day, at: $('hvBtAt').value, exit: $('hvBtEx').value,
+        const body = Object.assign(hvBody(), { day, at: $('hvBtAt').value, exit: $('hvBtEx').value, exp_rule: xr === 'pick' ? null : xr,
                                                harvest: Object.assign({ on: true }, hvRules()) });
         const kind = H.kind;
         setMsg(kind, 'hvBtMsg', 'Replaying minute candles… (a few seconds; each new strike is fetched once)');
@@ -314,7 +321,7 @@
         try {
             const d = await call('schedules/wing-backtest', 'POST', body);
             if (!d.success) throw new Error(d.error);
-            setMsg(kind, 'hvBtMsg', esc(`${dayTxt(d.day)} · entry ${d.at.slice(11, 16)} at ${H.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}) · capital ₹${Math.round(d.cap).toLocaleString('en-IN')}`));
+            setMsg(kind, 'hvBtMsg', esc(`${dayTxt(d.day)} · entry ${d.at.slice(11, 16)} at ${H.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}, expiry ${d.expiry || ''}${d.source === 'archive' ? ', 📦 from the archive' : ''}) · capital ₹${Math.round(d.cap).toLocaleString('en-IN')}`));
             hvBtDraw(d, kind);
         } catch (e) { setMsg(kind, 'hvBtMsg', `<span class="text-red-400">${esc(e.message)}</span>`); }
         $('hvBtGo').disabled = false;
@@ -328,10 +335,10 @@
         const norm = v => { const q = v.split(':').map(Number); return `${String(q[0]).padStart(2, '0')}:${String(q[1] || 0).padStart(2, '0')}` + (q[2] ? `:${String(q[2]).padStart(2, '0')}` : ''); };
         if (isCandle()) cFix('hvBrTimes');
         const times = [...new Set($('hvBrTimes').value.split(/[,\s]+/).filter(Boolean).map(norm))].sort();
-        const days = [];
+        const days = [], xr = $('hvBtExp').value;
         for (let d = new Date(a + 'T12:00:00'); d.toISOString().slice(0, 10) <= z; d.setDate(d.getDate() + 1)) {
             const iso = d.toISOString().slice(0, 10);
-            if (d.getDay() % 6 && iso <= exp && iso <= today) days.push(iso);
+            if (d.getDay() % 6 && (xr !== 'pick' || iso <= exp) && iso <= today) days.push(iso);
         }
         if (isCandle() && cBad(times)) { $('hvBrMsg').innerHTML = `<span class="text-red-400">${esc(cBad(times))}</span>`; return; }
         if (!days.length || !times.length) { $('hvBrMsg').innerHTML = '<span class="text-red-400">No weekdays (on or before the expiry) or no times</span>'; return; }
@@ -344,7 +351,7 @@
             const ex = tfmt(Math.min(tsec('15:29'), tsec(at) + 60 * after));
             setMsg(kind, 'hvBrMsg', `running ${rows.length + 1} of ${total} · ${day} ${at}…`);
             try {
-                const d = await call('schedules/wing-backtest', 'POST', Object.assign({}, base, { day, at, exit: ex, harvest: rules }));
+                const d = await call('schedules/wing-backtest', 'POST', Object.assign({}, base, { day, at, exit: ex, harvest: rules, exp_rule: xr === 'pick' ? null : xr }));
                 rows.push(d.success ? { day, at, d } : { day, at, err: d.error });
             } catch (e) { rows.push({ day, at, err: e.message }); }
             hvBrDraw(rows, total, kind);
@@ -380,7 +387,7 @@
             <div class="sc-card sc-mt bt-mtable"><table>
                 <tr><th>Day</th><th>Time</th><th>${H.index} at entry</th><th>ATM</th><th>Result</th><th>%</th><th>Best</th><th>Worst</th><th>Legs</th><th>Repl.</th><th>Ended by</th></tr>
                 ${rows.map((r, i) => r.err ? `<tr><td>${dayTxt(r.day)}</td><td>${r.at}</td><td colspan="9" class="text-gray-500">${esc(r.err)}</td></tr>` : `<tr class="hv-brrow" onclick="hvBrOpen(${i})">
-                    <td>${dayTxt(r.day)}</td><td>${r.at}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm}</td>
+                    <td>${dayTxt(r.day)}</td><td>${r.at}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm} <span class="text-xs text-gray-500">${(r.d.expiry || '').slice(5)}${r.d.source === 'archive' ? ' 📦' : ''}</span></td>
                     <td><b>${rs(r.d.final)}</b></td><td>${pc(r.d.final, r.d)}</td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td>
                     <td>${r.d.legs.length}</td><td>${r.d.legs.filter(l => l.rolls).length}</td><td class="text-gray-400">${why(r.d)}</td></tr>`).join('')}
             </table></div>`;

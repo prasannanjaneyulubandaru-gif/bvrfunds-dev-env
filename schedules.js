@@ -62,15 +62,17 @@
                 <span id="hvWLossW" class="sc-inline"><label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span></span>
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span>
                 <span id="hvHybW" class="sc-inline" style="display:none"><span class="text-xs text-gray-400">· after the first booking: base = net then, stop base − stop-loss %,</span>
-                <label>target base +</label><input id="hvHTgt" type="number" min="0.05" step="0.25" value="1" style="width:62px"><span>%, then give back</span>
-                <input id="hvHGive" type="number" min="1" max="99" step="5" value="30" style="width:56px"><span>% of the best</span></span></span>
+                <label class="sc-chk"><input type="checkbox" id="hvHStpOn" checked> step the base every</label><input id="hvHStp" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>% (stop follows, base − stop-loss)</span>
+                <label class="sc-chk"><input type="checkbox" id="hvHGiveOn" checked> once net ≥ base +</label><input id="hvHTgt" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>%, give back</span>
+                <input id="hvHGive" type="number" min="1" max="99" step="5" value="30" style="width:56px"><span>% of the best · whichever stop is higher</span></span></span>
                 <span id="hvCandleW" class="sc-inline" style="display:none"><label>candle</label><select id="hvCFrame" onchange="hvCFrameUi()"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>1 hour</option></select>
                 <label>book at each</label><input id="hvCWin" type="number" min="1" max="60" value="10" style="width:52px"><span>-min close: the leg furthest up, flat ·</span>
                 <label>min gain</label><input id="hvCMin" type="number" min="0" step="0.5" value="0" style="width:56px"><span>% (0 = any)</span>
                 <label>stop-loss</label><input id="hvCSL" type="number" min="0.1" step="0.25" value="1" style="width:62px"><span>% of capital on the net,</span>
 <span class="text-xs text-gray-400">· after the booking: base = net then, stop base − that %,</span>
-                <label>target base +</label><input id="hvCTgt" type="number" min="0.05" step="0.25" value="1" style="width:62px"><span>%, then give back</span>
-                <input id="hvCGive" type="number" min="1" max="99" step="5" value="30" style="width:56px"><span>% of the best</span>
+                <label class="sc-chk"><input type="checkbox" id="hvCStpOn" checked> step the base every</label><input id="hvCStp" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>% (stop follows, base − stop-loss)</span>
+                <label class="sc-chk"><input type="checkbox" id="hvCGiveOn" checked> once net ≥ base +</label><input id="hvCTgt" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>%, give back</span>
+                <input id="hvCGive" type="number" min="1" max="99" step="5" value="30" style="width:56px"><span>% of the best · whichever stop is higher</span>
                 <input id="hvCStep" type="hidden" value="50">
                 <input id="hvCTrail" type="hidden" value="50"></span>
             </div>
@@ -264,8 +266,8 @@
     const hvCap = () => $('hvCapOn').checked && +$('hvCap').value >= 1000 ? +$('hvCap').value : 0;
     function hvRules() { return Object.assign(hvRules0(), { cap: hvCap() }); }
     function hvRules0() {
-        if (H.kind === 'hybrid') return { mode: 'hybrid', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wsl: +$('hvWSL').value, ctgt: +$('hvHTgt').value, cgive: +$('hvHGive').value };
-        if (isCandle()) return { mode: 'candle', cframe: cFrame(), cwin: +$('hvCWin').value || 5, cmin: +$('hvCMin').value, ctrail: +$('hvCTrail').value, cstep: +$('hvCStep').value, wsl: +$('hvCSL').value, ctgt: +$('hvCTgt').value, cgive: +$('hvCGive').value };
+        if (H.kind === 'hybrid') return { mode: 'hybrid', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wsl: +$('hvWSL').value, ctgt: +$('hvHTgt').value, cgive: +$('hvHGive').value, cgive_on: $('hvHGiveOn').checked, cstp_on: $('hvHStpOn').checked, cstp: +$('hvHStp').value };
+        if (isCandle()) return { mode: 'candle', cframe: cFrame(), cwin: +$('hvCWin').value || 5, cmin: +$('hvCMin').value, ctrail: +$('hvCTrail').value, cstep: +$('hvCStep').value, wsl: +$('hvCSL').value, ctgt: +$('hvCTgt').value, cgive: +$('hvCGive').value, cgive_on: $('hvCGiveOn').checked, cstp_on: $('hvCStpOn').checked, cstp: +$('hvCStp').value };
         const base = { dist: +$('hvDist').value, maxr: +$('hvMax').value };
         return Object.assign(base, { mode: 'wing', warm: +$('hvWArm').value, wstep: +$('hvWStep').value, wait: +$('hvWWait').value,
             wloss: +$('hvWLoss').value, wsl: +$('hvWSL').value, tparm: +$('hvWTArm').value, tpstep: +$('hvWTStep').value,
@@ -274,9 +276,15 @@
     function hvRuleTxt(h) {
         if (h.mode === 'hybrid') return `Capital = ${h.cap ? `₹${(+h.cap).toLocaleString('en-IN')} (your figure)` : "today's Kite funds"}. ` +
             `Until the first booking (Wing): a leg arms when its own P&L reaches ${h.warm}% of capital, its trigger steps up every ${h.wstep}%, and it is booked ${h.wstep}% below its highest step; net ≤ −${h.wsl}% → close everything. ` +
-            `After the first booking (Candle), every second: base = the net then; stop at base − ${h.wsl}%; once the net reaches base + ${h.ctgt}%, close everything if it falls ${h.cgive}% below its best. Exit time closes whatever is left.`;
+`After the booking, every second: base = the net then; stop at base − ${h.wsl}%` +
+            ((h.cstp_on ?? false) ? `; every +${h.cstp}% the best net gains over the base lifts the base (and the stop) by ${h.cstp}%` : '') +
+            ((h.cgive_on ?? true) ? `; once the net reaches base + ${h.ctgt}%, the stop can also be ${h.cgive}% below the best net` : '') +
+            `. The highest stop applies; net at it → close everything. Exit time closes whatever is left.`;
         if (h.mode === 'candle') return `Capital = ${h.cap ? `₹${(+h.cap).toLocaleString('en-IN')} (your figure)` : "today's Kite funds"}. Entry at a ${h.cframe || 15}-min candle close. At each ${h.cwin || 5}-minute candle close after entry, the leg furthest up is booked flat${+h.cmin ? ` (if it is at least +${h.cmin}%, else at the next 5-minute close)` : ''}; the other leg is left unprotected. ` +
-            `Before that: net ≤ −${h.wsl}% of capital → close everything. After the booking, every second: base = the net P&L then; stop at base − ${h.wsl}%; once the net reaches base + ${h.ctgt ?? 1}%, the best net is tracked and everything closes if it falls ${h.cgive ?? 30}% below that best (keeps ${100 - (h.cgive ?? 30)}%). Exit time closes whatever is left.`;
+            `Before that: net ≤ −${h.wsl}% of capital → close everything. ` + `After the booking, every second: base = the net then; stop at base − ${h.wsl}%` +
+            ((h.cstp_on ?? false) ? `; every +${h.cstp}% the best net gains over the base lifts the base (and the stop) by ${h.cstp}%` : '') +
+            ((h.cgive_on ?? true) ? `; once the net reaches base + ${h.ctgt}%, the stop can also be ${h.cgive}% below the best net` : '') +
+            `. The highest stop applies; net at it → close everything. Exit time closes whatever is left.`;
         const r = `replace ${h.dist} pts OTM, max ${h.maxr} roll(s) per leg`;
         if (h.mode === 'wing') {
             const lock = h.lock_on ?? true, repl = h.repl_on ?? true;
@@ -688,8 +696,8 @@
     }
     // ── edit: a pending schedule loads back into its card (Save replaces it); a running one edits exit + rules in place ──
     const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) b.click(); };
-    const C_RULES = [['cwin', 'book window min'], ['cmin', 'min gain %'], ['wsl', 'stop-loss %'], ['ctgt', 'target base + %'], ['cgive', 'give back % of best']];
-    const H_RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wsl', 'stop-loss %'], ['ctgt', 'target base + %'], ['cgive', 'give back % of best']];
+    const C_RULES = [['cwin', 'book window min'], ['cmin', 'min gain %'], ['wsl', 'stop-loss %'], ['cstp_on', '📶 step base'], ['cstp', 'step %'], ['cgive_on', '↩️ give back'], ['ctgt', 'target base + %'], ['cgive', 'give back % of best']];
+    const H_RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wsl', 'stop-loss %'], ['cstp_on', '📶 step base'], ['cstp', 'base step %'], ['cgive_on', '↩️ give back'], ['ctgt', 'target base + %'], ['cgive', 'give back % of best']];
     const rulesOf = h => h && h.mode === 'candle' ? C_RULES : h && h.mode === 'hybrid' ? H_RULES : RULES;
     const RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wloss', 'trail other leg %'], ['wsl', 'stop-loss %'], ['lock_on', '🔒 protect profit'], ['repl_on', '♻️ replacement'], ['wait', 'wait min'],
                    ['tparm', 'lock arm %'], ['tpstep', 'lock step %'], ['dist', 'replace pts OTM'], ['maxr', 'max rolls']];
@@ -709,6 +717,7 @@
             $('hvLots').value = s.lots; $('hvProd').value = s.product;
             $('hvAt').value = s.trigger.at; $('hvExAfter').value = (s.exit || {}).after || 30; repSet('hv', s.repeat, s.trigger.at);
             const h = s.harvest, ids = { warm: 'hvWArm', wstep: 'hvWStep', wait: 'hvWWait', wloss: 'hvWLoss', wsl: 'hvWSL', tparm: 'hvWTArm', tpstep: 'hvWTStep', dist: 'hvDist', maxr: 'hvMax' };
+            [['H', 'hybrid'], ['C', 'candle']].forEach(([X, md]) => { if (h.mode === md) { $(`hv${X}StpOn`).checked = h.cstp_on ?? false; $(`hv${X}GiveOn`).checked = h.cgive_on ?? true; if (h.cstp) $(`hv${X}Stp`).value = h.cstp; } });
             Object.entries(h.mode === 'hybrid' ? { warm: 'hvWArm', wstep: 'hvWStep', wsl: 'hvWSL', ctgt: 'hvHTgt', cgive: 'hvHGive' } : h.mode === 'candle' ? { cmin: 'hvCMin', ctrail: 'hvCTrail', cstep: 'hvCStep', wsl: 'hvCSL', ctgt: 'hvCTgt', cgive: 'hvCGive' } : ids).forEach(([k, i]) => { if (h[k] != null && $(i)) $(i).value = h[k]; });
             $('hvLockOn').checked = h.lock_on ?? true; $('hvReplOn').checked = h.repl_on ?? true; hvOpt();
             clickSeg('hvMode', h.paper ? 'paper' : 'live');

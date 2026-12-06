@@ -66,7 +66,7 @@
                 <label class="sc-chk"><input type="checkbox" id="hvHGiveOn" checked> once net ≥ base +</label><input id="hvHTgt" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>%, give back</span>
                 <input id="hvHGive" type="number" min="1" max="99" step="5" value="30" style="width:56px"><span>% of the best · whichever stop is higher</span></span></span>
                 <span id="hvCandleW" class="sc-inline" style="display:none"><label>candle</label><select id="hvCFrame" onchange="hvCFrameUi()"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>1 hour</option></select>
-                <label>book at each</label><input id="hvCWin" type="number" min="1" max="60" value="10" style="width:52px"><span>-min close: the leg furthest up, flat ·</span>
+                <label>book at each</label><input id="hvCWin" type="number" min="1" max="60" value="10" style="width:52px"><span>min after entry, then every that many min: the leg furthest up, flat ·</span>
                 <label>min gain</label><input id="hvCMin" type="number" min="0" step="0.5" value="0" style="width:56px"><span>% (0 = any)</span>
                 <label>stop-loss</label><input id="hvCSL" type="number" min="0.1" step="0.25" value="1" style="width:62px"><span>% of capital on the net,</span>
 <span class="text-xs text-gray-400">· after the booking: base = net then, stop base − that %,</span>
@@ -212,11 +212,10 @@
     const C_DEF = { hvProd: 'NRML', hvAt: '12:15', hvExAfter: 58, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
     const isCandle = () => H.kind === 'candle';
     // a typed time (10:45, 9:30, 14:15 …) snaps to the nearest window (10:44:30 …)
-    const cSnap = t => { const x = tsec(t); const W = cWins(); return W.reduce((a, w) => Math.abs(tsec(w) - x) < Math.abs(tsec(a) - x) ? w : a); };
+    const cSnap = t => { let x = tsec(t); if (x >= 3600 && x < 4 * 3600) x += 12 * 3600; x = Math.max(tsec('09:15'), Math.min(tsec('15:29'), x)); return tfmt(x); };
     function cFix(id) { const el = $(id); if (!el || !el.value.trim()) return [];
         const v = [...new Set(el.value.split(/[,\s]+/).filter(Boolean).map(cSnap))].sort(); el.value = v.join(', '); return v; }
-    function cBad(times) { const W = cWins(), bad = times.filter(t => !W.includes(t.slice(0, 5)) || (t.length > 5 && !t.endsWith(':00')));
-        return bad.length ? `Candle harvest enters only at a ${cFrame()}-min candle close: ${W[0]}, ${W[1] || ''} … ${W[W.length - 1]} (not ${bad.join(', ')})` : ''; }
+    function cBad() { return ''; }   // any entry time is allowed
     window.hvKind = v => {
         if (v === H.kind) return;
         H.keep[H.kind] = Object.fromEntries(Object.keys(C_DEF).map(k => [k, $(k).value]));
@@ -224,7 +223,7 @@
         H.kind = v; const c = v === 'candle', hy = v === 'hybrid';
         Object.entries(H.keep[v] || (c ? C_DEF : hy ? (H.keep.wing || {}) : {})).forEach(([k, x]) => { $(k).value = x; });
         $('hvTitle').textContent = c ? '🕯️ Candle harvest' : hy ? '🔀 Hybrid harvest' : '🪽 Wing harvest';
-        $('hvVerTxt').textContent = c ? 'long straddle / strangle, entered at a 15 / 30 / 60-min candle close · at each 5 / 10-min close the leg furthest up is booked · net stop-loss, then target and give-back'
+        $('hvVerTxt').textContent = c ? 'long straddle / strangle at any time · every N minutes after the entry the leg furthest up is booked · net stop-loss, then stepped base and give-back'
             : hy ? "Wing's leg ladder until the first leg is booked (arm, step, book one step below its best; stop-loss on the net) — then Candle's net rules: base, stop base − SL, target base + %, give back % of the best"
             : "each leg's own P&L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement";
         $('hvWingW').style.display = c ? 'none' : ''; $('hvCandleW').style.display = c ? '' : 'none';
@@ -291,7 +290,7 @@
             ((h.cstp_on ?? false) ? `; every +${h.cstp}% the best net gains over the base lifts the base (and the stop) by ${h.cstp}%` : '') +
             ((h.cgive_on ?? true) ? `; once the net reaches base + ${h.ctgt}%, the stop can also be ${h.cgive}% below the best net` : '') +
             `. The highest stop applies; net at it → close everything. Exit time closes whatever is left.`;
-        if (h.mode === 'candle') return `Capital = ${h.cap ? `₹${(+h.cap).toLocaleString('en-IN')} (your figure)` : "today's Kite funds"}. Entry at a ${h.cframe || 15}-min candle close. At each ${h.cwin || 5}-minute candle close after entry, the leg furthest up is booked flat${+h.cmin ? ` (if it is at least +${h.cmin}%, else at the next 5-minute close)` : ''}; the other leg is left unprotected. ` +
+        if (h.mode === 'candle') return `Capital = ${h.cap ? `₹${(+h.cap).toLocaleString('en-IN')} (your figure)` : "today's Kite funds"}. Every ${h.cwin || 5} minutes counted from the entry, the leg furthest up is booked flat${+h.cmin ? ` (if it is at least +${h.cmin}%, else at the next 5-minute close)` : ''}; the other leg is left unprotected. ` +
             `Before that: net ≤ −${h.wsl}% of capital → close everything. ` + `After the booking, every second: base = the net then; stop at base − ${h.wsl}%` +
             ((h.cstp_on ?? false) ? `; every +${h.cstp}% the best net gains over the base lifts the base (and the stop) by ${h.cstp}%` : '') +
             ((h.cgive_on ?? true) ? `; once the net reaches base + ${h.ctgt}%, the stop can also be ${h.cgive}% below the best net` : '') +
@@ -691,7 +690,7 @@
     function hvBlock(s) {
         const h = s.harvest, st = (s.result || {}).hv;
         const pr = h.mode === 'profit', cd = h.mode === 'candle', hy = h.mode === 'hybrid', wg = h.mode === 'wing' || hy;
-        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 ${st && st.cap ? `funds ₹${Math.round(st.cap).toLocaleString('en-IN')} · ` : ''}arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `${hy ? '🔀' : '🪽'} leg ${h.warm}% +${h.wstep}% · ${hy ? `after booking: target base +${h.ctgt}%, give back ${h.cgive}%` : `trail ${h.wloss}%`}${h.wsl ? ` · stop-loss −${h.wsl}%` : ''}${!hy && (h.lock_on ?? true) ? ` · 🔒 lock ${h.tparm}% +${h.tpstep}%` : ''}${!hy && (h.repl_on ?? true) ? ` · ♻️ ${h.dist} pts OTM after ${h.wait}m` : ''}${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (cd ? `🕯️ ${h.cframe || 15}-min candles · book the leg up at the ${h.cwin || 5}-min close${+h.cmin ? ` (≥ +${h.cmin}%)` : ''} · stop −${h.wsl}% · then target base +${h.ctgt ?? 1}%, give back ${h.cgive ?? 30}% of the best${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg || cd ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% ${st && st.cap ? ` on ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
+        const head = `<span class="sc-badge ${h.paper ? 'sc-b-c' : 'sc-b-x'}">${h.paper ? '📝 PAPER' : '⚡ LIVE'}</span> ` + (pr ? `💰 ${st && st.cap ? `funds ₹${Math.round(st.cap).toLocaleString('en-IN')} · ` : ''}arm ${h.parm}% · +${h.pstep}% steps · wait ${h.wait}m · stop ${h.pfloor}% · give back ${h.give}% · replace ${h.dist} pts OTM` : '') + (wg ? `${hy ? '🔀' : '🪽'} leg ${h.warm}% +${h.wstep}% · ${hy ? `after booking: target base +${h.ctgt}%, give back ${h.cgive}%` : `trail ${h.wloss}%`}${h.wsl ? ` · stop-loss −${h.wsl}%` : ''}${!hy && (h.lock_on ?? true) ? ` · 🔒 lock ${h.tparm}% +${h.tpstep}%` : ''}${!hy && (h.repl_on ?? true) ? ` · ♻️ ${h.dist} pts OTM after ${h.wait}m` : ''}${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (cd ? `🕯️ book the leg up every ${h.cwin || 5} min from entry${+h.cmin ? ` (≥ +${h.cmin}%)` : ''} · stop −${h.wsl}% · then target base +${h.ctgt ?? 1}%, give back ${h.cgive ?? 30}% of the best${st && st.cap ? ` · funds ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : '') + (pr || wg || cd ? '' : `🌾 arm +${h.arm}% / ${h.trail}% off peak${h.lock ? ` · 🔒 lock ${h.lock.parm}% +${h.lock.pstep}% ${st && st.cap ? ` on ₹${Math.round(st.cap).toLocaleString('en-IN')}` : ''}` : ''} · replace ${h.dist} pts OTM · max ${h.maxr} roll(s) · until ${h.cutoff}`);
         if (!st) return `<div class="sc-res">${head}</div>`;
         const mark = st.mark || {};
         const open = st.legs.filter(l => l.status === 'open');

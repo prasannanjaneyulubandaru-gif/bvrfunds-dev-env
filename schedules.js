@@ -100,7 +100,8 @@
                 <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div>
             <div class="sc-row"><span class="sc-sec0 m-0">📦 Backtest expiry</span>
                 <select id="hvBtExp"><option value="pick">the expiry picked above</option><option value="nearx" selected>nearest weekly — next weekly on expiry day</option><option value="near">nearest weekly each day</option><option value="next">next weekly each day</option></select>
-                <span id="hvArchTxt" class="text-xs text-gray-400"></span></div>
+                <span id="hvArchTxt" class="text-xs text-gray-400"></span>
+                <button class="sc-sim" type="button" style="margin-left:auto" onclick="hvNotifyTest(this)">🔔 Test Telegram alert</button></div>
             <div class="sc-row hv-btrow"><span class="sc-sec0 m-0">🧪 Backtest these settings on</span>
                 <input id="hvBtDay" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}">
                 <label>deploy at</label><span class="hv-tw"><input id="hvBtAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',-15)">▾</button></span></span><label>exit at</label><span class="hv-tw"><input id="hvBtEx" readonly title="deploy + Exit after (from the card)" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',-15)">▾</button></span></span>
@@ -257,6 +258,10 @@
         $(`hv${k}W`).classList.toggle('sc-dim', !on); $(`hv${k}W`).querySelectorAll('input').forEach(i => { i.disabled = !on; }); }); };
     // ₹1,38,506 → "₹1.39 L" · ₹50,000 → "₹50 k" · ₹1,20,00,000 → "₹1.2 Cr" — so an extra zero stands out
     const inLk = v => !v ? '' : v >= 1e7 ? `₹${+(v / 1e7).toFixed(2)} Cr` : v >= 1e5 ? `₹${+(v / 1e5).toFixed(2)} L` : `₹${+(v / 1e3).toFixed(1)} k`;
+    window.hvNotifyTest = async btn => { btn.disabled = true;
+        try { const d = await call('schedules/notify-test', 'POST', {}); btn.textContent = d.success ? '✓ sent — check Telegram' : '⚠️ ' + d.error; }
+        catch (e) { btn.textContent = '⚠️ ' + e.message; }
+        setTimeout(() => { btn.disabled = false; btn.textContent = '🔔 Test Telegram alert'; }, 6000); };
     window.hvCapUi = save => { const on = $('hvCapOn').checked, v = +$('hvCap').value || 0;
         $('hvCap').disabled = !on; $('hvCapW').classList.toggle('sc-dim', !on);
         $('hvCapTxt').textContent = on ? (v >= 1000 ? `= ${inLk(v)}` : 'enter at least ₹1,000') : '';

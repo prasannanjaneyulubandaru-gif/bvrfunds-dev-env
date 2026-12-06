@@ -332,7 +332,8 @@
         const exp = $('hvExp').value, today = new Date().toISOString().slice(0, 10);
         if (!exp) { $('hvBrMsg').innerHTML = '<span class="text-red-400">Expiry list not loaded — refresh the page</span>'; return; }
         let a = $('hvBrFrom').value, z = $('hvBrTo').value; if (a > z) [a, z] = [z, a];
-        const norm = v => { const q = v.split(':').map(Number); return `${String(q[0]).padStart(2, '0')}:${String(q[1] || 0).padStart(2, '0')}` + (q[2] ? `:${String(q[2]).padStart(2, '0')}` : ''); };
+        const norm = v => { const q = v.split(':').map(Number); if (q[0] >= 1 && q[0] <= 3) q[0] += 12;   // 1:15–3:30 = afternoon
+        return `${String(q[0]).padStart(2, '0')}:${String(q[1] || 0).padStart(2, '0')}` + (q[2] ? `:${String(q[2]).padStart(2, '0')}` : ''); };
         if (isCandle()) cFix('hvBrTimes');
         const times = [...new Set($('hvBrTimes').value.split(/[,\s]+/).filter(Boolean).map(norm))].sort();
         const days = [], xr = $('hvBtExp').value;
@@ -461,7 +462,7 @@
     const tfmt = n => { const h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), x = n % 60;
         return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` + (x ? `:${String(x).padStart(2, '0')}` : ''); };
     window.hvTFix = el => { const raw = String(el.value).trim(); let n;
-        if (raw.includes(':')) n = tsec(raw);
+        if (raw.includes(':')) { n = tsec(raw); if (n >= 3600 && n < 4 * 3600) n += 12 * 3600; }   // 1:15–3:30 = afternoon
         else { const g = raw.replace(/[^0-9]/g, ''); const q = g.length > 4 ? g.padStart(6, '0').slice(-6) : g.padStart(4, '0').slice(-4) + '00';
             n = +q.slice(0, 2) * 3600 + +q.slice(2, 4) * 60 + +q.slice(4, 6); }
         if (!isFinite(n)) n = tsec(el.min || '09:15');
@@ -791,7 +792,8 @@
     function repGet(p) {
         if (!$(p + 'Rep') || !$(p + 'Rep').checked) return null;
         const days = [...document.querySelectorAll('.' + p + 'Day:checked')].map(c => +c.value);
-        const norm = v => { const q = v.split(':').map(Number); return `${String(q[0]).padStart(2, '0')}:${String(q[1] || 0).padStart(2, '0')}` + (q[2] ? `:${String(q[2]).padStart(2, '0')}` : ''); };
+        const norm = v => { const q = v.split(':').map(Number); if (q[0] >= 1 && q[0] <= 3) q[0] += 12;   // 1:15–3:30 = afternoon
+        return `${String(q[0]).padStart(2, '0')}:${String(q[1] || 0).padStart(2, '0')}` + (q[2] ? `:${String(q[2]).padStart(2, '0')}` : ''); };
         const times = [...new Set($(p + 'Times').value.split(/[,\s]+/).filter(Boolean).map(norm))].sort();
         if (!times.length) times.push(norm($(p === 'hv' ? 'hvAt' : 'scAt').value));
         $(p === 'hv' ? 'hvAt' : 'scAt').value = times[0];

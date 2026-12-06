@@ -93,7 +93,7 @@
 <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
                 <span id="hvRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="hvDay" value="${i}" checked> ${d}</label>`).join('')}
                 <label>at times</label><input id="hvTimes" type="text" value="09:16, 14:15" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
-                <label>expiry</label><select id="hvExpRule"><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
+                <label>expiry</label><select id="hvExpRule"><option value="nearx">Nearest weekly — next weekly on expiry day</option><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
                 <span class="text-xs text-gray-500">each time is its own entry · the expiry rule is kept every day until you Edit it</span></span></div>
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <span id="hvMsg" class="text-xs"></span>
@@ -130,7 +130,7 @@
             <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="scRep" onchange="repUi('sc')"> 🔁 Repeat on</label>
                 <span id="scRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="scDay" value="${i}" checked> ${d}</label>`).join('')}
                 <label>at times</label><input id="scTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
-                <label>expiry</label><select id="scExpRule"><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
+                <label>expiry</label><select id="scExpRule"><option value="nearx">Nearest weekly — next weekly on expiry day</option><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
                 <span class="text-xs text-gray-500">each time is its own entry · the expiry rule is kept every day until you Edit it</span></span></div>
             <div class="sc-row hidden" id="scPriceRow"><label>When <span class="scIdxName">NIFTY</span></label>
                 <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option><option value="between">is between</option></select>
@@ -666,7 +666,7 @@
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
         el.innerHTML = items.slice().reverse().map(s => `<div class="sc-item">
-            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
+            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 <span class="sc-acts">${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}
                 ${s.status === 'open' ? `<button class="sc-x sc-ed" onclick="scExitNow('${s.id}')" title="Exit every leg this schedule holds now (smart exit when it is on)">🚪 Exit now</button>` : ''}

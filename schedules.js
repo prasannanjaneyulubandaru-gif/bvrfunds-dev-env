@@ -54,10 +54,10 @@
             <div class="sc-row">
                 <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
-                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="20" style="width:76px"><span>min</span>
+                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="30" style="width:76px"><span>min</span>
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
-                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="2" style="width:66px"><span>%</span>
+                <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="1.5" style="width:66px"><span>%</span>
                 <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.25" style="width:66px"><span>%</span>
                 <span id="hvWLossW" class="sc-inline"><label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span></span>
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span>
@@ -86,7 +86,7 @@
                 <label>stop-loss</label><input id="hvCSL" type="number" min="0.1" step="0.25" value="1" style="width:62px"><span>% of capital on the net,</span>
 <span class="text-xs text-gray-400">· after the booking: base = net then, stop base − that %,</span>
                 <label class="sc-chk"><input type="checkbox" id="hvCStpOn" checked> step the base every</label><input id="hvCStp" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>% (stop follows, base − stop-loss)</span>
-                <label class="sc-chk"><input type="checkbox" id="hvCGiveOn" checked> once net ≥ base +</label><input id="hvCTgt" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>%, give back</span>
+                <label class="sc-chk"><input type="checkbox" id="hvCGiveOn"> once net ≥ base +</label><input id="hvCTgt" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>%, give back</span>
                 <input id="hvCGive" type="number" min="1" max="99" step="5" value="30" style="width:56px"><span>% of the best · whichever stop is higher</span>
                 <input id="hvCStep" type="hidden" value="50">
                 <input id="hvCTrail" type="hidden" value="50"></span>
@@ -105,12 +105,12 @@
                 <b id="hvCapTxt" class="text-yellow-300"></b></span>
                 <span class="text-xs text-gray-400">every % rule (arm, step, trail, stop-loss, target) is measured on this · unticked = today's Kite opening balance</span></div>
             <div id="hvPv" class="sc-pv">…</div>
-<div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" onchange="repUi('hv')"> 🔁 Repeat on</label>
+<div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" checked onchange="repUi('hv')"> 🔁 Repeat on</label>
                 <span id="hvRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="hvDay" value="${i}" checked> ${d}</label>`).join('')}
                 <label>at times</label><input id="hvTimes" type="text" value="09:16, 14:15" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
                 <label>expiry</label><select id="hvExpRule"><option value="nearx">Nearest weekly — next weekly on expiry day</option><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
                 <span class="text-xs text-gray-500">each time is its own entry · the expiry rule is kept every day until you Edit it</span></span></div>
-            <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
+            <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'live')}
                 <span id="hvMsg" class="text-xs"></span>
                 <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div>
             <div class="sc-row"><span class="sc-sec0 m-0">📦 Backtest expiry</span>
@@ -200,7 +200,7 @@
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
         $('hvBtGo').onclick = hvBacktest; $('hvBrGo').onclick = hvBtRange; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
-        hvCapLoad();
+        hvCapLoad(); repUi('hv');
         fetch(`${API}/api/schedules/archive`).then(r => r.json()).then(d => { const ds = (d.days || []).map(x => x.day);
             $('hvArchTxt').textContent = ds.length ? `📦 archived: ${ds.length} day(s), ${dayTxt(ds[0])} → ${dayTxt(ds[ds.length - 1])} · archived days replay from the saved candles (expired contracts too); other days from Kite (live contracts only)`
                 : 'no days archived yet — saved every weekday after 15:40'; }).catch(() => {});
@@ -689,10 +689,18 @@
         } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
 
+    const OPEN_TL = new Set();
+    window.scTl = d => { if (d.open) OPEN_TL.add(d.dataset.tl); else OPEN_TL.delete(d.dataset.tl); };
+    window.scTlCopy = (id, btn) => { const s = (S.items || []).find(x => x.id === id), st = s && (s.result || {}).hv; if (!st) return;
+        const txt = `${s.name} · ${s.day}\n` + (st.events || []).map(e => `${e.t} ${e.msg}`).join('\n');
+        const done = ok => { btn.textContent = ok ? '✓ copied' : '⚠️ copy blocked'; setTimeout(() => { btn.textContent = '📋 Copy'; }, 2500); };
+        try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (e) { done(false); } };
     function list(items) {
         const el = $('scList');
         if (!el) return;
         S.items = items || [];
+        const sel = window.getSelection && window.getSelection();      // don't redraw while you are selecting text in the list
+        if (sel && !sel.isCollapsed && sel.anchorNode && el.contains(sel.anchorNode)) return;
         if (!items || !items.length) { el.innerHTML = 'None yet.'; return; }
         const trig = t => t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
         const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
@@ -753,7 +761,7 @@
         return `<div class="sc-res sc-hv">${head}${lad}
             <div class="sc-hv-pnl">P&amp;L ${rs(tot)} <span class="text-gray-500">booked ${rs(st.booked || 0)} · open ${rs(mtm)}${st.mark_t ? ` · ${st.mark_t}` : ''}</span>${st.halted ? ` <span class="text-red-400">⛔ stopped: ${esc(st.halted)}</span>` : ''}</div>
             ${legs ? `<div class="sc-hv-legs">${legs}</div>` : ''}
-            <details><summary>Timeline (${(st.events || []).length})</summary><div class="sc-hv-ev">${(st.events || []).slice().reverse().map(e => `<div><span class="text-gray-500">${e.t}</span> ${esc(e.msg)}</div>`).join('')}</div></details></div>`;
+            <details data-tl="${s.id}" ${OPEN_TL.has(s.id) ? 'open' : ''} ontoggle="scTl(this)"><summary>Timeline (${(st.events || []).length}) <button type="button" class="sc-x sc-ed" style="margin-left:8px" onclick="event.preventDefault(); scTlCopy('${s.id}', this)">📋 Copy</button></summary><div class="sc-hv-ev">${(st.events || []).slice().reverse().map(e => `<div><span class="text-gray-500">${e.t}</span> ${esc(e.msg)}</div>`).join('')}</div></details></div>`;
     }
     // ── edit: a pending schedule loads back into its card (Save replaces it); a running one edits exit + rules in place ──
     const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) b.click(); };

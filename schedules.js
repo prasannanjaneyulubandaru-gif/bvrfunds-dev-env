@@ -700,7 +700,23 @@
         const badge = { pending: 'sc-b-p', firing: 'sc-b-f', open: 'sc-b-o', closing: 'sc-b-f', closed: 'sc-b-d', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
-        el.innerHTML = items.slice().reverse().map(s => `<div class="sc-item">
+        // group: each repeating schedule followed by its own entries (by time), then everything else
+        const MODE = { wing: 1, hybrid: 2, trend: 3, quick: 4, candle: 5 };
+        const tmin = s => { const t = (s.repeat ? s.repeat.times[0] : (s.trigger || {}).at) || '99:99'; return t; };
+        const kind = s => (s.harvest && s.harvest.on ? MODE[s.harvest.mode] || 6 : 7);
+        const live = s => (s.harvest && s.harvest.on && s.harvest.paper ? 1 : 0);
+        const STAT = { open: 0, firing: 0, closing: 0, pending: 1, closed: 2, done: 2, failed: 2, cancelled: 3, expired: 3 };
+        const byOrder = (a, b) => kind(a) - kind(b) || live(a) - live(b) || tmin(a).localeCompare(tmin(b)) || a.name.localeCompare(b.name);
+        const tpls = items.filter(x => ['repeat', 'stopped'].includes(x.status)).sort((a, b) => (a.status === 'stopped') - (b.status === 'stopped') || byOrder(a, b));
+        const ids = new Set(tpls.map(t => t.id));
+        const kidsOf = id => items.filter(x => x.parent === id && !['repeat', 'stopped'].includes(x.status))
+            .sort((a, b) => (a.day || '').localeCompare(b.day || '') || tmin(a).localeCompare(tmin(b)));
+        const rest = items.filter(x => !['repeat', 'stopped'].includes(x.status) && !ids.has(x.parent))
+            .sort((a, b) => (STAT[a.status] ?? 4) - (STAT[b.status] ?? 4) || (a.day || '').localeCompare(b.day || '') || tmin(a).localeCompare(tmin(b)));
+        const ordered = [];
+        tpls.forEach(t => { ordered.push([t, false]); kidsOf(t.id).forEach(k => ordered.push([k, true])); });
+        if (rest.length) { ordered.push([null, false]); rest.forEach(k => ordered.push([k, false])); }
+        el.innerHTML = ordered.map(([s, kid]) => !s ? '<div class="sc-grp">Other schedules</div>' : `<div class="sc-item${kid ? ' sc-kid' : ' sc-tpl'}">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 <span class="sc-acts">${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}

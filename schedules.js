@@ -116,7 +116,7 @@
                 <label>max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px"></span>
             </div>
             <div class="sc-row"><label>⏱ Live acts on prices every</label><select id="hvTick">${[5, 10, 15, 20, 30, 40, 45, 50, 55, 60].map(v => `<option value="${v}"${v === 30 ? ' selected' : ''}>${v} s</option>`).join('')}</select>
-                <span class="text-xs text-gray-400">stops, trails and bookings are checked this often on live runs (ignores tick-by-tick noise) · paper runs check every second · ✋ Book acts at once</span></div>
+                <span class="text-xs text-gray-400">bookings, trails, give-back and rolls are checked this often on live runs (ignores tick noise) · the stop-loss before the first booking and the kill switch still act every second · paper: everything every second · ✋ Book acts at once</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvCapOn" checked onchange="hvCapUi(true)"> 💰 Use my own capital</label>
                 <span id="hvCapW" class="sc-inline"><label>₹</label><input id="hvCap" type="number" min="1000" step="10000" value="138506" style="width:120px" oninput="hvCapUi()" onchange="hvCapUi(true)">
                 <b id="hvCapTxt" class="text-yellow-300"></b></span>

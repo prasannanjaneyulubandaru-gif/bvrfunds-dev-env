@@ -54,7 +54,8 @@
             <div class="sc-row">
                 <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
-                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="30" style="width:76px"><span>min</span>
+                <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><span id="hvExAW" class="sc-inline"><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="30" style="width:76px"><span>min</span></span>
+                <span id="hvExAtW" class="sc-inline" style="display:none"><label>Exit at</label><input id="hvSExAt" type="text" inputmode="numeric" maxlength="5" value="15:15" style="width:76px"><span class="text-xs text-gray-400">once a day · held until then unless a rule exits first</span></span>
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
                 <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="1.5" style="width:66px"><span>%</span>
@@ -247,6 +248,9 @@
     const cWins = () => { const f = cFrame(), a = []; for (let m = 9 * 60 + 15 + f; m <= 15 * 60 + 15; m += f) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); return a; };
     window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 10 }[f]; $('hvExAfter').value = f - 2;   // out 2 min before the next candle closes
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(cFix); };
+    const S_DEF = { hvProd: 'MIS', hvAt: '09:20', hvExAfter: 58, hvTimes: '09:20', hvBtAt: '09:20', hvBrTimes: '09:20' };   // option selling: one entry a day
+    const isShort = () => H.kind === 'short';
+    const exAt = (at, after) => isShort() ? $('hvSExAt').value : tfmt(Math.min(tsec('15:29'), tsec(at) + 60 * after));
     const C_DEF = { hvProd: 'NRML', hvAt: '12:15', hvExAfter: 58, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
     const isCandle = () => H.kind === 'candle';
     // a typed time (10:45, 9:30, 14:15 …) snaps to the nearest window (10:44:30 …)
@@ -260,7 +264,7 @@
         const R0 = RES[H.kind]; R0.m = Object.assign(R0.m || {}, { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML });
         H.kind = v; const c = v === 'candle', hy = v === 'hybrid', tr = v === 'trend', qk = v === 'quick', wg = v === 'wing', sh = v === 'short';
         const Q_DEF = Object.assign({}, H.keep.wing || {}, { hvExAfter: 10 });
-        Object.entries(H.keep[v] || (c ? C_DEF : qk ? Q_DEF : (hy || tr) ? (H.keep.wing || {}) : {})).forEach(([k, x]) => { $(k).value = x; });
+        Object.entries(H.keep[v] || (c ? C_DEF : sh ? S_DEF : qk ? Q_DEF : (hy || tr) ? (H.keep.wing || {}) : {})).forEach(([k, x]) => { $(k).value = x; });
         $('hvTitle').textContent = { candle: '🕯️ Candle harvest', hybrid: '🪽 Wing harvest', trend: '🚀 Trend harvest', quick: '⚡ Quick straddles', short: '🔻 Option selling' }[v] || '🪽 Wing harvest';
         $('hvVerTxt').textContent = sh ? 'hedged short straddle / strangle (strikes like the strategy pool) · straddle: stop each sold leg at +30/40% then trail the net, or exit at the breakevens · strangle: roll the winner in, exit a straddle at 2× · kill switch on the net'
             : tr ? 'buy the straddle; when one leg is up by the pick-a-side %, cut the other and ride the winner with a stepped stop — optional add-ons as it runs'
@@ -269,7 +273,7 @@
             : hy ? "Wing's leg ladder until the first leg is booked (arm, step, book one step below its best; stop-loss on the net) — then Candle's net rules: base, stop base − SL, target base + %, give back % of the best"
             : "each leg's own P&L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement";
         const show = (id, on) => { if ($(id)) $(id).style.display = on ? '' : 'none'; };
-        show('hvWingW', wg || hy); show('hvCandleW', c); show('hvTrendW', tr); show('hvQuickW', qk); show('hvShortW', sh);
+        show('hvWingW', wg || hy); show('hvCandleW', c); show('hvTrendW', tr); show('hvQuickW', qk); show('hvShortW', sh); show('hvExAW', !sh); show('hvExAtW', sh);
         show('hvWLossW', wg); show('hvHybW', hy); show('hvLRRow', wg); show('hvSrcRow', wg || hy);
         if (!(wg || hy) && segVal('hvSrc') === 'pos') clickSeg('hvSrc', 'new');
         const longOnly = c || tr || qk;
@@ -384,7 +388,7 @@
         if (!day || (xr === 'pick' && day > exp)) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Pick a day on or before the expiry (or a per-day expiry rule)</span>'; return; }
         hvTFix($('hvBtAt')); if (isCandle()) cFix('hvBtAt');
         // exit = deploy + the card's "Exit after" minutes (capped at 15:29), exactly like the live schedule
-        $('hvBtEx').value = tfmt(Math.min(tsec('15:29'), tsec($('hvBtAt').value) + 60 * (+$('hvExAfter').value || 30)));
+        $('hvBtEx').value = exAt($('hvBtAt').value, +$('hvExAfter').value || 30);
         if ($('hvBtEx').value <= $('hvBtAt').value) { $('hvBtMsg').innerHTML = '<span class="text-red-400">Exit must be after deploy</span>'; return; }
         if (isCandle() && cBad([$('hvBtAt').value])) { $('hvBtMsg').innerHTML = `<span class="text-red-400">${esc(cBad([$('hvBtAt').value]))}</span>`; return; }
         const body = Object.assign(hvBody(), { day, at: $('hvBtAt').value, exit: $('hvBtEx').value, exp_rule: xr === 'pick' ? null : xr,
@@ -423,7 +427,7 @@
         hvBrDraw(rows, total, kind);
         for (const day of days) for (const at of times) {
             if (B_RUN.stop) break;
-            const ex = tfmt(Math.min(tsec('15:29'), tsec(at) + 60 * after));
+            const ex = exAt(at, after);
             setMsg(kind, 'hvBrMsg', `running ${rows.length + 1} of ${total} · ${day} ${at}…`);
             try {
                 const d = await call('schedules/wing-backtest', 'POST', Object.assign({}, base, { day, at, exit: ex, harvest: rules, exp_rule: xr === 'pick' ? null : xr }));
@@ -626,12 +630,13 @@
         const now = H.act === 'now' && !H.editId;
         body.trigger = { kind: 'time', at: now ? 'now' : $('hvAt').value };
         if (isCandle() && !now) { const rp = repGet('hv'), e = cBad(rp ? rp.times : [body.trigger.at]); if (e) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(e)}</span>`; return; } }
-        body.exit = { after: +$('hvExAfter').value || 30 };
+        body.exit = isShort() ? { at: $('hvSExAt').value } : { after: +$('hvExAfter').value || 30 };
         body.repeat = now ? null : repGet('hv');
+        if (isShort() && body.repeat && body.repeat.times.length > 1) { $('hvMsg').innerHTML = '<span class="text-red-400">Option selling enters once a day — keep one time</span>'; return; }
         body.trail = { on: false };
         body.harvest = Object.assign({ on: true, paper }, hvRules());
         const h = body.harvest;
-        if (!confirm(`${body.name} (${H.index} ${body.expiry}, ${body.lots} lot, ${body.product})\n${now ? '⚡ Entry NOW' : body.repeat ? `🔁 ${repTxt(body.repeat)}` : `Entry ${body.trigger.at}`} · exit ${body.exit.after} min after each entry\n\n` +
+        if (!confirm(`${body.name} (${H.index} ${body.expiry}, ${body.lots} lot, ${body.product})\n${now ? '⚡ Entry NOW' : body.repeat ? `🔁 ${repTxt(body.repeat)}` : `Entry ${body.trigger.at}`} · ${body.exit.at ? `exit at ${body.exit.at}` : `exit ${body.exit.after} min after each entry`}\n\n` +
             `${hvRuleTxt(h)}\n\n` +
             (paper ? '📝 PAPER — fills recorded at the live price, nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders will be placed.'))) return;
         try {
@@ -839,7 +844,7 @@
             clickSeg('hvStrat', (short ? 's' : '') + (strangle ? 'strangle' : 'straddle'));
             if (strangle) $('hvWidth').value = kc; else H.adj = { CE: kc, PE: kp };
             $('hvLots').value = s.lots; $('hvProd').value = s.product;
-            $('hvAt').value = s.trigger.at; $('hvExAfter').value = (s.exit || {}).after || 30; repSet('hv', s.repeat, s.trigger.at);
+            $('hvAt').value = s.trigger.at; $('hvExAfter').value = (s.exit || {}).after || 30; if ((s.exit || {}).at) $('hvSExAt').value = s.exit.at.slice(0, 5); repSet('hv', s.repeat, s.trigger.at);
             const h = s.harvest, ids = { warm: 'hvWArm', wstep: 'hvWStep', wait: 'hvWWait', wloss: 'hvWLoss', wsl: 'hvWSL', tparm: 'hvWTArm', tpstep: 'hvWTStep', dist: 'hvDist', maxr: 'hvMax' };
             [['H', 'hybrid'], ['C', 'candle']].forEach(([X, md]) => { if (h.mode === md) { $(`hv${X}StpOn`).checked = h.cstp_on ?? false; $(`hv${X}GiveOn`).checked = h.cgive_on ?? true; if (h.cstp) $(`hv${X}Stp`).value = h.cstp; } });
             Object.entries(h.mode === 'hybrid' ? { warm: 'hvWArm', wstep: 'hvWStep', wsl: 'hvWSL', ctgt: 'hvHTgt', cgive: 'hvHGive' } : h.mode === 'candle' ? { cmin: 'hvCMin', ctrail: 'hvCTrail', cstep: 'hvCStep', wsl: 'hvCSL', ctgt: 'hvCTgt', cgive: 'hvCGive' } : ids).forEach(([k, i]) => { if (h[k] != null && $(i)) $(i).value = h[k]; });

@@ -240,6 +240,9 @@ function _positionCardHtml(position, idx) {
         </div>`;
     }
     const isLong = position.quantity > 0;
+    const engOk = /^(NIFTY|BANKNIFTY)\d.*(CE|PE)$/.test(position.tradingsymbol) && position.exchange === 'NFO';
+    const engChk = engOk ? `<input type="checkbox" class="pos-eng-chk" data-sym="${position.tradingsymbol}" title="select for 🌾 Deploy with engine"
+        ${(positionsState.engSel || new Set()).has(position.tradingsymbol) ? 'checked' : ''} onclick="event.stopPropagation(); _engToggle(this)" style="margin-right:6px;vertical-align:middle">` : '';
     const sideColor = isLong ? 'text-green-600' : 'text-red-600';
     const side = isLong ? 'LONG' : 'SHORT';
     const pnl = _livePnl(position);
@@ -247,7 +250,7 @@ function _positionCardHtml(position, idx) {
         <div class="flex items-center justify-between">
             <div>
                 <div class="font-semibold text-xs">
-                    <span class="mono">${position.exchange}:${position.tradingsymbol}</span>
+                    ${engChk}<span class="mono">${position.exchange}:${position.tradingsymbol}</span>
                 </div>
                 <div class="text-xs text-gray-600 mt-0.5">
                     <span class="${sideColor} font-semibold">${side} ${Math.abs(position.quantity)}</span>
@@ -1431,3 +1434,38 @@ async function retimeSchedTrail(sym, at) {
 }
 window.retimeSchedTrail = retimeSchedTrail;
 setInterval(() => { if (document.getElementById('schedTrailStrip')?.offsetParent) loadSchedTrails(); }, 15000);
+
+
+// ── 🌾 Deploy with engine on positions you hold: tick two or more option positions ──
+function _engBar() {
+    const sel = positionsState.engSel || new Set();
+    let bar = document.getElementById('engBar');
+    if (sel.size < 2) { if (bar) bar.remove(); return; }
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'engBar';
+        bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;display:flex;gap:8px;align-items:center;background:#0f1b2d;border:1px solid #14b8a6;border-radius:12px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw';
+        document.body.appendChild(bar);
+    }
+    bar.innerHTML = `<span style="color:#94a3b8;font-size:12px">${sel.size} selected</span>
+        <button onclick="_engDeploy()" style="background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
+        <button onclick="_engClear()" style="background:none;border:1px solid #1f3a4d;color:#94a3b8;border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
+}
+function _engToggle(el) {
+    positionsState.engSel = positionsState.engSel || new Set();
+    if (el.checked) positionsState.engSel.add(el.dataset.sym); else positionsState.engSel.delete(el.dataset.sym);
+    _engBar();
+}
+function _engClear() {
+    positionsState.engSel = new Set();
+    document.querySelectorAll('.pos-eng-chk').forEach(c => { c.checked = false; });
+    _engBar();
+}
+function _engDeploy() {
+    const sel = positionsState.engSel || new Set();
+    const pos = (positionsState.positions || []).filter(p => sel.has(p.tradingsymbol) && p.quantity);
+    if (pos.length < 2) { alert('Select at least two open option positions'); return; }
+    if (typeof edOpen !== 'function') { alert('Engine module not loaded — refresh the page'); return; }
+    edOpen({ positions: pos });
+}
+window._engToggle = _engToggle; window._engClear = _engClear; window._engDeploy = _engDeploy;

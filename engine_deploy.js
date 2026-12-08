@@ -4,7 +4,7 @@
     const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const $ = id => document.getElementById(id);
     const TICKS = [5, 10, 15, 20, 30, 40, 45, 50, 55, 60];
-    let eng = 'hybrid', paper = false;
+    let eng = 'candle', paper = false, SRC = null;
 
     function css() {
         if ($('edCss')) return;
@@ -12,7 +12,7 @@
         st.id = 'edCss';
         st.textContent = `
         #edModal { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 12px; }
-        #edModal .ed-box { background: #0f1b2d; border: 1px solid #1f3a4d; border-radius: 12px; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; padding: 16px; color: #e2e8f0; font-size: 13px; }
+        #edModal .ed-box { background: #0f1b2d; border: 1px solid #1f3a4d; border-radius: 12px; width: 100%; max-width: 820px; max-height: 92vh; overflow: auto; padding: 16px; color: #e2e8f0; font-size: 13px; }
         #edModal h3 { font-size: 15px; font-weight: 700; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
         #edModal .ed-legs { font-family: ui-monospace, monospace; font-size: 12px; color: #94a3b8; margin-bottom: 10px; }
         #edModal .ed-seg { display: inline-flex; border: 1px solid #1f3a4d; border-radius: 8px; overflow: hidden; margin: 4px 0 10px; }
@@ -29,20 +29,26 @@
     }
     const num = (id, v, step, w) => `<input id="${id}" type="number" value="${v}" step="${step}" min="0"${w ? ` style="width:${w}px"` : ''}>`;
 
-    window.edOpen = function () {
-        const orders = window.BasketManager ? window.BasketManager.getOrders() : [];
-        if (!orders.length) { alert('The basket is empty'); return; }
+    // src: nothing = the basket · { positions: [...] } = positions you hold (P&L from your Kite average)
+    window.edOpen = function (src) {
+        SRC = src && src.positions ? src : null;
+        const LOT = { NIFTY: 65, BANKNIFTY: 30 };
+        const lotOf = sym => LOT[(sym.match(/^[A-Z]+/) || [''])[0]] || 1;
+        const orders = SRC ? SRC.positions.map(p => ({ tradingsymbol: p.tradingsymbol, transaction_type: p.quantity > 0 ? 'BUY' : 'SELL',
+                                                      lots: Math.max(1, Math.round(Math.abs(p.quantity) / lotOf(p.tradingsymbol))), qty: p.quantity, avg: +p.average_price, product: p.product }))
+                           : (window.BasketManager ? window.BasketManager.getOrders() : []);
+        if (!orders.length) { alert(SRC ? 'Select positions first' : 'The basket is empty'); return; }
         css();
-        const sells = orders.some(o => o.transaction_type === 'SELL');
-        if (sells) eng = 'hybrid';
+        eng = 'candle';
         const lots = Math.max(...orders.map(o => +o.lots || 1));
         const m = document.createElement('div');
         m.id = 'edModal';
         m.innerHTML = `<div class="ed-box">
             <h3>🌾 Deploy with engine <button onclick="edClose()" style="background:none;border:0;color:#94a3b8;font-size:20px;cursor:pointer">×</button></h3>
-            <div class="ed-legs">${orders.map(o => `${o.transaction_type === 'SELL' ? 'S' : 'B'} ${o.lots}L ${o.tradingsymbol}`).join(' · ')}</div>
-            <div class="ed-seg" id="edEng"><button data-v="candle"${sells ? ' disabled title="Candle books the leg furthest up — bought legs only"' : ''}>🕯️ Candle</button><button data-v="hybrid">🪽 Wing</button></div>
-            <div id="edCandle" class="ed-row">book the leg furthest up every ${num('edCWin', 10, 1, 56)} min after entry ·</div>
+            <div class="ed-legs">${SRC ? orders.map(o => `${o.qty > 0 ? 'LONG' : 'SHORT'} ${Math.abs(o.qty)} ${o.tradingsymbol} @ ${o.avg.toFixed(2)}`).join(' · ') + '<br>P&amp;L counted from your Kite averages · nothing is bought — only the exits are placed'
+                : orders.map(o => `${o.transaction_type === 'SELL' ? 'S' : 'B'} ${o.lots}L ${o.tradingsymbol}`).join(' · ')}</div>
+            <div class="ed-seg" id="edEng"><button data-v="candle">🕯️ Candle</button><button data-v="hybrid">🪽 Wing</button></div>
+            <div id="edCandle" class="ed-row">every ${num('edCWin', 10, 1, 56)} min from the start, book the leg most in profit (a sold leg profits as it falls) ·</div>
             <div id="edWing" class="ed-row">a leg arms at ${num('edWArm', 1.5, 0.5)}% · step ${num('edWStep', 0.5, 0.1)}% · booked one step below its best</div>
             <div class="ed-row">stop-loss ${num('edSL', 1, 0.25)}% of capital on the net</div>
             <div class="ed-row"><span class="ed-dim">after the first booking: base = net then, stop base − stop-loss ·</span>
@@ -60,12 +66,13 @@
             el.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) set(b.dataset.v); }; set(val); };
         seg('edEng', eng, v => { eng = v; $('edCandle').style.display = v === 'candle' ? '' : 'none'; $('edWing').style.display = v === 'candle' ? 'none' : '';
             $('edExit').value = v === 'candle' ? 58 : 30; });
+        window._edOrders = orders;
         seg('edMode', paper ? 'paper' : 'live', v => { paper = v === 'paper'; });
     };
     window.edClose = () => { const m = $('edModal'); if (m) m.remove(); };
 
     window.edDeploy = async function () {
-        const orders = window.BasketManager.getOrders();
+        const orders = window._edOrders || [];
         const h = { mode: eng, paper, wsl: +$('edSL').value, cstp_on: $('edStpOn').checked, cstp: +$('edStp').value,
                     cgive_on: $('edGiveOn').checked, ctgt: +$('edTgt').value, cgive: +$('edGive').value,
                     tick: +$('edTick').value, cap: +$('edCap').value };
@@ -73,17 +80,24 @@
         else Object.assign(h, { warm: +$('edWArm').value, wstep: +$('edWStep').value });
         const exit_after = +$('edExit').value || 30;
         if (!confirm(`${eng === 'candle' ? '🕯️ Candle' : '🪽 Wing'} harvest on ${orders.length} leg(s), exit after ${exit_after} min\n` +
-            orders.map(o => `  ${o.transaction_type} ${o.lots}L ${o.tradingsymbol}`).join('\n') + '\n\n' +
-            (paper ? '📝 PAPER — nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders will be placed now.'))) return;
+            orders.map(o => SRC ? `  ${o.qty > 0 ? 'LONG' : 'SHORT'} ${Math.abs(o.qty)} ${o.tradingsymbol} @ ${o.avg.toFixed(2)}` : `  ${o.transaction_type} ${o.lots}L ${o.tradingsymbol}`).join('\n') + '\n\n' +
+            (paper ? '📝 PAPER — nothing is sent to Kite.' : SRC ? '⚡ LIVE — the exits will be real MARKET orders on these positions.' : '⚡ LIVE — real MARKET orders will be placed now.'))) return;
         $('edMsg').innerHTML = '<span style="color:#94a3b8">Deploying…</span>';
         try {
-            const r = await fetch(`${API}/api/schedules/basket-harvest`, { method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') },
-                body: JSON.stringify({ orders: orders.map(o => ({ tradingsymbol: o.tradingsymbol, transaction_type: o.transaction_type, lots: +o.lots, product: o.product })),
-                                       product: orders[0].product, exit_after, harvest: h }) });
+            const prods = [...new Set(orders.map(o => o.product))];
+            if (SRC && prods.length > 1) throw new Error('Pick positions with one product (all NRML or all MIS)');
+            const r = SRC
+                ? await fetch(`${API}/api/schedules/harvest-positions`, { method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') },
+                    body: JSON.stringify(Object.assign({ legs: orders.map(o => ({ symbol: o.tradingsymbol, qty: o.qty, avg: o.avg })), product: prods[0], exit_after }, h)) })
+                : await fetch(`${API}/api/schedules/basket-harvest`, { method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') },
+                    body: JSON.stringify({ orders: orders.map(o => ({ tradingsymbol: o.tradingsymbol, transaction_type: o.transaction_type, lots: +o.lots, product: o.product })),
+                                           product: orders[0].product, exit_after, harvest: h }) });
             const d = await r.json();
             if (!d.success) throw new Error(d.error || 'failed');
             $('edMsg').innerHTML = `<span style="color:#4ade80">✓ Deploying — follow it under Schedules → ${paper ? '📝 Paper' : '⚡ Live'}</span>`;
+            if (SRC && window._engClear) window._engClear();
             setTimeout(edClose, 2500);
         } catch (e) { $('edMsg').innerHTML = `<span style="color:#f87171">${String(e.message).replace(/</g, '&lt;')}</span>`; }
     };

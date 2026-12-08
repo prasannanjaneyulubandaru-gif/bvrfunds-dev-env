@@ -146,7 +146,7 @@
                 <button id="hvBrGo" class="sc-sim" type="button">Run backtest range</button><span id="hvBrMsg" class="text-xs text-gray-400">weekdays up to the expiry · each run exits after the card's Exit after</span></div>
             <div id="hvBtOut"></div>
         </div>
-        <div class="sc-card sc-mt">
+        <div class="sc-card sc-mt" style="display:none">
             <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>
                 ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
                 <label>Expiry</label><select id="scExp"></select>
@@ -156,7 +156,7 @@
             <div id="scDesc" class="sc-desc"></div>
             <div id="scPreview" class="sc-pv">…</div>
         </div>
-        <div class="sc-two">
+        <div class="sc-two" style="display:none">
           <div class="sc-card">
             <div class="sc-sec0">Entry</div>
             <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price']], 'time')}</div>
@@ -183,7 +183,7 @@
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
-        <div class="sc-card sc-mt">
+        <div class="sc-card sc-mt" style="display:none">
             <div class="sc-row"><span class="sc-sec0 m-0">Trailing</span>
                 <label class="sc-chk"><input type="checkbox" id="scTrail" checked> Auto Trail every leg after it fills</label>
                 <label class="sc-chk"><input type="checkbox" id="scTrailHedge"> include hedges</label>

@@ -58,7 +58,7 @@
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
                 <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="1.5" style="width:66px"><span>%</span>
-                <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.25" style="width:66px"><span>%</span>
+                <label>step</label><input id="hvWStep" type="number" min="0.05" step="0.1" value="0.5" style="width:66px"><span>%</span>
                 <span id="hvWLossW" class="sc-inline"><label>trail the other leg by</label><input id="hvWLoss" type="number" min="0.05" step="0.25" value="1" style="width:66px"><span>%</span></span>
                 <label>stop-loss</label><input id="hvWSL" type="number" min="0.1" step="0.25" value="1" style="width:66px"><span>%</span>
                 <span id="hvHybW" class="sc-inline" style="display:none"><span class="text-xs text-gray-400">· after the first booking: base = net then, stop base − stop-loss %,</span>
@@ -198,6 +198,7 @@
         hvEntryMin();
         segClick('hvMode', () => {});
         ['hvExp', 'hvLots', 'hvProd', 'hvWidth'].forEach(id => $(id).addEventListener('change', hvPreview));
+        $('hvLots').addEventListener('input', () => hvCapUi());
         $('hvDist').onchange = () => { const v = Math.round(+$('hvDist').value / 50) * 50; $('hvDist').value = Math.max(50, Math.min(500, v || 100)); };
         $('hvBtGo').onclick = hvBacktest; $('hvBrGo').onclick = hvBtRange; hvOpt();
         $('hvGo').onclick = () => segVal('hvSrc') === 'pos' ? hvPosSubmit() : hvSubmit();
@@ -288,7 +289,9 @@
         try { const d = await call('schedules/notify-test', 'POST', {}); btn.textContent = d.success ? '✓ sent — check Telegram' : '⚠️ ' + d.error; }
         catch (e) { btn.textContent = '⚠️ ' + e.message; }
         setTimeout(() => { btn.disabled = false; btn.textContent = '🔔 Test Telegram alert'; }, 6000); };
-    window.hvCapUi = save => { const on = $('hvCapOn').checked, v = +$('hvCap').value || 0;
+    window.hvCapUi = save => { const on = $('hvCapOn').checked;
+        if (on) $('hvCap').value = (+$('hvLots').value || 1) * 50000;      // own capital = lots × ₹50,000
+        const v = +$('hvCap').value || 0;
         $('hvCap').disabled = !on; $('hvCapW').classList.toggle('sc-dim', !on);
         $('hvCapTxt').textContent = on ? (v >= 1000 ? `= ${inLk(v)}` : 'enter at least ₹1,000') : '';
         if (save && !H.editId) { const val = { on, v };     // kept until you change it — on this device and across sign-ins

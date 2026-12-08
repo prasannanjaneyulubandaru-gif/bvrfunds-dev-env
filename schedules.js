@@ -115,7 +115,7 @@
                 <label>replace</label><input id="hvDist" type="number" min="50" max="500" step="50" value="200" style="width:72px"><span>pts OTM</span>
                 <label>max rolls / leg</label><input id="hvMax" type="number" min="0" max="10" value="2" style="width:56px"></span>
             </div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvBalOn" checked> ⚖️ Balanced entry: at the entry time lock the strikes, enter when CE and PE are within</label>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="hvBalOn" checked> ⚖️ Balanced entry: at the entry time watch 5 strikes (balanced ATM ±2), enter the first whose CE and PE are within</label>
                 <input id="hvBalPts" type="number" min="0.5" step="1" value="10" style="width:60px"><span>pts · wait up to</span>
                 <input id="hvBalWait" type="number" min="1" max="60" value="10" style="width:56px"><span>min, else skip that entry</span></div>
             <div class="sc-row"><label>⏱ Live acts on prices every</label><select id="hvTick">${[5, 10, 15, 20, 30, 40, 45, 50, 55, 60].map(v => `<option value="${v}"${v === 30 ? ' selected' : ''}>${v} s</option>`).join('')}</select>
@@ -793,7 +793,7 @@
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
                 `Entered at ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}<br>` +
                 (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · ')}</div>` : ''}
-            ${s.lock && s.status === 'pending' ? `<div class="sc-res">⚖️ strikes locked at ${esc(s.lock.since)} (ATM ${s.lock.atm}) · waiting for CE/PE within ${s.harvest.bal_pts} pts${s.lock.px ? ` · now ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · skips at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
+            ${s.lock && s.status === 'pending' ? `<div class="sc-res">⚖️ since ${esc(s.lock.since)} watching ${(s.lock.strikes || [s.lock.atm]).join(' · ')} · enters the first within ${s.harvest.bal_pts} pts${s.lock.px ? ` · closest now ${s.lock.best || s.lock.atm}: ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · skips at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
             ${s.harvest && s.harvest.on ? hvBlock(s) : ''}
             ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}</div>` : ''}
             ${s.note ? `<div class="sc-res">${esc(s.note)}</div>` : ''}

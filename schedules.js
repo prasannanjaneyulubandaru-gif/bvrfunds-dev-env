@@ -249,8 +249,8 @@
     const cWins = () => { const f = cFrame(), a = []; for (let m = 9 * 60 + 15 + f; m <= 15 * 60 + 15; m += f) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); return a; };
     window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 10 }[f]; $('hvExAfter').value = f - 2;   // out 2 min before the next candle closes
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(cFix); };
-    const S_DEF = { hvProd: 'MIS', hvLots: 4, hvAt: '10:00', hvExAfter: 58, hvTimes: '10:00', hvBtAt: '10:00', hvBrTimes: '10:00' };   // option selling: one entry a day
-    const isShort = () => H.kind === 'short';
+    const S_DEF = { hvProd: 'MIS', hvLots: 4, hvAt: '10:15', hvExAfter: 58, hvTimes: '10:15, 11:15, 12:15, 13:15, 14:15', hvBtAt: '10:15', hvBrTimes: '10:15, 11:15, 12:15, 13:15, 14:15' };   // option selling: hourly   // option selling: one entry a day
+    const isShort = () => false;   // option selling runs hourly now (exit after N min, like the harvests)
     const exAt = (at, after) => isShort() ? $('hvSExAt').value : tfmt(Math.min(tsec('15:29'), tsec(at) + 60 * after));
     const C_DEF = { hvProd: 'NRML', hvAt: '12:15', hvExAfter: 58, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
     const isCandle = () => H.kind === 'candle';
@@ -274,7 +274,7 @@
             : hy ? "Wing's leg ladder until the first leg is booked (arm, step, book one step below its best; stop-loss on the net) — then Candle's net rules: base, stop base − SL, target base + %, give back % of the best"
             : "each leg's own P&L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement";
         const show = (id, on) => { if ($(id)) $(id).style.display = on ? '' : 'none'; };
-        show('hvWingW', wg || hy); show('hvCandleW', c); show('hvTrendW', tr); show('hvQuickW', qk); show('hvShortW', sh); show('hvExAW', !sh); show('hvExAtW', sh); hvCapUi();
+        show('hvWingW', wg || hy); show('hvCandleW', c); show('hvTrendW', tr); show('hvQuickW', qk); show('hvShortW', sh); show('hvExAW', true); show('hvExAtW', false); hvCapUi();
         show('hvWLossW', wg); show('hvHybW', hy); show('hvLRRow', wg); show('hvSrcRow', wg || hy);
         if (!(wg || hy) && segVal('hvSrc') === 'pos') clickSeg('hvSrc', 'new');
         const longOnly = c || tr || qk;

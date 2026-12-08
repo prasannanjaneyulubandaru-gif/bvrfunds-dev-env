@@ -793,7 +793,7 @@
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
                 `Entered at ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}<br>` +
                 (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · ')}</div>` : ''}
-            ${s.lock && s.status === 'pending' ? `<div class="sc-res">⚖️ since ${esc(s.lock.since)} watching ${(s.lock.strikes || [s.lock.atm]).join(' · ')} · enters the first within ${s.harvest.bal_pts} pts${s.lock.px ? ` · closest now ${s.lock.best || s.lock.atm}: ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · skips at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
+            ${s.lock && !s.basket && s.status === 'pending' ? `<div class="sc-res">⚖️ since ${esc(s.lock.since)} watching ${(s.lock.strikes || [s.lock.atm]).join(' · ')} · enters the first within ${s.harvest.bal_pts} pts${s.lock.px ? ` · closest now ${s.lock.best || s.lock.atm}: ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · skips at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
             ${s.harvest && s.harvest.on ? hvBlock(s) : ''}
             ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}</div>` : ''}
             ${s.note ? `<div class="sc-res">${esc(s.note)}</div>` : ''}
@@ -1025,7 +1025,8 @@
         render();
         refresh();
         clearInterval(S.timer);
-        S.timer = setInterval(() => { if (!$('schedulesPage').classList.contains('hidden')) refresh(); }, 5000);
+        S.timer = setInterval(() => { if ($('schedulesPage').classList.contains('hidden')) return;     // every second while a run is open, else every 5 s
+            S.tk = (S.tk || 0) + 1; if ((S.items || []).some(x => ['open', 'firing', 'closing'].includes(x.status)) || S.tk % 5 === 0) refresh(); }, 1000);
         clearInterval(S.pvTimer);
         S.pvTimer = setInterval(() => { if (!$('schedulesPage').classList.contains('hidden')) preview(); }, 30000);
     };

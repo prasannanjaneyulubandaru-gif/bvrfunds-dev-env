@@ -1,0 +1,90 @@
+// 🌾 Deploy with engine — places the basket now and runs Candle or Wing harvest on it.
+// It then shows under Schedules → ⚡ Live (or 📝 Paper) like any other run.
+(function () {
+    const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:5050' : 'https://bvrfunds.top';
+    const $ = id => document.getElementById(id);
+    const TICKS = [5, 10, 15, 20, 30, 40, 45, 50, 55, 60];
+    let eng = 'hybrid', paper = false;
+
+    function css() {
+        if ($('edCss')) return;
+        const st = document.createElement('style');
+        st.id = 'edCss';
+        st.textContent = `
+        #edModal { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 12px; }
+        #edModal .ed-box { background: #0f1b2d; border: 1px solid #1f3a4d; border-radius: 12px; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; padding: 16px; color: #e2e8f0; font-size: 13px; }
+        #edModal h3 { font-size: 15px; font-weight: 700; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; }
+        #edModal .ed-legs { font-family: ui-monospace, monospace; font-size: 12px; color: #94a3b8; margin-bottom: 10px; }
+        #edModal .ed-seg { display: inline-flex; border: 1px solid #1f3a4d; border-radius: 8px; overflow: hidden; margin: 4px 0 10px; }
+        #edModal .ed-seg button { padding: 7px 14px; background: transparent; color: #94a3b8; font-weight: 600; border: 0; cursor: pointer; }
+        #edModal .ed-seg button.on { background: #14b8a6; color: #042f2e; }
+        #edModal .ed-seg button:disabled { opacity: .35; cursor: not-allowed; }
+        #edModal .ed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0; }
+        #edModal input[type=number], #edModal select { background: #13263b; border: 1px solid #1f3a4d; color: #e2e8f0; border-radius: 6px; padding: 4px 6px; width: 72px; }
+        #edModal .ed-dim { color: #64748b; font-size: 12px; }
+        #edModal .ed-go { width: 100%; margin-top: 12px; padding: 11px; border-radius: 8px; border: 0; background: #2563eb; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+        #edModal .ed-msg { margin-top: 8px; font-size: 12px; }
+        @media (max-width: 640px) { #edModal .ed-box { padding: 12px; } #edModal input[type=number] { width: 64px; } }`;
+        document.head.appendChild(st);
+    }
+    const num = (id, v, step, w) => `<input id="${id}" type="number" value="${v}" step="${step}" min="0"${w ? ` style="width:${w}px"` : ''}>`;
+
+    window.edOpen = function () {
+        const orders = window.BasketManager ? window.BasketManager.getOrders() : [];
+        if (!orders.length) { alert('The basket is empty'); return; }
+        css();
+        const sells = orders.some(o => o.transaction_type === 'SELL');
+        if (sells) eng = 'hybrid';
+        const lots = Math.max(...orders.map(o => +o.lots || 1));
+        const m = document.createElement('div');
+        m.id = 'edModal';
+        m.innerHTML = `<div class="ed-box">
+            <h3>🌾 Deploy with engine <button onclick="edClose()" style="background:none;border:0;color:#94a3b8;font-size:20px;cursor:pointer">×</button></h3>
+            <div class="ed-legs">${orders.map(o => `${o.transaction_type === 'SELL' ? 'S' : 'B'} ${o.lots}L ${o.tradingsymbol}`).join(' · ')}</div>
+            <div class="ed-seg" id="edEng"><button data-v="candle"${sells ? ' disabled title="Candle books the leg furthest up — bought legs only"' : ''}>🕯️ Candle</button><button data-v="hybrid">🪽 Wing</button></div>
+            <div id="edCandle" class="ed-row">book the leg furthest up every ${num('edCWin', 10, 1, 56)} min after entry ·</div>
+            <div id="edWing" class="ed-row">a leg arms at ${num('edWArm', 1.5, 0.5)}% · step ${num('edWStep', 0.5, 0.1)}% · booked one step below its best</div>
+            <div class="ed-row">stop-loss ${num('edSL', 1, 0.25)}% of capital on the net</div>
+            <div class="ed-row"><span class="ed-dim">after the first booking: base = net then, stop base − stop-loss ·</span>
+                <label><input type="checkbox" id="edStpOn" checked> step the base every</label>${num('edStp', 1, 0.25, 56)}%</div>
+            <div class="ed-row"><label><input type="checkbox" id="edGiveOn"> once net ≥ base +</label>${num('edTgt', 1, 0.25, 56)}% give back ${num('edGive', 50, 5, 56)}% of the best</div>
+            <div class="ed-row">exit after ${num('edExit', 30, 1)} min · ⏱ live acts every <select id="edTick">${TICKS.map(v => `<option value="${v}"${v === 30 ? ' selected' : ''}>${v} s</option>`).join('')}</select></div>
+            <div class="ed-row">capital ₹ ${num('edCap', lots * 50000, 10000, 110)} <span class="ed-dim">= ${lots} lot(s) × ₹50,000 · every % is measured on this</span></div>
+            <div class="ed-seg" id="edMode"><button data-v="paper">📝 Paper</button><button data-v="live">⚡ Live</button></div>
+            <button class="ed-go" onclick="edDeploy()">Deploy</button>
+            <div id="edMsg" class="ed-msg"></div></div>`;
+        m.addEventListener('click', e => { if (e.target === m) edClose(); });
+        document.body.appendChild(m);
+        const seg = (id, val, fn) => { const el = $(id);
+            const set = v => { [...el.children].forEach(b => b.classList.toggle('on', b.dataset.v === v)); fn(v); };
+            el.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) set(b.dataset.v); }; set(val); };
+        seg('edEng', eng, v => { eng = v; $('edCandle').style.display = v === 'candle' ? '' : 'none'; $('edWing').style.display = v === 'candle' ? 'none' : '';
+            $('edExit').value = v === 'candle' ? 58 : 30; });
+        seg('edMode', paper ? 'paper' : 'live', v => { paper = v === 'paper'; });
+    };
+    window.edClose = () => { const m = $('edModal'); if (m) m.remove(); };
+
+    window.edDeploy = async function () {
+        const orders = window.BasketManager.getOrders();
+        const h = { mode: eng, paper, wsl: +$('edSL').value, cstp_on: $('edStpOn').checked, cstp: +$('edStp').value,
+                    cgive_on: $('edGiveOn').checked, ctgt: +$('edTgt').value, cgive: +$('edGive').value,
+                    tick: +$('edTick').value, cap: +$('edCap').value };
+        if (eng === 'candle') Object.assign(h, { cwin: +$('edCWin').value || 10, cmin: 0, cframe: 60 });
+        else Object.assign(h, { warm: +$('edWArm').value, wstep: +$('edWStep').value });
+        const exit_after = +$('edExit').value || 30;
+        if (!confirm(`${eng === 'candle' ? '🕯️ Candle' : '🪽 Wing'} harvest on ${orders.length} leg(s), exit after ${exit_after} min\n` +
+            orders.map(o => `  ${o.transaction_type} ${o.lots}L ${o.tradingsymbol}`).join('\n') + '\n\n' +
+            (paper ? '📝 PAPER — nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders will be placed now.'))) return;
+        $('edMsg').innerHTML = '<span style="color:#94a3b8">Deploying…</span>';
+        try {
+            const r = await fetch(`${API}/api/schedules/basket-harvest`, { method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') },
+                body: JSON.stringify({ orders: orders.map(o => ({ tradingsymbol: o.tradingsymbol, transaction_type: o.transaction_type, lots: +o.lots, product: o.product })),
+                                       product: orders[0].product, exit_after, harvest: h }) });
+            const d = await r.json();
+            if (!d.success) throw new Error(d.error || 'failed');
+            $('edMsg').innerHTML = `<span style="color:#4ade80">✓ Deploying — follow it under Schedules → ${paper ? '📝 Paper' : '⚡ Live'}</span>`;
+            setTimeout(edClose, 2500);
+        } catch (e) { $('edMsg').innerHTML = `<span style="color:#f87171">${String(e.message).replace(/</g, '&lt;')}</span>`; }
+    };
+})();

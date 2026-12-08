@@ -326,7 +326,21 @@ function displayPositions(positions) {
         const card = document.getElementById(`poscard-${idx}`);
         if (!card) return;
         card.innerHTML = _positionCardHtml(p, idx);
-        if (!_isClosed(p)) card.addEventListener('click', () => selectPosition(p, card));
+        if (_isClosed(p)) return;
+        const engOk = !!card.querySelector('.pos-eng-chk');
+        if (engOk && (positionsState.engSel || new Set()).has(p.tradingsymbol)) card.classList.add('pos-eng-on');
+        // Ctrl-click (Windows) / ⌘-click (Mac) or press-and-hold (iPhone / iPad) = select for 🌾 Deploy with engine
+        let held = false, timer = null;
+        if (engOk) {
+            card.addEventListener('touchstart', () => { held = false; timer = setTimeout(() => { held = true; _engFlip(p.tradingsymbol); if (navigator.vibrate) navigator.vibrate(15); }, 450); }, { passive: true });
+            ['touchend', 'touchmove', 'touchcancel'].forEach(ev => card.addEventListener(ev, () => clearTimeout(timer), { passive: true }));
+            card.addEventListener('contextmenu', e => { if (held) e.preventDefault(); });
+        }
+        card.addEventListener('click', e => {
+            if (engOk && (e.metaKey || e.ctrlKey)) { e.preventDefault(); _engFlip(p.tradingsymbol); return; }
+            if (held) { held = false; return; }
+            selectPosition(p, card);
+        });
     });
 
     _updateLivePnl();
@@ -1445,21 +1459,32 @@ function _engBar() {
         bar = document.createElement('div');
         bar.id = 'engBar';
         bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;display:flex;gap:8px;align-items:center;background:#0f1b2d;border:1px solid #14b8a6;border-radius:12px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw';
-        document.body.appendChild(bar);
+        // lives inside the Manage Positions page, so it disappears with it on other tabs
+        (document.getElementById('managePositionsPage') || document.body).appendChild(bar);
     }
-    bar.innerHTML = `<span style="color:#94a3b8;font-size:12px">${sel.size} selected</span>
+    bar.innerHTML = `<span style="color:#94a3b8;font-size:12px">${sel.size} selected · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}-click or hold to add</span>
         <button onclick="_engDeploy()" style="background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
         <button onclick="_engClear()" style="background:none;border:1px solid #1f3a4d;color:#94a3b8;border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
 }
 function _engToggle(el) {
     positionsState.engSel = positionsState.engSel || new Set();
     if (el.checked) positionsState.engSel.add(el.dataset.sym); else positionsState.engSel.delete(el.dataset.sym);
+    _engPaint();
+}
+function _engFlip(sym) {
+    positionsState.engSel = positionsState.engSel || new Set();
+    if (positionsState.engSel.has(sym)) positionsState.engSel.delete(sym); else positionsState.engSel.add(sym);
+    _engPaint();
+}
+function _engPaint() {
+    const sel = positionsState.engSel || new Set();
+    document.querySelectorAll('.pos-eng-chk').forEach(c => { const on = sel.has(c.dataset.sym); c.checked = on;
+        const card = c.closest('.position-card'); if (card) card.classList.toggle('pos-eng-on', on); });
     _engBar();
 }
 function _engClear() {
     positionsState.engSel = new Set();
-    document.querySelectorAll('.pos-eng-chk').forEach(c => { c.checked = false; });
-    _engBar();
+    _engPaint();
 }
 function _engDeploy() {
     const sel = positionsState.engSel || new Set();

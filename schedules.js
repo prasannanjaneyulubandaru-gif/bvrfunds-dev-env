@@ -55,7 +55,7 @@
                 <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
                 <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><span id="hvExAW" class="sc-inline"><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="30" style="width:76px"><span>min</span></span>
-                <span id="hvExAtW" class="sc-inline" style="display:none"><label>Exit at</label><input id="hvSExAt" type="text" inputmode="numeric" maxlength="5" value="15:15" style="width:76px"><span class="text-xs text-gray-400">once a day · held until then unless a rule exits first</span></span>
+                <span id="hvExAtW" class="sc-inline" style="display:none"><label>Exit at</label><input id="hvSExAt" type="text" inputmode="numeric" maxlength="5" value="15:00" style="width:76px"><span class="text-xs text-gray-400">once a day · held until then unless a rule exits first</span></span>
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
                 <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="1.5" style="width:66px"><span>%</span>
@@ -84,7 +84,7 @@
                 <span id="hvShortW" class="sc-inline" style="display:none"><span class="text-xs text-gray-400">always hedged ·</span>
                 <label>hedges</label><input id="hvSHedge" type="number" min="50" step="50" value="500" style="width:72px"><span>pts beyond each sold strike ·</span>
                 <label>kill switch</label><input id="hvSKill" type="number" min="0.1" step="0.25" value="1.5" style="width:62px"><span>% of capital (beats every rule)</span>
-                <span id="hvSStrdW" class="sc-inline"><span class="sc-sep">·</span><label class="sc-chk"><input type="checkbox" id="hvSSlOn" checked onchange="hvSUi()"> stop each sold leg at +</label>
+                <span id="hvSStrdW" class="sc-inline"><span class="sc-sep">·</span><label class="sc-chk"><input type="checkbox" id="hvSSlOn" onchange="hvSUi()"> stop each sold leg at +</label>
                 <select id="hvSSl"><option value="30" selected>30</option><option value="40">40</option></select><span>% of its fill</span>
                 <span id="hvSBeTxt" class="text-xs text-gray-400" style="display:none">unticked: exit everything when the index touches a breakeven (strike ± net credit)</span></span>
                 <span id="hvSStrgW" class="sc-inline" style="display:none"><span class="sc-sep">·</span><label>roll the winning leg when it is ≤</label><input id="hvSRTrig" type="number" min="10" max="95" step="5" value="60" style="width:56px"><span>% of the losing leg, to a strike priced ~</span>
@@ -209,7 +209,7 @@
         $('scGo').onclick = submit;
         segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', !/strangle/.test(v)); H.adj = { CE: 0, PE: 0 }; hvSUi(); hvPreview(); });
         segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = H.kind === 'short' ? DEFP[v].wing : v === 'BANKNIFTY' ? 200 : 100;
-            if (H.kind === 'short') $('hvSHedge').value = DEFP[v].hedge; hvExpiries(); });
+            if (H.kind === 'short') $('hvSHedge').value = v === 'NIFTY' ? 700 : DEFP[v].hedge; hvExpiries(); });
         $('hvWidth').addEventListener('change', () => { H.adj = { CE: 0, PE: 0 }; });
         hvEntryMin();
         segClick('hvMode', () => {});
@@ -249,7 +249,7 @@
     const cWins = () => { const f = cFrame(), a = []; for (let m = 9 * 60 + 15 + f; m <= 15 * 60 + 15; m += f) a.push(`${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); return a; };
     window.hvCFrameUi = () => { const f = cFrame(); $('hvCWin').value = { 15: 5, 30: 10, 60: 10 }[f]; $('hvExAfter').value = f - 2;   // out 2 min before the next candle closes
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(cFix); };
-    const S_DEF = { hvProd: 'MIS', hvAt: '09:20', hvExAfter: 58, hvTimes: '09:20', hvBtAt: '09:20', hvBrTimes: '09:20' };   // option selling: one entry a day
+    const S_DEF = { hvProd: 'MIS', hvLots: 4, hvAt: '10:00', hvExAfter: 58, hvTimes: '10:00', hvBtAt: '10:00', hvBrTimes: '10:00' };   // option selling: one entry a day
     const isShort = () => H.kind === 'short';
     const exAt = (at, after) => isShort() ? $('hvSExAt').value : tfmt(Math.min(tsec('15:29'), tsec(at) + 60 * after));
     const C_DEF = { hvProd: 'NRML', hvAt: '12:15', hvExAfter: 58, hvTimes: '12:15, 13:15, 14:15', hvBtAt: '12:15', hvBrTimes: '12:15, 13:15, 14:15' };
@@ -281,7 +281,7 @@
         [...$('hvStrat').children].forEach(b => { const ss = /^ss/.test(b.dataset.v); b.style.display = (ss && longOnly) || (!ss && sh) ? 'none' : ''; });
         if (longOnly && /^ss/.test(segVal('hvStrat'))) clickSeg('hvStrat', segVal('hvStrat') === 'sstrangle' ? 'strangle' : 'straddle');
         if (sh && !/^ss/.test(segVal('hvStrat'))) clickSeg('hvStrat', segVal('hvStrat') === 'strangle' ? 'sstrangle' : 'sstraddle');
-        if (sh) { $('hvSHedge').value = DEFP[H.index].hedge; hvSUi(); }
+        if (sh) { $('hvSHedge').value = H.index === 'NIFTY' ? 700 : DEFP[H.index].hedge; hvSUi(); }
         if (!H.editId && H.act !== 'now') $('hvGo').textContent = { candle: '🕯️ Schedule candle harvest', hybrid: '🪽 Schedule wing harvest', short: '🔻 Schedule option selling', trend: '🚀 Schedule trend harvest', quick: '⚡ Schedule quick straddle' }[v] || '🪽 Schedule harvest';
         const R = RES[v]; $('hvBtOut').innerHTML = ''; if (R.view) R.view();
         ['hvBtMsg', 'hvBrMsg'].forEach(id => { $(id).innerHTML = (R.m && R.m[id]) || H.defMsg[id]; });

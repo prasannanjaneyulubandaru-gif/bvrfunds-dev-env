@@ -86,14 +86,15 @@
                 <label>kill switch</label><input id="hvSKill" type="number" min="0.1" step="0.25" value="1.5" style="width:62px"><span>% of capital (beats every rule)</span>
                 <span id="hvSStrdW" class="sc-inline"><span class="sc-sep">·</span><label class="sc-chk"><input type="checkbox" id="hvSSlOn" checked onchange="hvSUi()"> stop each sold leg at +</label>
                 <select id="hvSSl"><option value="30" selected>30</option><option value="40">40</option></select><span>% of its fill</span>
-                <span id="hvSSlW" class="sc-inline"><span class="text-xs text-gray-400">(a Kite SL sits 5% wider as backup) · then base = net, stop base −</span><input id="hvSSL" type="number" min="0.1" step="0.25" value="1" style="width:56px"><span>%,</span>
-                <label class="sc-chk"><input type="checkbox" id="hvSStpOn" checked> step the base every</label><input id="hvSStp" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>%</span>
-                <label class="sc-chk"><input type="checkbox" id="hvSGiveOn"> once net ≥ base +</label><input id="hvSTgt" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>%, give back</span>
-                <input id="hvSGive" type="number" min="1" max="99" step="5" value="30" style="width:56px"><span>% of the best</span></span>
                 <span id="hvSBeTxt" class="text-xs text-gray-400" style="display:none">unticked: exit everything when the index touches a breakeven (strike ± net credit)</span></span>
                 <span id="hvSStrgW" class="sc-inline" style="display:none"><span class="sc-sep">·</span><label>roll the winning leg when it is ≤</label><input id="hvSRTrig" type="number" min="10" max="95" step="5" value="60" style="width:56px"><span>% of the losing leg, to a strike priced ~</span>
                 <input id="hvSRTo" type="number" min="10" max="100" step="5" value="75" style="width:56px"><span>% of it · at most</span><input id="hvSRMax" type="number" min="0" max="10" value="4" style="width:48px"><span>rolls · once it is a straddle, exit when one leg is</span>
-                <input id="hvSRatio" type="number" min="1.1" max="10" step="0.1" value="2" style="width:56px"><span>× the other</span></span></span>
+                <input id="hvSRatio" type="number" min="1.1" max="10" step="0.1" value="2" style="width:56px"><span>× the other</span></span>
+                <span id="hvSSlW" class="sc-inline"><span class="sc-sep">·</span><span id="hvSTrTxt" class="text-xs text-gray-400"></span>
+                <label class="sc-chk"><input type="checkbox" id="hvSStpOn" checked> profit trail: every</label><input id="hvSStp" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>% the net gains, the stop rises that much · stop sits</span>
+                <input id="hvSSL" type="number" min="0.1" step="0.25" value="1" style="width:56px"><span>% below the step</span>
+                <label class="sc-chk"><input type="checkbox" id="hvSGiveOn"> once net ≥ base +</label><input id="hvSTgt" type="number" min="0.05" step="0.25" value="1" style="width:56px"><span>%, give back</span>
+                <input id="hvSGive" type="number" min="1" max="99" step="5" value="30" style="width:56px"><span>% of the best (leg-stop straddle only)</span></span></span>
                 <span id="hvCandleW" class="sc-inline" style="display:none"><label>candle</label><select id="hvCFrame" onchange="hvCFrameUi()"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>1 hour</option></select>
                 <label>book at each</label><input id="hvCWin" type="number" min="1" max="60" value="10" style="width:52px"><span>min after entry, then every that many min: the leg furthest up, flat ·</span>
                 <label>min gain</label><input id="hvCMin" type="number" min="0" step="0.5" value="0" style="width:56px"><span>% (0 = any)</span>
@@ -290,7 +291,8 @@
     const RES = { wing: {}, candle: {}, hybrid: {}, trend: {}, quick: {}, short: {} };
     window.hvSUi = () => { if (H.kind !== 'short') return; const g = segVal('hvStrat') === 'sstrangle', on = $('hvSSlOn').checked;
         $('hvSStrdW').style.display = g ? 'none' : ''; $('hvSStrgW').style.display = g ? '' : 'none';
-        $('hvSSlW').style.display = on ? '' : 'none'; $('hvSBeTxt').style.display = on ? 'none' : '';
+        $('hvSBeTxt').style.display = on || g ? 'none' : '';
+        $('hvSTrTxt').textContent = !g && on ? '(Kite SL 5% wider as backup) after a leg stop: base = net then ·' : 'from the entry (+1% → stop 0%, +2% → +1% …) ·';
         if (g && !H.sWide) { $('hvWidth').value = DEFP[H.index].wing; H.sWide = true; } };
     const setMsg = (kind, id, html) => { const R = RES[kind]; R.m = R.m || {}; R.m[id] = html; if (kind === H.kind) $(id).innerHTML = html; };
     // strikes are offsets from the ATM at fire time; ◂ ▸ move a leg one strike

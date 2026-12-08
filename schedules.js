@@ -695,6 +695,8 @@
         const txt = `${s.name} · ${s.day}\n` + (st.events || []).map(e => `${e.t} ${e.msg}`).join('\n');
         const done = ok => { btn.textContent = ok ? '✓ copied' : '⚠️ copy blocked'; setTimeout(() => { btn.textContent = '📋 Copy'; }, 2500); };
         try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (e) { done(false); } };
+    let SC_TAB = (() => { try { return localStorage.getItem('sc_tab') || 'rep'; } catch (e) { return 'rep'; } })();
+    window.scTab = k => { SC_TAB = k; try { localStorage.setItem('sc_tab', k); } catch (e) {} list(S.items); };
     function list(items) {
         const el = $('scList');
         if (!el) return;
@@ -708,23 +710,25 @@
         const badge = { pending: 'sc-b-p', firing: 'sc-b-f', open: 'sc-b-o', closing: 'sc-b-f', closed: 'sc-b-d', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
-        // group: each repeating schedule followed by its own entries (by time), then everything else
+        // three tabs: repeating templates · live runs · paper runs
+        const tmin = s => (s.repeat ? s.repeat.times[0] : (s.trigger || {}).at) || '99:99';
         const MODE = { wing: 1, hybrid: 2, trend: 3, quick: 4, candle: 5 };
-        const tmin = s => { const t = (s.repeat ? s.repeat.times[0] : (s.trigger || {}).at) || '99:99'; return t; };
         const kind = s => (s.harvest && s.harvest.on ? MODE[s.harvest.mode] || 6 : 7);
-        const live = s => (s.harvest && s.harvest.on && s.harvest.paper ? 1 : 0);
+        const isTpl = s => ['repeat', 'stopped'].includes(s.status);
+        const isPaper = s => !!(s.harvest && s.harvest.on && s.harvest.paper);
         const STAT = { open: 0, firing: 0, closing: 0, pending: 1, closed: 2, done: 2, failed: 2, cancelled: 3, expired: 3 };
-        const byOrder = (a, b) => kind(a) - kind(b) || live(a) - live(b) || tmin(a).localeCompare(tmin(b)) || a.name.localeCompare(b.name);
-        const tpls = items.filter(x => ['repeat', 'stopped'].includes(x.status)).sort((a, b) => (a.status === 'stopped') - (b.status === 'stopped') || byOrder(a, b));
-        const ids = new Set(tpls.map(t => t.id));
-        const kidsOf = id => items.filter(x => x.parent === id && !['repeat', 'stopped'].includes(x.status))
-            .sort((a, b) => (a.day || '').localeCompare(b.day || '') || tmin(a).localeCompare(tmin(b)));
-        const rest = items.filter(x => !['repeat', 'stopped'].includes(x.status) && !ids.has(x.parent))
-            .sort((a, b) => (STAT[a.status] ?? 4) - (STAT[b.status] ?? 4) || (a.day || '').localeCompare(b.day || '') || tmin(a).localeCompare(tmin(b)));
-        const ordered = [];
-        tpls.forEach(t => { ordered.push([t, false]); kidsOf(t.id).forEach(k => ordered.push([k, true])); });
-        if (rest.length) { ordered.push([null, false]); rest.forEach(k => ordered.push([k, false])); }
-        el.innerHTML = ordered.map(([s, kid]) => !s ? '<div class="sc-grp">Other schedules</div>' : `<div class="sc-item${kid ? ' sc-kid' : ' sc-tpl'}">
+        const G = {
+            rep: items.filter(isTpl).sort((a, b) => (a.status === 'stopped') - (b.status === 'stopped') || isPaper(a) - isPaper(b) || kind(a) - kind(b) || tmin(a).localeCompare(tmin(b))),
+            live: items.filter(x => !isTpl(x) && !isPaper(x)), paper: items.filter(x => !isTpl(x) && isPaper(x)) };
+        const run = (a, b) => (STAT[a.status] ?? 4) - (STAT[b.status] ?? 4) || (a.day || '').localeCompare(b.day || '') || tmin(a).localeCompare(tmin(b)) || kind(a) - kind(b);
+        G.live.sort(run); G.paper.sort(run);
+        const act = g => G[g].filter(x => ['pending', 'open', 'firing', 'closing', 'repeat'].includes(x.status)).length;
+        if (!G[SC_TAB]) SC_TAB = 'rep';
+        const tabs = `<div class="sc-tabs">${[['rep', '🔁 Repeating'], ['live', '⚡ Live'], ['paper', '📝 Paper']].map(([k, t]) =>
+            `<button class="sc-tab${SC_TAB === k ? ' on' : ''}" onclick="scTab('${k}')">${t} <span class="sc-cnt">${act(k)}/${G[k].length}</span></button>`).join('')}</div>`;
+        const ordered = G[SC_TAB].map(x => [x, false]);
+        if (!ordered.length) { el.innerHTML = tabs + '<div class="sc-empty">Nothing here.</div>'; return; }
+        el.innerHTML = tabs + ordered.map(([s]) => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 <span class="sc-acts">${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}

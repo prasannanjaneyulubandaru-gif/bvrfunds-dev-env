@@ -646,7 +646,7 @@
             const d = await call('schedules', 'POST', body);
             if (!d.success) throw new Error(d.error);
             $('hvMsg').innerHTML = `<span class="text-green-400">✓ ${H.editId ? 'Saved changes — ' : ''}${paper ? 'Paper' : 'Live'} harvest ${now ? 'deploying now — see Live/Paper below' : `scheduled for ${dayTxt(d.day)} at ${body.trigger.at}`}</span>`;
-            H.editId = null; $('hvGo').textContent = '🪽 Schedule harvest';
+            H.editId = null; hvAct(H.act || 'sched');
             list(d.schedules);
         } catch (e) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }

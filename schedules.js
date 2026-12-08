@@ -273,7 +273,7 @@
             : hy ? "Wing's leg ladder until the first leg is booked (arm, step, book one step below its best; stop-loss on the net) — then Candle's net rules: base, stop base − SL, target base + %, give back % of the best"
             : "each leg's own P&L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement";
         const show = (id, on) => { if ($(id)) $(id).style.display = on ? '' : 'none'; };
-        show('hvWingW', wg || hy); show('hvCandleW', c); show('hvTrendW', tr); show('hvQuickW', qk); show('hvShortW', sh); show('hvExAW', !sh); show('hvExAtW', sh);
+        show('hvWingW', wg || hy); show('hvCandleW', c); show('hvTrendW', tr); show('hvQuickW', qk); show('hvShortW', sh); show('hvExAW', !sh); show('hvExAtW', sh); hvCapUi();
         show('hvWLossW', wg); show('hvHybW', hy); show('hvLRRow', wg); show('hvSrcRow', wg || hy);
         if (!(wg || hy) && segVal('hvSrc') === 'pos') clickSeg('hvSrc', 'new');
         const longOnly = c || tr || qk;
@@ -316,7 +316,7 @@
         catch (e) { btn.textContent = '⚠️ ' + e.message; }
         setTimeout(() => { btn.disabled = false; btn.textContent = '🔔 Test Telegram alert'; }, 6000); };
     window.hvCapUi = save => { const on = $('hvCapOn').checked;
-        if (on) $('hvCap').value = (+$('hvLots').value || 1) * 50000;      // own capital = lots × ₹50,000
+        if (on) $('hvCap').value = (+$('hvLots').value || 1) * (H.kind === 'short' ? 120000 : 50000);      // own capital = lots × ₹50,000 (option selling: × ₹1.2 L)
         const v = +$('hvCap').value || 0;
         $('hvCap').disabled = !on; $('hvCapW').classList.toggle('sc-dim', !on);
         $('hvCapTxt').textContent = on ? (v >= 1000 ? `= ${inLk(v)}` : 'enter at least ₹1,000') : '';

@@ -214,7 +214,9 @@ function displayPnlSummary(data) {
 
     pnlContainer.innerHTML =
         card('Net P&L',        displayNetPnl,         data.net_pnl >= 0 ? T.profitText() : T.lossText(),   data.net_pnl >= 0 ? T.profitBg() : T.lossBg(),   data.net_pnl >= 0 ? T.profitBorder() : T.lossBorder()) +
-        card("Day's ROI",      displayRoi,            data.days_roi >= 0 ? T.profitText() : T.lossText(),   data.days_roi >= 0 ? T.profitBg() : T.lossBg(),   data.days_roi >= 0 ? T.profitBorder() : T.lossBorder()) +
+        card("Day's ROI",      displayRoi,            data.days_roi >= 0 ? T.profitText() : T.lossText(),   data.days_roi >= 0 ? T.profitBg() : T.lossBg(),   data.days_roi >= 0 ? T.profitBorder() : T.lossBorder(),
+             dashboardState.privacyMode || !data.roi_base ? '' : ((f => `today's M2M on ${f(data.roi_base)}` + (data.carried_value > 0 ? ` (${f(data.opening_balance)} cash + ${f(data.carried_value)} carried)` : ''))(v => v >= 1e5 ? `₹${(v / 1e5).toFixed(2)} L` : `₹${Math.round(v / 1e3)} k`)),
+             "Today's move (M2M vs yesterday's close, less today's charges) ÷ (opening cash + long positions carried overnight at yesterday's close)") +
         card('Opening Bal',    displayOpeningBalance, T.textPrimary(),   T.cardBg(),   T.cardBorder()) +
         card('Gross P&L',      displayGrossPnl,       grossPnl >= 0 ? T.profitText() : T.lossText(),        T.cardBg(),   T.cardBorder(),
              `Today's M2M ${m2mText}`,

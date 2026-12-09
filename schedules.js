@@ -233,7 +233,18 @@
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
             $('hvEntryW').style.display = pos ? 'none' : ''; $('hvExChkW').style.display = pos ? '' : 'none';
-            $('hvPosBox').classList.toggle('hidden', !pos); if (pos) hvPositions(); });
+            $('hvPosBox').classList.toggle('hidden', !pos); if (pos) hvPositions();
+            // my positions start now: no Deploy now / Schedule choice, no repeat — one Start button
+            document.querySelector('.sc-actbtns').style.display = pos ? 'none' : '';
+            if (pos) { $('hvActW').classList.remove('hidden'); $('hvActW').querySelector('.sc-rep').style.display = 'none'; $('hvGo').textContent = '🌾 Start on my positions'; hvPosCap(); }
+            else if (H.act) hvAct(H.act); else $('hvActW').classList.add('hidden'); });
+        // capital follows the ticked positions: lots × ₹50,000 (lots from their quantity)
+        window.hvPosCap = () => { const LOT = { NIFTY: 65, BANKNIFTY: 30 };
+            const pick = [...$('hvPosBox').querySelectorAll('input[type=checkbox]:checked')].map(c => (H.pos || [])[+c.dataset.i]).filter(Boolean);
+            if (!pick.length) return;
+            $('hvLots').value = Math.max(...pick.map(p => Math.max(1, Math.round(Math.abs(p.quantity) / (LOT[(p.tradingsymbol.match(/^[A-Z]+/) || [''])[0]] || 1)))));
+            hvCapUi(); };
+        $('hvPosBox').addEventListener('change', () => hvPosCap());
         hvExpiries();
         S.key = S.key || Object.keys(pool())[0];
         paramsUi();
@@ -598,7 +609,7 @@
         try {
             const r = await fetch(`${API}/api/positions`, { headers: { 'X-User-ID': uid() } }).then(r => r.json());
             const nfo = (r.positions || []).filter(p => p.exchange === 'NFO' && p.quantity && /^(NIFTY|BANKNIFTY)\d/.test(p.tradingsymbol));
-            H.pos = nfo;
+            H.pos = nfo; setTimeout(() => window.hvPosCap && hvPosCap(), 0);
             const row = (p, i) => { const ok = p.quantity !== 0 && /(CE|PE)$/.test(p.tradingsymbol);
                 const ltp = p.last_price, up = p.average_price ? (ltp / p.average_price - 1) * 100 : 0;
                 return `<label class="hv-prow${ok ? '' : ' sc-dim'}"><input type="checkbox" data-i="${i}" ${ok ? 'checked' : 'disabled'}>
@@ -814,13 +825,24 @@
         const sg = l => l.side === 'SELL' ? -1 : 1;
         const mtm = open.reduce((a, l) => a + sg(l) * ((mark[l.symbol] ?? l.entry) - l.entry) * l.qty, 0);
         const tot = (st.booked || 0) + mtm, rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
-        const legs = open.map(l => `<span class="sc-hv-leg">${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''))} ${l.entry.toFixed(2)} → <b>${mark[l.symbol] != null ? (+mark[l.symbol]).toFixed(2) : '—'}</b>${l.armed ? ` <span class="text-yellow-400">armed · peak ${(+l.peak).toFixed(2)}</span>` : ''}${cd && st.lpct && st.lpct[l.symbol] != null ? ` <span class="text-gray-400">${st.lpct[l.symbol] >= 0 ? '+' : ''}${st.lpct[l.symbol].toFixed(1)}%${(cd || hy) && st.nstop != null ? ` · net stop ${(+st.nstop).toFixed(2)}%` : ''}</span>` : ''}${wg && st.lpct && st.lpct[l.symbol] != null ? ` <span class="${l.larmed ? 'text-yellow-400' : 'text-gray-500'}">${st.lpct[l.symbol].toFixed(2)}%${l.larmed ? ` · best ${l.lpeak.toFixed(2)}%` : ''}</span>` : ''}${l.rolls ? ` <span class="text-gray-500">roll ${l.rolls}</span>` : ''}${s.status === 'open' && (cd && h.mode === 'candle' || hy) ? ` <button class="sc-x sc-ed sc-fb" onclick="scForce('${s.id}', '${l.symbol}')">✋ Book</button>` : ''}</span>`).join('');
+        const capv = st.cap || h.cap || 0;
+        const canBook = s.status === 'open' && (h.mode === 'candle' || hy);
+        const legs = (st.legs || []).map(l => {
+            const on = l.status === 'open', p = on ? mark[l.symbol] : l.exit;
+            const pnl = p != null ? sg(l) * (p - l.entry) * l.qty : null, pm = p != null && l.entry ? sg(l) * (p - l.entry) / l.entry * 100 : null;
+            const sym = esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''));
+            return `<div class="hv-card${on ? '' : ' hv-done'}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
+                <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span>${on ? '' : ` <span class="hv-tag">${esc(l.status)}</span>`}</div>
+                <div class="hv-c2">${l.entry.toFixed(2)} → <b>${p != null ? (+p).toFixed(2) : '—'}</b></div>
+                <div class="hv-c3">${pnl == null ? '—' : rs(pnl)}${capv && pnl != null ? ` <small>${(pnl / capv * 100 >= 0 ? '+' : '') + (pnl / capv * 100).toFixed(2)}% of capital</small>` : ''}</div>
+                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}${l.armed || l.larmed ? ' · <span class="text-yellow-400">armed</span>' : ''}${l.rolls ? ` · roll ${l.rolls}` : ''}</div>
+                ${on && canBook ? `<button class="sc-x sc-ed hv-book" onclick="scForce('${s.id}', '${l.symbol}')">✋ Book</button>` : ''}</div>`; }).join('');
         const dly = s.status === 'open' && h.mode === 'candle' && !st.won ? ` <button class="sc-x sc-ed sc-fb" onclick="scDelay('${s.id}')" title="push the next booking back one window">⏭ Delay booking${st.nextck ? ` · next ${String(st.nextck).slice(11, 19)}` : ''}</button>` : '';
         const capOf = () => st.cap || h.cap || (h.lock && h.lock.cap);
         const lad = cd || hy || !capOf() ? '' : (wg && st.cap) || pr || (h.lock && st.legs.some(l => l.status === 'booked')) ? `<div class="text-xs">${st.armed ? `${pr ? '' : '🔒 '}floor <b>${(st.floor / capOf() * 100).toFixed(2)}%</b> (₹${Math.round(st.floor).toLocaleString('en-IN')})` : `${wg ? 'total lock arms at ' + h.tparm : 'arms at ' + (pr ? h.parm : h.lock.parm)}%`}
             · now <b>${((st.total || 0) / capOf() * 100).toFixed(2)}%</b> · max ${((st.max || 0) / capOf() * 100).toFixed(2)}%${st.phase === 'wait' && !st.halted ? ` · <span class="text-yellow-400">waiting — replacement at ${new Date(st.wait_until * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>` : ''}</div>` : '';
         return `<div class="sc-res sc-hv">${head}${lad}
-            <div class="sc-hv-pnl">P&amp;L ${rs(tot)} <span class="text-gray-500">booked ${rs(st.booked || 0)} · open ${rs(mtm)}${st.mark_t ? ` · ${st.mark_t}` : ''}</span>${st.halted ? ` <span class="text-red-400">⛔ stopped: ${esc(st.halted)}</span>` : ''}</div>
+            <div class="sc-hv-pnl">P&amp;L ${rs(tot)}${capv ? ` <small class="text-gray-400">${(tot / capv * 100 >= 0 ? '+' : '') + (tot / capv * 100).toFixed(2)}%</small>` : ''} <span class="text-gray-500">booked ${rs(st.booked || 0)} · open ${rs(mtm)}${st.mark_t ? ` · ${st.mark_t}` : ''}</span>${st.nstop != null && capv && !st.halted ? ` <span class="text-yellow-300">· stop ${(+st.nstop).toFixed(2)}% (${rs(st.nstop / 100 * capv)}, ${rs(tot - st.nstop / 100 * capv)} away)</span>` : ''}${st.halted ? ` <span class="text-red-400">⛔ stopped: ${esc(st.halted)}</span>` : ''}</div>
             ${legs || dly ? `<div class="sc-hv-legs">${legs}${dly}</div>` : ''}
             <details data-tl="${s.id}" ${OPEN_TL.has(s.id) ? 'open' : ''} ontoggle="scTl(this)"><summary>Timeline (${(st.events || []).length}) <button type="button" class="sc-x sc-ed" style="margin-left:8px" onclick="event.preventDefault(); scTlCopy('${s.id}', this)">📋 Copy</button></summary><div class="sc-hv-ev">${(st.events || []).slice().reverse().map(e => `<div><span class="text-gray-500">${e.t}</span> ${esc(e.msg)}</div>`).join('')}</div></details></div>`;
     }

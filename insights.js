@@ -126,7 +126,15 @@ function renderPrice(pr) {
     document.getElementById('insIndices').innerHTML = card('nifty', 'NIFTY') + card('banknifty', 'BANKNIFTY');
 
     let g = '';
-    if (d.guidance) g += `<div class="ins-guidance"><div class="ins-insight-h">🧭 Guidance</div><div>${_esc(d.guidance)}</div>
+    const dr = d.drivers || {}, tev = d.today_events || [];
+    const toneC = { bullish: '#22c55e', bearish: '#ef4444', range: '#38bdf8', mixed: '#eab308' }[dr.tone] || '#94a3b8';
+    if (d.guidance) g += `<div class="ins-guidance"><div class="ins-insight-h">🧭 Guidance</div>
+        ${dr.why ? `<div style="margin-bottom:8px"><span style="font-weight:700;color:${toneC};text-transform:uppercase;font-size:12px;letter-spacing:.04em">Why ${_esc(dr.tone || '')}</span> — ${_esc(dr.why)}</div>` : ''}
+        ${tev.length ? `<div style="margin-bottom:8px"><div style="font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em">📅 Today's events</div>
+            ${tev.map(e => `<div style="font-size:13px;margin-top:2px">${e.time_ist ? `<b class="mono">${_esc(e.time_ist)}</b> · ` : ''}${_esc(e.event || '')}${e.effect ? ` <span style="color:#94a3b8">— ${_esc(e.effect)}</span>` : ''}</div>`).join('')}</div>`
+            : dr.why ? `<div style="margin-bottom:8px;font-size:13px;color:#94a3b8">📅 No scheduled events today.</div>` : ''}
+        ${d.expectation ? `<div style="margin-bottom:8px"><span style="font-weight:700;font-size:12px;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em">Expectation</span> — ${_esc(d.expectation)}</div>` : ''}
+        <div>${_esc(d.guidance)}</div>
         ${d.risk ? `<div class="ins-risk">⚠️ ${_esc(d.risk)}</div>` : ''}</div>`;
     if (pr.raw && !pr.data) g += `<div class="ins-card"><div class="ins-label">Claude's reply</div><div class="ins-text" style="white-space:pre-wrap">${_esc(pr.raw)}</div></div>`;
     document.getElementById('insGuidance').innerHTML = g;

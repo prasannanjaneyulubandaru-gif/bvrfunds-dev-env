@@ -47,13 +47,7 @@
             <h3>🌾 Deploy with engine <button onclick="edClose()" style="background:none;border:0;color:#94a3b8;font-size:20px;cursor:pointer">×</button></h3>
             <div class="ed-legs">${SRC ? orders.map(o => `${o.qty > 0 ? 'LONG' : 'SHORT'} ${Math.abs(o.qty)} ${o.tradingsymbol} @ ${o.avg.toFixed(2)}`).join(' · ') + '<br>P&amp;L counted from your Kite averages · nothing is bought — only the exits are placed'
                 : orders.map(o => `${o.transaction_type === 'SELL' ? 'S' : 'B'} ${o.lots}L ${o.tradingsymbol}`).join(' · ')}</div>
-            <div class="ed-seg" id="edEng"><button data-v="candle">🕯️ Candle</button><button data-v="hybrid">🪽 Wing</button>${SRC ? '' : '<button data-v="spreads">🧩 Future spreads</button>'}</div>
-            <div id="edSpreads" class="ed-row" style="display:none;flex-direction:column;align-items:flex-start">
-                <div>No trailing, no stops — the basket is placed as one batch and recorded <b>strategy by strategy</b>, so you can exit each strategy on its own later (Simulate page → Strategies), today or after carrying it overnight.</div>
-                <div class="ed-dim">Contracts bought in one strategy and sold in another are netted before sending · order: option buys → futures → option sells · paced under Kite's rate limit.</div>
-                <div id="edSpList" class="ed-legs" style="margin:4px 0 0"></div>
-                <div class="ed-seg" id="edProd"><button data-v="MIS">MIS</button><button data-v="NRML">NRML</button></div></div>
-            <div id="edRules">
+            <div class="ed-seg" id="edEng"><button data-v="candle">🕯️ Candle</button><button data-v="hybrid">🪽 Wing</button></div>
             <div id="edCandle" class="ed-row">every ${num('edCWin', 10, 1, 56)} min from the start, book the leg most in profit (a sold leg profits as it falls) ·</div>
             <div id="edWing" class="ed-row">a leg arms at ${num('edWArm', 4, 0.5)}% · step ${num('edWStep', 1, 0.1)}% · booked one step below its best</div>
             <div class="ed-row">stop-loss ${num('edSL', 1, 0.25)}% of capital on the net</div>
@@ -62,7 +56,6 @@
             <div class="ed-row"><label><input type="checkbox" id="edGiveOn"> once net ≥ base +</label>${num('edTgt', 1, 0.25, 56)}% give back ${num('edGive', 50, 5, 56)}% of the best</div>
             <div class="ed-row">exit after ${num('edExit', 30, 1)} min · ⏱ live acts every <select id="edTick">${TICKS.map(v => `<option value="${v}"${v === 30 ? ' selected' : ''}>${v === 1 ? 'every tick (off)' : v + ' s'}</option>`).join('')}</select></div>
             <div class="ed-row">capital ₹ ${num('edCap', lots * 50000, 10000, 110)} <span class="ed-dim">= ${lots} lot(s) × ₹50,000 · every % is measured on this</span></div>
-            </div>
             <div class="ed-seg" id="edMode"><button data-v="paper">📝 Paper</button><button data-v="live">⚡ Live</button></div>
             <button class="ed-go" onclick="edDeploy()">Deploy</button>
             <div id="edMsg" class="ed-msg"></div></div>`;
@@ -71,46 +64,14 @@
         const seg = (id, val, fn) => { const el = $(id);
             const set = v => { [...el.children].forEach(b => b.classList.toggle('on', b.dataset.v === v)); fn(v); };
             el.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) set(b.dataset.v); }; set(val); };
-        seg('edEng', eng, v => { eng = v; $('edCandle').style.display = v === 'candle' ? '' : 'none'; $('edWing').style.display = v === 'hybrid' ? '' : 'none';
-            $('edRules').style.display = v === 'spreads' ? 'none' : ''; $('edSpreads').style.display = v === 'spreads' ? 'flex' : 'none';
-            if (v === 'spreads') $('edSpList').innerHTML = edStrats(orders).map(g => `<div><b>${g.name}</b>: ${g.legs.map(l => `${l.side === 'SELL' ? 'S' : 'B'} ${l.lots}L ${l.symbol}`).join(' · ')}</div>`).join('');
+        seg('edEng', eng, v => { eng = v; $('edCandle').style.display = v === 'candle' ? '' : 'none'; $('edWing').style.display = v === 'candle' ? 'none' : '';
             $('edExit').value = 58; $('edSL').value = v === 'candle' ? 1 : 2; });
         window._edOrders = orders;
         seg('edMode', paper ? 'paper' : 'live', v => { paper = v === 'paper'; });
-        seg('edProd', (orders[0] && orders[0].product) === 'MIS' ? 'MIS' : 'NRML', v => { window._edProd = v; });
     };
-    async function edSpreads() {
-        const strategies = edStrats(window._edOrders || []), product = window._edProd || 'NRML';
-        if (!confirm(`🧩 Deploy ${strategies.length} strateg${strategies.length > 1 ? 'ies' : 'y'} as one batch (${product}):\n` +
-            strategies.map(g => `  ${g.name}: ${g.legs.map(l => `${l.side[0]} ${l.lots}L ${l.symbol}`).join(', ')}`).join('\n') +
-            `\n\nNetted before sending · option buys → futures → option sells\n` + (paper ? '📝 PAPER — nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders will be placed now.'))) return;
-        $('edMsg').innerHTML = '<span style="color:#94a3b8">Placing orders (paced)…</span>';
-        try {
-            const r = await fetch(`${API}/api/groups/deploy`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') },
-                body: JSON.stringify({ product, paper, strategies }) });
-            const d = await r.json();
-            if (!d.success) throw new Error(d.error || 'failed');
-            $('edMsg').innerHTML = `<span style="color:#4ade80">✓ ${d.groups.length} strateg${d.groups.length > 1 ? 'ies' : 'y'} recorded · ${d.sent.length} order(s) sent${d.netted ? ` (${d.netted} saved by netting)` : ''}${d.cancelled.length ? ` · ${d.cancelled.join(', ')} cancelled out` : ''}</span>` +
-                (d.errors.length ? `<br><span style="color:#f87171">❌ ${d.errors.map(e => `${e.side} ${e.symbol}: ${e.error}`).join(' · ')}</span>` : '<br><span style="color:#94a3b8">Exit them strategy by strategy on the Simulate page.</span>');
-        } catch (e) { $('edMsg').innerHTML = `<span style="color:#f87171">${String(e.message).replace(/</g, '&lt;')}</span>`; }
-    }
     window.edClose = () => { const m = $('edModal'); if (m) m.remove(); };
 
-    // basket legs → strategies, from the lots each strategy added to each leg (legs edited by hand go to "Custom")
-    function edStrats(orders) {
-        let label = ''; try { label = sessionStorage.getItem('bvr_basket_strategy') || ''; } catch (e) { /* */ }
-        const by = {};
-        orders.forEach(o => {
-            const parts = Object.assign({}, o.parts || { [label.split(' + ').length === 1 && label ? label : 'Custom']: +o.lots });
-            const sum = Object.values(parts).reduce((a, b) => a + b, 0), diff = (+o.lots || 0) - sum;
-            if (diff > 0) parts.Custom = (parts.Custom || 0) + diff;
-            if (diff < 0) { let cut = -diff; Object.keys(parts).reverse().forEach(k => { const t = Math.min(cut, parts[k]); parts[k] -= t; cut -= t; }); }
-            Object.entries(parts).forEach(([name, lots]) => { if (lots > 0) (by[name] = by[name] || []).push({ symbol: o.tradingsymbol, side: o.transaction_type, lots }); });
-        });
-        return Object.entries(by).map(([name, legs]) => ({ name, legs }));
-    }
     window.edDeploy = async function () {
-        if (eng === 'spreads') return edSpreads();
         const orders = window._edOrders || [];
         const h = { mode: eng, paper, wsl: +$('edSL').value, cstp_on: $('edStpOn').checked, cstp: +$('edStp').value,
                     cgive_on: $('edGiveOn').checked, ctgt: +$('edTgt').value, cgive: +$('edGive').value,

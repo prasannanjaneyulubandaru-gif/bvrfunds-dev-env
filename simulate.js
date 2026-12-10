@@ -498,65 +498,6 @@
     window.simEntry = (id, v) => { const l = S.legs.find(x => x.id === id); if (l && isFinite(+v)) l.entry = +v; render(); };
     window.simLoadPositions = loadPositions;
     window.simLoadBasket = loadBasket;
-    // ── 🧩 strategies deployed as one batch: tick to include in the chart, exit one by one ──
-    // (esc defined above)
-    const rsx = v => v == null ? '—' : `<span class="${v < 0 ? 'sim-neg' : 'sim-pos'}">${v < 0 ? '−' : '+'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</span>`;
-    async function loadGroups(keep) {
-        msg('Loading strategies…');
-        try {
-            const d = await fetch(`${API}/api/groups`, { headers: { 'X-User-ID': uid() } }).then(r => r.json());
-            if (!d.success) throw new Error(d.error);
-            S.groups = d.groups || [];
-            const open = S.groups.filter(g => g.status === 'open');
-            if (!keep) {
-                S.legs = S.legs.filter(l => l.source !== 'group' && l.source !== 'positions');    // strategies replace raw positions (no double count)
-                for (const g of open) {
-                    const added = await addSymbols(g.legs.map(l => ({ symbol: l.symbol, qty: (l.side === 'SELL' ? -1 : 1) * l.qty, entry: l.avg })), 'group');
-                    S.legs.slice(-added).forEach(l => { l.group = g.id; l.gname = g.name; });
-                }
-            }
-            msg(open.length ? `${open.length} open strateg${open.length > 1 ? 'ies' : 'y'} loaded — untick one to see the payoff without it` : 'No open strategies (deploy them with 🧩 Future spreads from the basket)');
-        } catch (e) { msg('Could not load strategies: ' + e.message); }
-        groupsUi(); render();
-    }
-    function groupsUi() {
-        const box = $('simGroups'); if (!box) return;
-        const gs = S.groups || [];
-        box.style.display = gs.length ? '' : 'none';
-        if (!gs.length) return;
-        const on = id => S.legs.some(l => l.group === id && l.on);
-        box.innerHTML = `<div class="text-xs font-bold mb-1">🧩 Strategies <span style="color:var(--text-muted);font-weight:400">· untick to see the payoff without it · Exit closes only that strategy's legs (netted, paced)</span></div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px">${gs.map(g => `<div style="border:1px solid var(--border);border-radius:8px;padding:6px 10px;min-width:230px;font-size:12px;${g.status !== 'open' ? 'opacity:.55' : ''}">
-                <div style="display:flex;align-items:center;gap:6px">${g.status === 'open' ? `<input type="checkbox" ${on(g.id) ? 'checked' : ''} onclick="simGroupToggle('${g.id}', this.checked)">` : ''}
-                    <b>${esc(g.name)}</b> <span style="color:var(--text-muted)">${g.product}${g.paper ? ' · 📝 paper' : ''} · ${g.day}</span></div>
-                <div class="mono" style="color:var(--text-muted)">${g.legs.map(l => `${l.side[0]} ${l.qty / (l.lot || 1)}L ${esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d{2}\w{1,3}\d{0,2}/, ''))}`).join(' · ')}</div>
-                <div>${g.status === 'open' ? `P&L ${rsx(g.pnl)}` : `${g.status} · booked ${rsx(g.booked)}`}</div>
-                ${g.status === 'open' ? `<div style="margin-top:4px;display:flex;gap:6px"><button class="sim-btn" onclick="simGroupExit('${g.id}')">Exit this strategy</button>
-                    <button class="sim-btn" title="Remove from the list without placing orders" onclick="simGroupForget('${g.id}')">Forget</button></div>` : ''}</div>`).join('')}</div>`;
-    }
-    window.simLoadGroups = () => loadGroups(false);
-    window.simGroupToggle = (id, v) => { S.legs.forEach(l => { if (l.group === id) l.on = v; }); refreshMargin(); render(); groupsUi(); };
-    async function gpost(path, body) {
-        return fetch(`${API}/api/groups/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() }, body: JSON.stringify(body) }).then(r => r.json());
-    }
-    window.simGroupExit = async id => {
-        const g = (S.groups || []).find(x => x.id === id); if (!g) return;
-        const dry = await gpost('exit', { ids: [id], dry: true });
-        if (!dry.success) { alert(dry.error); return; }
-        if (!confirm(`Exit ${g.name} (${g.product})?\n\n${dry.orders.length ? dry.orders.map(o => `  ${o.side} ${o.qty} ${o.symbol}`).join('\n') : '  nothing to send — its legs net to zero'}\n\n` +
-            `Only this strategy's legs are closed; your other strategies stay. Order: option buys → futures → option sells, paced.\n` +
-            (g.paper ? '📝 PAPER — nothing is sent to Kite.' : '⚡ LIVE — real MARKET orders.'))) return;
-        msg('Exiting ' + g.name + '…');
-        const d = await gpost('exit', { ids: [id] });
-        if (!d.success) { alert(d.error); msg(''); return; }
-        msg(`${g.name}: ${d.sent.length} order(s) sent` + (d.errors.length ? ` · ❌ ${d.errors.map(e => `${e.side} ${e.symbol}: ${e.error}`).join(' · ')}` : ''));
-        S.legs = S.legs.filter(l => l.group !== id);
-        await loadGroups(true);
-    };
-    window.simGroupForget = async id => {
-        if (!confirm('Forget this strategy? No orders are placed — it is only removed from this list.')) return;
-        await gpost('forget', { id }); S.legs = S.legs.filter(l => l.group !== id); await loadGroups(true);
-    };
     window.loadSimulate = async () => {
         await refreshSpot();
         if (S.fromRows) { const rows = S.fromRows; S.fromRows = null; S.legs = [];

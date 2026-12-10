@@ -1164,7 +1164,6 @@
         .sc-acts { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 6px; }
         .sc-acts .sc-ed { margin-left: 0; }
         .sc-actbtns { gap: 10px; }
-        .sc-hvcard.hv-sp > :not(:first-child):not(#hvSpW) { display: none !important; }
         .sc-half { flex: 1 1 0; }
         .sc-go2 { background: #0f766e; }
         .sc-half.on { outline: 2px solid #5eead4; }
@@ -1690,7 +1689,6 @@
                         <div class="flex items-center gap-1.5 text-xs">
                             <button class="sim-btn" onclick="simLoadPositions()" title="Today's open and closed positions">Load today's positions</button>
                             <button class="sim-btn" onclick="simLoadBasket()">Load basket</button>
-                            <button class="sim-btn" onclick="simLoadGroups()" title="Strategies deployed with 🧩 Future spreads — exit them one by one">Load strategies</button>
                             <button class="sim-btn" onclick="simAddOpen()">+ Add leg at target</button>
                             <button class="sim-btn" onclick="simClear()">Clear</button>
                             <span class="sim-sep"></span>
@@ -1722,7 +1720,6 @@
                             </div>
                         </div>
                     </div>
-                    <div id="simGroups" class="sim-card mb-2" style="display:none"></div>
                     <div class="sim-card sim-chart-card mb-2">
                         <div id="simChart"></div>
                     </div>
@@ -1821,13 +1818,13 @@
     <script src="ticker.js?v=20261201q"></script>
     <script src="lock.js?v=20261201q"></script>
     <script src="insights.js?v=20261209a"></script>
-    <script src="simulate.js?v=20261210a"></script>
-    <script src="schedules.js?v=20261210c"></script>
+    <script src="simulate.js?v=20261203a"></script>
+    <script src="schedules.js?v=20261210b"></script>
     <script src="lab.js?v=20261209a"></script>
     <script src="stats.js?v=20261209a"></script>
     <script src="backtest.js?v=20261205d"></script>
-    <script src="strategies.js?v=20261210a"></script>
-    <script src="engine_deploy.js?v=20261210c"></script>
+    <script src="strategies.js?v=20261202z"></script>
+    <script src="engine_deploy.js?v=20261210b"></script>
     <script src="trading_page.js?v=20261201q"></script>  <!-- ★ NEW -->
 
     <script>

@@ -49,7 +49,7 @@
                 : orders.map(o => `${o.transaction_type === 'SELL' ? 'S' : 'B'} ${o.lots}L ${o.tradingsymbol}`).join(' · ')}</div>
             <div class="ed-seg" id="edEng"><button data-v="candle">🕯️ Candle</button><button data-v="hybrid">🪽 Wing</button></div>
             <div id="edCandle" class="ed-row">every ${num('edCWin', 10, 1, 56)} min from the start, book the leg most in profit (a sold leg profits as it falls) ·</div>
-            <div id="edWing" class="ed-row">a leg arms at ${num('edWArm', 1.5, 0.5)}% · step ${num('edWStep', 0.5, 0.1)}% · booked one step below its best</div>
+            <div id="edWing" class="ed-row">a leg arms at ${num('edWArm', 4, 0.5)}% · step ${num('edWStep', 1, 0.1)}% · booked one step below its best</div>
             <div class="ed-row">stop-loss ${num('edSL', 1, 0.25)}% of capital on the net</div>
             <div class="ed-row"><span class="ed-dim">after the first booking: base = net then, stop base − stop-loss ·</span>
                 <label><input type="checkbox" id="edStpOn" checked> step the base every</label>${num('edStp', 1, 0.25, 56)}%</div>
@@ -65,7 +65,7 @@
             const set = v => { [...el.children].forEach(b => b.classList.toggle('on', b.dataset.v === v)); fn(v); };
             el.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) set(b.dataset.v); }; set(val); };
         seg('edEng', eng, v => { eng = v; $('edCandle').style.display = v === 'candle' ? '' : 'none'; $('edWing').style.display = v === 'candle' ? 'none' : '';
-            $('edExit').value = v === 'candle' ? 58 : 30; });
+            $('edExit').value = 58; $('edSL').value = v === 'candle' ? 1 : 2; });
         window._edOrders = orders;
         seg('edMode', paper ? 'paper' : 'live', v => { paper = v === 'paper'; });
     };

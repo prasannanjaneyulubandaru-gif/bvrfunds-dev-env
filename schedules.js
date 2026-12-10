@@ -39,7 +39,8 @@
         <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-card sc-mt sc-hvcard">
-            <div class="sc-row">${seg('hvKind', [['candle', '🕯️ Candle harvest'], ['hybrid', '🪽 Wing harvest'], ['short', '🔻 Option selling']], 'candle')}</div>
+            <div class="sc-row">${seg('hvKind', [['candle', '🕯️ Candle harvest'], ['hybrid', '🪽 Wing harvest'], ['short', '🔻 Option selling'], ['spreads', '🧩 Future spreads']], 'candle')}</div>
+            <div id="hvSpW" class="hidden"></div>
             <div class="sc-row"><span id="hvTitle" class="sc-sec0 m-0">🪽 Wing harvest</span>
                 <span id="hvVerTxt" class="text-xs text-gray-400">each leg's own P&amp;L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement</span></div>
             <div class="sc-row" id="hvSrcRow">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
@@ -55,7 +56,7 @@
                 <span id="hvEntryW" class="sc-inline"><label>Entry at</label><span class="hv-tw"><input id="hvAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:15:30" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvAt\',-15)">▾</button></span></span>
 </span>
                 <label class="sc-chk" id="hvExChkW" style="display:none"><input type="checkbox" id="hvExOn"></label><span id="hvExAW" class="sc-inline"><label>Exit after</label><input id="hvExAfter" type="number" min="1" max="375" step="15" value="58" style="width:76px"><span>min</span></span>
-                <span id="hvExAtW" class="sc-inline" style="display:none"><label>Exit at</label><input id="hvSExAt" type="text" inputmode="numeric" maxlength="5" value="15:00" style="width:76px"><span class="text-xs text-gray-400">every entry is held until then unless a rule exits first</span></span>
+                <span id="hvExAtW" class="sc-inline" style="display:none"><label>Exit at</label><input id="hvSExAt" type="text" inputmode="numeric" maxlength="5" value="15:15" style="width:76px"><span class="text-xs text-gray-400">every entry is held until then unless a rule exits first</span></span>
                 <span class="sc-sep">·</span>
                 <span id="hvWingW" class="sc-inline"><span class="text-xs text-gray-400">capital = today's Kite funds ·</span>
                 <label>Leg arms at</label><input id="hvWArm" type="number" min="0.1" step="0.5" value="4" style="width:66px"><span>%</span>
@@ -228,7 +229,10 @@
             $('hvArchTxt').textContent = ds.length ? `📦 archived: ${ds.length} day(s), ${dayTxt(ds[0])} → ${dayTxt(ds[ds.length - 1])} · archived days replay from the saved candles (expired contracts too); other days from Kite (live contracts only)`
                 : 'no days archived yet — saved every weekday after 15:40'; }).catch(() => {});
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
-        segClick('hvKind', v => hvKind(v)); clickSeg('hvKind', 'candle');
+        segClick('hvKind', v => { const sp = v === 'spreads';
+            document.querySelector('.sc-hvcard').classList.toggle('hv-sp', sp); $('hvSpW').classList.toggle('hidden', !sp);
+            if (sp) spList(); else hvKind(v); });
+        clickSeg('hvKind', 'candle');
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(id => $(id).addEventListener('blur', () => { if (isCandle()) cFix(id); }));
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
@@ -984,6 +988,37 @@
         const d = await call('schedules/delay-book', 'POST', { id });
         if (!d.success) alert(d.error);
     };
+    // ── 🧩 Future spreads: strategies deployed from the basket as one batch; exit each on its own ──
+    async function spList() {
+        const box = $('hvSpW');
+        box.innerHTML = '<div class="text-xs text-gray-400">Loading…</div>';
+        const rs2 = v => v == null ? '—' : `<span class="${v < 0 ? 'text-red-400' : 'text-green-400'}">${v < 0 ? '−' : '+'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</span>`;
+        let gs = [];
+        try { const d = await call('groups'); gs = d.groups || []; } catch (e) { /* */ }
+        box.innerHTML = `<div class="sc-row"><span class="sc-sec0 m-0">🧩 Future spreads</span>
+                <span class="text-xs text-gray-400">no trailing, no stops — strategies placed as one netted, paced batch and exited one by one (today or after carrying them overnight)</span></div>
+            <div class="sc-row text-sm">To deploy: add the strategies on the <b>Option Chain</b> page (e.g. Bull Shield + Call Fly, then Bear Shield + Put Fly) →
+                <b>🌾 Deploy with engine</b> → <b>🧩 Future spreads</b> → pick MIS / NRML → Deploy.
+                <button class="sc-x sc-ed" onclick="navigateToPage('trading')">Open Option Chain</button>
+                <button class="sc-x sc-ed" onclick="navigateToPage('simulate'); setTimeout(() => window.simLoadGroups && simLoadGroups(), 400)">See payoff in Simulate</button>
+                <button class="sc-x sc-ed" onclick="spList()">↻ Refresh</button></div>
+            <div class="sc-hv-legs">${gs.length ? gs.map(g => `<div class="hv-card${g.status !== 'open' ? ' hv-done' : g.pnl >= 0 ? ' hv-up' : ' hv-dn'}" style="min-width:260px">
+                <div class="hv-c1"><b>${esc(g.name)}</b> <span class="hv-tag">${g.product}</span>${g.paper ? ' <span class="hv-tag">📝 paper</span>' : ''} <span class="hv-tag">${g.day}</span></div>
+                <div class="hv-c4 mono">${g.legs.map(l => `${l.side[0]} ${l.qty / (l.lot || 1)}L ${esc(l.symbol)}`).join('<br>')}</div>
+                <div class="hv-c3">${g.status === 'open' ? rs2(g.pnl) : `${g.status} · booked ${rs2(g.booked)}`}</div>
+                ${g.status === 'open' ? `<div style="display:flex;gap:6px;margin-top:4px"><button class="sc-x" onclick="spExit('${g.id}')">Exit this strategy</button><button class="sc-x sc-ed" onclick="spForget('${g.id}')">Forget</button></div>` : ''}</div>`).join('')
+                : '<div class="text-xs text-gray-400">No strategies yet.</div>'}</div>`;
+    }
+    window.spList = spList;
+    window.spExit = async id => {
+        const dry = await call('groups/exit', 'POST', { ids: [id], dry: true });
+        if (!dry.success) { alert(dry.error); return; }
+        if (!confirm(`Exit this strategy?\n\n${dry.orders.length ? dry.orders.map(o => `  ${o.side} ${o.qty} ${o.symbol}`).join('\n') : '  nothing to send — its legs net to zero'}\n\nOnly its own legs are closed. Order: option buys → futures → option sells, paced.`)) return;
+        const d = await call('groups/exit', 'POST', { ids: [id] });
+        if (!d.success) alert(d.error); else if (d.errors.length) alert('Some orders failed: ' + d.errors.map(e => `${e.side} ${e.symbol}: ${e.error}`).join(' · '));
+        spList();
+    };
+    window.spForget = async id => { if (!confirm('Forget this strategy? No orders are placed.')) return; await call('groups/forget', 'POST', { id }); spList(); };
     window.scForce = async (id, sym) => {
         const s = (S.items || []).find(x => x.id === id); if (!s) return;
         const st = (s.result || {}).hv || {}, l = (st.legs || []).find(x => x.symbol === sym) || {}, p = (st.mark || {})[sym];

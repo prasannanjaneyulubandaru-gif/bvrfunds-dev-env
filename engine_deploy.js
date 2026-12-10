@@ -3,7 +3,7 @@
 (function () {
     const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const $ = id => document.getElementById(id);
-    const TICKS = [5, 10, 15, 20, 30, 40, 45, 50, 55, 60];
+    const TICKS = [1, 5, 10, 15, 20, 30, 40, 45, 50, 55, 60];
     let eng = 'candle', paper = false, SRC = null;
 
     function css() {
@@ -54,7 +54,7 @@
             <div class="ed-row"><span class="ed-dim">after the first booking: base = net then, stop base − stop-loss ·</span>
                 <label><input type="checkbox" id="edStpOn" checked> step the base every</label>${num('edStp', 1, 0.25, 56)}%</div>
             <div class="ed-row"><label><input type="checkbox" id="edGiveOn"> once net ≥ base +</label>${num('edTgt', 1, 0.25, 56)}% give back ${num('edGive', 50, 5, 56)}% of the best</div>
-            <div class="ed-row">exit after ${num('edExit', 30, 1)} min · ⏱ live acts every <select id="edTick">${TICKS.map(v => `<option value="${v}"${v === 30 ? ' selected' : ''}>${v} s</option>`).join('')}</select></div>
+            <div class="ed-row">exit after ${num('edExit', 30, 1)} min · ⏱ live acts every <select id="edTick">${TICKS.map(v => `<option value="${v}"${v === 30 ? ' selected' : ''}>${v === 1 ? 'every tick (off)' : v + ' s'}</option>`).join('')}</select></div>
             <div class="ed-row">capital ₹ ${num('edCap', lots * 50000, 10000, 110)} <span class="ed-dim">= ${lots} lot(s) × ₹50,000 · every % is measured on this</span></div>
             <div class="ed-seg" id="edMode"><button data-v="paper">📝 Paper</button><button data-v="live">⚡ Live</button></div>
             <button class="ed-go" onclick="edDeploy()">Deploy</button>

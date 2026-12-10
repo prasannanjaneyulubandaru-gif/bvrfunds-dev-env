@@ -1641,15 +1641,9 @@
                             </div>
                         </div>
                         <div class="lock-bar">
-                            <span class="text-xs text-gray-400" title="Watches the whole day's MTM — every position traded today, open and closed">Day MTM guard</span>
-                            <label class="text-xs text-gray-400">% <input id="lockPct" type="number" min="0.5" max="90" step="0.5" value="15"
-                                class="w-14 ml-1 px-1.5 py-0.5 border border-gray-200 rounded text-gray-900 text-xs"></label>
-                            <button type="button" class="lock-arm lock-arm-loss" onclick="lockStart('loss')"
-                                title="Exit All if the day's loss grows by this %">Book loss</button>
                             <button type="button" class="lock-arm lock-arm-auto" onclick="autoStart()"
                                 title="Exit All automatically at 15:29 today (click each day you want it)">Auto exit 3:29</button>
-                            <button type="button" class="lock-arm lock-arm-profit" onclick="lockStart('profit')"
-                                title="Exit All if the day MTM falls this % below its peak">Lock profit</button>
+                            
                         </div>
                         <div id="lockStrip"></div>
                         <div id="schedTrailStrip"></div>
@@ -1825,12 +1819,12 @@
     <script src="lock.js?v=20261201q"></script>
     <script src="insights.js?v=20261209a"></script>
     <script src="simulate.js?v=20261203a"></script>
-    <script src="schedules.js?v=20261209a"></script>
+    <script src="schedules.js?v=20261210a"></script>
     <script src="lab.js?v=20261209a"></script>
     <script src="stats.js?v=20261209a"></script>
     <script src="backtest.js?v=20261205d"></script>
     <script src="strategies.js?v=20261202z"></script>
-    <script src="engine_deploy.js?v=20261208b"></script>
+    <script src="engine_deploy.js?v=20261210a"></script>
     <script src="trading_page.js?v=20261201q"></script>  <!-- ★ NEW -->
 
     <script>

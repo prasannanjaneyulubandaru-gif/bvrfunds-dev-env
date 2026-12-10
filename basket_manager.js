@@ -100,18 +100,29 @@ function updateBasketOrderLots(tradingsymbol, transactionType, lots) {
     return true;
 }
 
-/** Set the same lot count on every leg in the basket. */
+// Lots move as SETS so ratios stay intact: 1 : 1 : 2 → (+) 2 : 2 : 4 → (+) 3 : 3 : 6.
+// A "set" is the basket's smallest whole ratio (each leg's lots ÷ the common divisor of all lots).
+const _gcd = (a, b) => b ? _gcd(b, a % b) : a;
+function basketSets() {
+    const ls = basketState.orders.map(o => Math.max(1, parseInt(o.lots) || 1));
+    return ls.length ? ls.reduce(_gcd) : 1;
+}
+function _ratio() {
+    const g = basketSets();
+    return basketState.orders.map(o => Math.max(1, parseInt(o.lots) || 1) / g);
+}
+
+/** Set how many sets the basket holds (every leg = its ratio × n). Equal legs: n = lots on every leg. */
 function setAllBasketLots(lots) {
-    const n = Math.max(1, parseInt(lots) || 1);
-    basketState.orders.forEach(o => { o.lots = n; });
+    const n = Math.max(1, parseInt(lots) || 1), r = _ratio();
+    basketState.orders.forEach((o, i) => { o.lots = r[i] * n; });
     return n;
 }
 
-/** Bump every leg's lots by delta (e.g. +1 / -1), flooring each at 1. */
+/** Add / remove whole sets (+1 / −1), keeping the ratio; never below one set. */
 function stepAllBasketLots(delta) {
-    basketState.orders.forEach(o => {
-        o.lots = Math.max(1, (parseInt(o.lots) || 1) + delta);
-    });
+    const n = Math.max(1, basketSets() + delta), r = _ratio();
+    basketState.orders.forEach((o, i) => { o.lots = r[i] * n; });
 }
 
 /** Set the product (MIS = intraday, NRML = overnight/carry-forward) on every
@@ -945,6 +956,7 @@ window.closeDeployModal = closeDeployModal;
 // Export module API
 window.BasketManager = {
     addOrder: addOrderToBasket,
+    sets: basketSets,
     removeOrder: removeOrderFromBasket,
     clearBasket: clearBasket,
     getOrders: getBasketOrders,

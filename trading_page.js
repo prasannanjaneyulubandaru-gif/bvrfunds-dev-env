@@ -610,8 +610,10 @@ function _syncBulkBar(orders) {
     const input = document.getElementById('tp-bulk-lots');
     if (input && document.activeElement !== input) {
         const lotsSet = new Set(orders.map(o => parseInt(o.lots) || 1));
-        input.value = lotsSet.size === 1 ? [...lotsSet][0] : '';
-        input.placeholder = lotsSet.size === 1 ? '' : 'mixed';
+        const sets = window.BasketManager.sets ? window.BasketManager.sets() : [...lotsSet][0];
+        input.value = sets;                       // mixed lots (ratios): the number of sets, e.g. 1 : 1 : 2 × 3
+        const lbl = document.querySelector('#tp-basket-bulk .tp-bulk-lots-group .tp-bulk-label');
+        if (lbl) lbl.textContent = lotsSet.size === 1 ? 'All legs · lots' : `All legs · sets (${orders.map(o => (parseInt(o.lots) || 1) / sets).join(':')})`;
     }
 
     // Highlight the active product. If legs are mixed, neither button is active.

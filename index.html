@@ -1541,10 +1541,10 @@
                                 <div class="tp-bulk-group tp-bulk-lots-group">
                                     <span class="tp-bulk-label">All legs · lots</span>
                                     <div class="tp-stepper">
-                                        <button title="-1 lot on every leg" onclick="tpBulkStepLots(-1)">−</button>
+                                        <button title="one set less (keeps the ratio)" onclick="tpBulkStepLots(-1)">−</button>
                                         <input class="tp-stepper-input" id="tp-bulk-lots" type="number" min="1"
                                                onchange="tpBulkSetLots(this.value)" />
-                                        <button title="+1 lot on every leg" onclick="tpBulkStepLots(1)">+</button>
+                                        <button title="one set more (keeps the ratio)" onclick="tpBulkStepLots(1)">+</button>
                                     </div>
                                 </div>
                                 <div class="tp-bulk-group">
@@ -1808,7 +1808,7 @@
 
     <!-- JavaScript Modules — load order matters -->
     <script src="depth.js?v=20261201q"></script>
-    <script src="basket_manager.js?v=20261201q"></script>
+    <script src="basket_manager.js?v=20261210r"></script>
     <script src="emergency_actions.js?v=20261201q"></script>
     <script src="login.js?v=20261201q"></script>
     <script src="server_controls.js?v=20261201q"></script>
@@ -1825,7 +1825,7 @@
     <script src="backtest.js?v=20261205d"></script>
     <script src="strategies.js?v=20261202z"></script>
     <script src="engine_deploy.js?v=20261210b"></script>
-    <script src="trading_page.js?v=20261201q"></script>  <!-- ★ NEW -->
+    <script src="trading_page.js?v=20261210r"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

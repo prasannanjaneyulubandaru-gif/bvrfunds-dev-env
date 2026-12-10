@@ -288,14 +288,18 @@
             try { const prev = sessionStorage.getItem('bvr_basket_strategy'); if (adding) label = (prev || 'Custom') + ' + ' + S.name; } catch (e) { /* */ }
             if (!adding) BM.clearBasket();
             try { sessionStorage.setItem('bvr_basket_strategy', label); } catch (e) { /* */ }
+            let prevLabel = ''; try { prevLabel = sessionStorage.getItem('bvr_basket_strategy') || ''; } catch (e) { /* */ }
             out.forEach(o => {
                 const ex = adding && BM.getOrders().find(x => x.tradingsymbol === o.symbol && x.transaction_type === o.txn);
+                // which strategy each leg's lots belong to (for 🧩 deploy as strategies / exit by strategy)
+                o.parts = Object.assign({}, ex ? (ex.parts || { [prevLabel.split(' + ')[0] || 'Custom']: +ex.lots || 0 }) : {});
+                o.parts[S.name] = (o.parts[S.name] || 0) + o.lots;
                 if (ex) o.lots += +ex.lots || 0;   // same leg already there → add lots
             });
             out.forEach(o => BM.addOrder({
                 exchange: 'NFO', tradingsymbol: o.symbol, transaction_type: o.txn, lots: o.lots, product: prod,
                 order_type: 'MARKET', variety: 'regular', market_protection: -1,
-                token: o.token, strike: o.strike ?? undefined, last_price: o.ltp,
+                token: o.token, strike: o.strike ?? undefined, last_price: o.ltp, parts: o.parts,
             }));
             if (adding && BM.move) [...out].reverse().filter(o => o.txn === 'BUY').forEach(o => BM.move(o.symbol, 'BUY', 'top'));   // buys stay first
             if (typeof renderBasket === 'function') renderBasket();

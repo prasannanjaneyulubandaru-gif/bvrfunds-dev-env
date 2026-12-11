@@ -18,16 +18,26 @@
     // Leg: [side, type, strike, lots ×, expiry tag]  ·  tags: (none) selected expiry, 'm' monthly, 'n' next expiry,
     //       'near'/'next' futures.  p.in / p.out = butterfly ITM / OTM distances.
     const STRATS = {
-        bear_shield_bwb: { uses: ['in', 'out'], name: 'Bear Shield + Put Fly', dir: 'down', cat: 'Futures', tag: 'unlimited downside · capped upside',
-            sub: 'Bear Shield (sell future + buy ATM call) plus a put broken-wing butterfly: sell 2 ATM puts, buy 1 ITM + 1 OTM put',
+        // options-only versions of Shield + Fly: same payoff at expiry, margin ≈ the premium paid (no future)
+        bear_put_ladder: { uses: ['in', 'out'], name: 'Bear Put Ladder', dir: 'down', cat: 'Spreads', tag: 'options only · margin ≈ premium',
+            sub: 'Same payoff as Bear Shield + Put Fly without the future: buy ITM put, sell 1 ATM put, buy OTM put — profit grows below the OTM strike, loss capped at the debit',
+            legs: (a, p) => [['BUY', 'PE', a + p.in], ['BUY', 'PE', a - p.out], ['SELL', 'PE', a]] },
+        bull_call_ladder: { uses: ['in', 'out'], name: 'Bull Call Ladder', dir: 'up', cat: 'Spreads', tag: 'options only · margin ≈ premium',
+            sub: 'Same payoff as Bull Shield + Call Fly without the future: buy ITM call, sell 1 ATM call, buy OTM call — profit grows above the OTM strike, loss capped at the debit',
+            legs: (a, p) => [['BUY', 'CE', a - p.in], ['BUY', 'CE', a + p.out], ['SELL', 'CE', a]] },
+        ladder_pair: { uses: ['in', 'out'], name: 'Bear Put Ladder + Bull Call Ladder', dir: 'move', cat: 'Spreads', tag: 'either way · options only',
+            sub: 'Both ladders in one click (no futures): profits on a big move either side, loss capped at the two debits — the options-only version of both Shield + Fly trades together',
+            legs: (a, p) => [['BUY', 'PE', a + p.in], ['BUY', 'PE', a - p.out], ['BUY', 'CE', a - p.in], ['BUY', 'CE', a + p.out], ['SELL', 'PE', a], ['SELL', 'CE', a]] },
+        bear_shield_bwb: { uses: ['in', 'out'], name: 'Bear Shield + Put Fly', dir: 'down', cat: 'Futures', tag: '⚠️ involves a future · expensive (≈ ₹1.4 L margin)',
+            sub: 'INVOLVES A FUTURE — margin is far higher. Bear Shield (sell future + buy ATM call) plus a put fly: sell 2 ATM puts, buy 1 ITM + 1 OTM put. Same expiry payoff as Bear Put Ladder, which needs only the premium',
             legs: (a, p) => [['BUY', 'CE', a], ['BUY', 'PE', a + p.in], ['BUY', 'PE', a - p.out], ['SELL', 'FUT'], ['SELL', 'PE', a, 2]] },
-        bull_shield_bwb: { uses: ['in', 'out'], name: 'Bull Shield + Call Fly', dir: 'up', cat: 'Futures', tag: 'unlimited upside · capped downside',
-            sub: 'Bull Shield (buy future + buy ATM put) plus a call broken-wing butterfly: sell 2 ATM calls, buy 1 ITM + 1 OTM call',
+        bull_shield_bwb: { uses: ['in', 'out'], name: 'Bull Shield + Call Fly', dir: 'up', cat: 'Futures', tag: '⚠️ involves a future · expensive (≈ ₹1.5 L margin)',
+            sub: 'INVOLVES A FUTURE — margin is far higher. Bull Shield (buy future + buy ATM put) plus a call fly: sell 2 ATM calls, buy 1 ITM + 1 OTM call. Same expiry payoff as Bull Call Ladder, which needs only the premium',
             legs: (a, p) => [['BUY', 'PE', a], ['BUY', 'CE', a - p.in], ['BUY', 'CE', a + p.out], ['BUY', 'FUT'], ['SELL', 'CE', a, 2]] },
-        put_bwb: { uses: ['in', 'out'], name: 'Put Broken-Wing Butterfly', dir: 'flat', cat: 'Butterflies', tag: 'pin near ATM',
+        put_bwb: { uses: ['in', 'out'], name: 'Put Fly', dir: 'flat', cat: 'Butterflies', tag: 'broken-wing · pin near ATM',
             sub: 'Sell 2 ATM puts, buy 1 ITM put (ATM + ITM) and 1 OTM put (ATM − OTM)',
             legs: (a, p) => [['BUY', 'PE', a + p.in], ['BUY', 'PE', a - p.out], ['SELL', 'PE', a, 2]] },
-        call_bwb: { uses: ['in', 'out'], name: 'Call Broken-Wing Butterfly', dir: 'flat', cat: 'Butterflies', tag: 'pin near ATM',
+        call_bwb: { uses: ['in', 'out'], name: 'Call Fly', dir: 'flat', cat: 'Butterflies', tag: 'broken-wing · pin near ATM',
             sub: 'Sell 2 ATM calls, buy 1 ITM call (ATM − ITM) and 1 OTM call (ATM + OTM)',
             legs: (a, p) => [['BUY', 'CE', a - p.in], ['BUY', 'CE', a + p.out], ['SELL', 'CE', a, 2]] },
         straddle_calendar: { name: 'Straddle Future Spread', dir: 'move', cat: 'Futures', tag: 'either way · futures spread', sub: 'Buy ATM CE + PE, buy current-month future, sell next-month future',
@@ -85,10 +95,18 @@
     };
     // What the panel shows (kept in this browser until you change it)
     const PANEL_KEY = 'bvr_strat_panel';
-    const DEFAULT_PANEL = ['straddle_calendar', 'bull_collar', 'bear_collar', 'bull_shield', 'bear_shield',
+    const DEFAULT_PANEL = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder', 'straddle_calendar', 'bull_collar', 'bear_collar', 'bull_shield', 'bear_shield',
         'short_straddle', 'short_strangle', 'bull_put', 'bear_call', 'call_rocket', 'put_rocket'];
     function panel() {
-        try { const v = JSON.parse(localStorage.getItem(PANEL_KEY)); if (Array.isArray(v)) return v.filter(k => STRATS[k]); } catch (e) { /* */ }
+        try { const v = JSON.parse(localStorage.getItem(PANEL_KEY));
+            if (Array.isArray(v)) {
+                if (!localStorage.getItem('bvr_ladders_pinned')) {      // one time: put the new options-only ladders on the panel
+                    localStorage.setItem('bvr_ladders_pinned', '1');
+                    const add = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder'].filter(k => !v.includes(k));
+                    if (add.length) { const nv = add.concat(v); localStorage.setItem(PANEL_KEY, JSON.stringify(nv)); savePref('strat_panel', nv); return nv.filter(k => STRATS[k]); }
+                }
+                return v.filter(k => STRATS[k]);
+            } } catch (e) { /* */ }
         return DEFAULT_PANEL.slice();
     }
     function setPanel(list) { try { localStorage.setItem(PANEL_KEY, JSON.stringify(list)); } catch (e) { /* */ } savePref('strat_panel', list); render(); }

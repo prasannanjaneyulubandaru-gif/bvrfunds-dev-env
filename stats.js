@@ -32,7 +32,7 @@
             box.innerHTML = `<div class="sc-head"><h3 class="font-bold">📊 Stats</h3>
                 <div class="text-xs text-gray-400">Gaps, how often the index moves 1 %, moving averages and a range cone — from Kite's daily candles (5 years) and 15-minute candles (~90 days). History, not a forecast.</div></div>
                 <div class="sc-card sc-mt"><div class="sc-row">
-                    <div class="sc-seg" id="stIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button></div>
+                    <div class="sc-seg" id="stIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
                     <label>Period</label><div class="sc-seg" id="stWin"><button data-v="1m">1 month</button><button data-v="3m">3 months</button><button class="on" data-v="1y">1 year</button><button data-v="5y">5 years</button></div>
                     <button id="stGo" class="sc-sim">Refresh</button><span id="stMsg" class="text-xs text-gray-400"></span></div></div>
                 <div id="stOut"></div>`;

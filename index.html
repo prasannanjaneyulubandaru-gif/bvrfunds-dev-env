@@ -12,6 +12,7 @@
             if ((t || 'dark') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
         })();
     </script>
+    <script>window.segOf = s => /^(SENSEX|BANKEX)/.test(String(s || '')) ? 'BFO' : 'NFO';   // SENSEX F&O is on BFO</script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1464,6 +1465,7 @@
                         <div class="tp-toggle-group">
                             <button data-instrument="NIFTY" class="tp-toggle-active">NIFTY</button>
                             <button data-instrument="BANKNIFTY">BANKNIFTY</button>
+                            <button data-instrument="SENSEX">SENSEX</button>
                         </div>
                         <div class="tp-topbar-sep"></div>
                         <div class="tp-toggle-group">
@@ -1694,6 +1696,7 @@
                             <span class="sim-sep"></span>
                             <button class="sim-btn sim-und" data-und="NIFTY" onclick="simSetUnd('NIFTY')">NIFTY</button>
                             <button class="sim-btn sim-und" data-und="BANKNIFTY" onclick="simSetUnd('BANKNIFTY')">BANKNIFTY</button>
+                            <button class="sim-btn sim-und" data-und="SENSEX" onclick="simSetUnd('SENSEX')">SENSEX</button>
                             <span id="simSpot" class="mono ml-1" style="color:var(--text-secondary)"></span>
                         </div>
                     </div>
@@ -1807,25 +1810,25 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261201q"></script>
-    <script src="basket_manager.js?v=20261210r"></script>
+    <script src="depth.js?v=20261211s"></script>
+    <script src="basket_manager.js?v=20261211s"></script>
     <script src="emergency_actions.js?v=20261201q"></script>
     <script src="login.js?v=20261201q"></script>
     <script src="server_controls.js?v=20261201q"></script>
     <script src="manage_positions.js?v=20261208f"></script>
     <script src="logout_handler.js?v=20261201q"></script>
     <script src="dashboard.js?v=20261209a"></script>
-    <script src="ticker.js?v=20261201q"></script>
+    <script src="ticker.js?v=20261211s"></script>
     <script src="lock.js?v=20261201q"></script>
     <script src="insights.js?v=20261209a"></script>
-    <script src="simulate.js?v=20261203a"></script>
+    <script src="simulate.js?v=20261211s"></script>
     <script src="schedules.js?v=20261210b"></script>
-    <script src="lab.js?v=20261209a"></script>
-    <script src="stats.js?v=20261209a"></script>
+    <script src="lab.js?v=20261211s"></script>
+    <script src="stats.js?v=20261211s"></script>
     <script src="backtest.js?v=20261205d"></script>
-    <script src="strategies.js?v=20261211a"></script>
+    <script src="strategies.js?v=20261211s"></script>
     <script src="engine_deploy.js?v=20261210b"></script>
-    <script src="trading_page.js?v=20261210r"></script>  <!-- ★ NEW -->
+    <script src="trading_page.js?v=20261211s"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

@@ -2,7 +2,7 @@
 // Also adds the change to the spot chip on the Option Chain page. Read-only.
 (function () {
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
-    const LABEL = { NIFTY: 'NIFTY 50', BANKNIFTY: 'NIFTY BANK' };
+    const LABEL = { NIFTY: 'NIFTY 50', BANKNIFTY: 'NIFTY BANK', SENSEX: 'SENSEX' };
     window.IDX = window.IDX || {};
     const f2 = v => Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     function piece(name, d, short) {
@@ -16,7 +16,7 @@
         const chip = document.getElementById('tp-spot-price');
         const inst = (typeof TradingState !== 'undefined') && TradingState.instrument;
         if (chip && inst && IDX[inst]) chip.innerHTML = piece(inst, IDX[inst], true);
-        if (el) el.innerHTML = piece('NIFTY', IDX.NIFTY) + piece('BANKNIFTY', IDX.BANKNIFTY);
+        if (el) el.innerHTML = piece('NIFTY', IDX.NIFTY) + piece('BANKNIFTY', IDX.BANKNIFTY) + piece('SENSEX', IDX.SENSEX);
     }
     async function tick() {
         const uid = sessionStorage.getItem('user_id');

@@ -3,9 +3,9 @@
 // at the top of the page. Nothing is placed until you press Deploy All.
 (function () {
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
-    const STEP = { NIFTY: 50, BANKNIFTY: 100 };
-    const IDX_TOKEN = { NIFTY: 256265, BANKNIFTY: 260105 };
-    const DEF = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 } };
+    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
+    const IDX_TOKEN = { NIFTY: 256265, BANKNIFTY: 260105, SENSEX: 265 };
+    const DEF = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 1500, in: 100, out: 300 } };
     const ROUND = 500;   // collars default to the next strike divisible by 500 (better liquidity)
     const $ = id => document.getElementById(id);
     const uid = () => sessionStorage.getItem('user_id');
@@ -311,7 +311,7 @@
                 if (ex) o.lots += +ex.lots || 0;   // same leg already there → add lots
             });
             out.forEach(o => BM.addOrder({
-                exchange: 'NFO', tradingsymbol: o.symbol, transaction_type: o.txn, lots: o.lots, product: prod,
+                exchange: window.segOf(o.symbol), tradingsymbol: o.symbol, transaction_type: o.txn, lots: o.lots, product: prod,
                 order_type: 'MARKET', variety: 'regular', market_protection: -1,
                 token: o.token, strike: o.strike ?? undefined, last_price: o.ltp,
             }));

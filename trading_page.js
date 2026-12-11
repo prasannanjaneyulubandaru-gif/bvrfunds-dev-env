@@ -41,7 +41,7 @@ function _handleSessionExpired() {
     setTimeout(() => window.location.reload(), 500);
 }
 
-const INDEX_TOKENS = { NIFTY: 256265, BANKNIFTY: 260105 };
+const INDEX_TOKENS = { NIFTY: 256265, BANKNIFTY: 260105, SENSEX: 265 };   // SENSEX: BSE index, options on BFO
 const MAX_EXPIRIES = 6;
 
 // ─── INIT ─────────────────────────────────────────────────────
@@ -282,7 +282,7 @@ async function fetchOptionChain() {
                     : (TradingState.bias === 'BULLISH' ? 'PE' : 'CE'),
                 expiry_index: TradingState.expiryIndex,
                 itm_strikes: 5,
-                otm_strikes: TradingState.instrument === 'BANKNIFTY' ? 80 : 45
+                otm_strikes: TradingState.instrument === 'NIFTY' ? 45 : 80
             })
         });
         if (resp.status === 401) { _handleSessionExpired(); return; }

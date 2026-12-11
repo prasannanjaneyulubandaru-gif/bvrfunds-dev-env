@@ -94,10 +94,10 @@
     }
     window.MarketDepth = {
         toggleRow(tr, label) {
-            open('row', tr, { token: +tr.dataset.token, exchange: tr.dataset.exchange || 'NFO', symbol: tr.dataset.symbol, label });
+            open('row', tr, { token: +tr.dataset.token, exchange: tr.dataset.exchange || window.segOf(tr.dataset.symbol), symbol: tr.dataset.symbol, label });
         },
         toggleCard(card, symbol, exchange, label) {
-            open('card', card, { token: +card.dataset.token, exchange: exchange || 'NFO', symbol, label: label || symbol });
+            open('card', card, { token: +card.dataset.token, exchange: exchange || window.segOf(symbol), symbol, label: label || symbol });
         },
         // chain / futures re-rendered → put the panel back under the same instrument (or close it)
         reattach() {

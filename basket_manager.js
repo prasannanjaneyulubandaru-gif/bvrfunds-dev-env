@@ -463,7 +463,7 @@ async function refetchLTP(index) {
         const response = await fetch(`${BASKET_CONFIG.backendUrl}/api/strategy/get-ltp`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-User-ID': userId },
-            body: JSON.stringify({ exchange: 'NFO', tradingsymbol: symbol })
+            body: JSON.stringify({ exchange: window.segOf(symbol), tradingsymbol: symbol })
         });
         if (response.status === 401) { throw new Error('Session expired — please login again'); }
         const data = await response.json();
@@ -549,7 +549,7 @@ function _buildOrderFromModal(index) {
     if (!symbol) return null;
 
     const order = {
-        exchange: 'NFO',
+        exchange: window.segOf(symbol),
         tradingsymbol: symbol,
         transaction_type: txnType,
         lots: lots,

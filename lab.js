@@ -22,7 +22,7 @@
         <div class="sc-head"><h3 class="font-bold">Straddle Lab</h3>
             <div class="text-xs text-gray-400">How the ATM straddle (CE + PE) decays minute by minute, overnight, and by time of day — and whether NIFTY is moving enough to pay for it. Rolling ATM, Black-Scholes IV.</div></div>
         <div class="sc-card sc-mt"><div class="sc-row">
-            <div class="sc-seg" id="lbIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button></div>
+            <div class="sc-seg" id="lbIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
             <label>Expiry</label><select id="lbExp"></select>
             <label>Period</label><select id="lbRec"><option value="5">1 week</option><option value="10" selected>2 weeks</option><option value="15">3 weeks</option><option value="22">1 month</option></select>
             <button id="lbGo" class="sc-sim">Analyse</button><span id="lbMsg" class="text-xs text-gray-400"></span></div></div>

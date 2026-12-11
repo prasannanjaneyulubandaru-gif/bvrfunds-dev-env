@@ -22,7 +22,7 @@
 
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const R = 0.065;                         // risk-free rate (approx. Indian T-bill)
-    const RANGE = { NIFTY: 0.06, BANKNIFTY: 0.08 };
+    const RANGE = { NIFTY: 0.06, BANKNIFTY: 0.08, SENSEX: 0.06 };
     const S = { und: 'NIFTY', legs: [], spots: {}, shift: 0, days: 0, ivShift: 0, timer: null, chain: null, hover: null };
     const $ = id => document.getElementById(id);
     const uid = () => sessionStorage.getItem('user_id');
@@ -86,7 +86,7 @@
 
     async function addSymbols(rows, source) {
         if (!rows.length) return 0;
-        const q = await post('quote', { symbols: rows.map(r => r.symbol), underlyings: ['NIFTY', 'BANKNIFTY'] });
+        const q = await post('quote', { symbols: rows.map(r => r.symbol), underlyings: ['NIFTY', 'BANKNIFTY', 'SENSEX'] });
         Object.assign(S.spots, q.spots);
         let added = 0;
         rows.forEach(r => {
@@ -111,7 +111,7 @@
         try {
             const r = await fetch(`${API}/api/positions`, { headers: { 'X-User-ID': uid() } });
             const j = await r.json();
-            const nfo = (j.positions || []).filter(p => /(CE|PE|FUT)$/.test(p.tradingsymbol) && p.exchange === 'NFO');
+            const nfo = (j.positions || []).filter(p => /(CE|PE|FUT)$/.test(p.tradingsymbol) && ['NFO', 'BFO'].includes(p.exchange));
             const open = nfo.filter(p => p.quantity).map(p => ({ symbol: p.tradingsymbol, qty: p.quantity, entry: p.average_price }));
             // Closed today: shown as an already-exited leg so its booked P&L counts in every projection
             const closed = nfo.filter(p => !p.quantity).map(p => {
@@ -120,7 +120,7 @@
             }).filter(Boolean);
             S.legs = S.legs.filter(l => l.source !== 'positions');
             const k = await addSymbols(open.concat(closed), 'positions');
-            msg(k ? `${open.length} open + ${closed.length} closed-today leg(s) loaded` : 'No NIFTY / BANKNIFTY positions today');
+            msg(k ? `${open.length} open + ${closed.length} closed-today leg(s) loaded` : 'No NIFTY / BANKNIFTY / SENSEX positions today');
         } catch (e) { msg('Could not load positions: ' + e.message); }
         render();
     }
@@ -148,7 +148,7 @@
             const legs = active().filter(l => l.exitPx == null);
             if (!legs.length) { S.margin = null; S.marginErr = 'none'; render(); return; }
             const orders = [...legs].sort((a, b) => b.qty - a.qty)      // buys first → hedge benefit
-                .map(l => ({ exchange: 'NFO', tradingsymbol: l.symbol, transaction_type: l.qty > 0 ? 'BUY' : 'SELL',
+                .map(l => ({ exchange: window.segOf(l.symbol), tradingsymbol: l.symbol, transaction_type: l.qty > 0 ? 'BUY' : 'SELL',
                              lots: Math.abs(l.qty) / (l.lot_size || 1), product: 'NRML', order_type: 'MARKET' }));
             try {
                 const r = await fetch(`${API}/api/strategy/check-basket-margin`, { method: 'POST',
@@ -451,7 +451,7 @@
     // ── controls ─────────────────────────────────────────────────────
     window.simSetUnd = async u => { S.und = u; S.shift = 0; await refreshSpot(); refreshMargin(); render(); };
     window.simInput = () => { S.shift = +$('simShift').value; S.days = +$('simDays').value; render(); };
-    const STEP = { NIFTY: 50, BANKNIFTY: 100 };
+    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
     // ± button: move the target by 0.25% of spot each click
     window.simSpotStep = dir => {
         if (!S.spots[S.und]) return;

@@ -1,117 +1,99 @@
-// 🪜 Ladder Lab (Option Lab) — every ITM × OTM combination of Bear Put Ladder, Bull Call Ladder and both together,
-// priced at live LTPs around the balanced ATM. Expiry payoff; odds from a lognormal sized by the ATM straddle. Not a forecast.
+// 🪜 Ladder Lab (Option Lab) — pick one ladder, step the ITM / OTM range with − / +, and get one plain table of
+// every combination at live prices: debit, max loss, middle-zone P&L, breakevens, P&L at expiry moves, odds. Not a forecast.
 (function () {
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const $ = id => document.getElementById(id);
-    const DEF = { NIFTY: ['50,100,150,200', '100,150,200,250,300,400'], BANKNIFTY: ['100,200,300,400', '200,300,400,500,600,800'], SENSEX: ['100,200,300,400', '200,300,400,500,600,800'] };
+    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
+    const DEF = { NIFTY: [50, 200, 100, 400], BANKNIFTY: [100, 400, 200, 800], SENSEX: [100, 400, 200, 800] };
     const NAMES = { bear: 'Bear Put Ladder', bull: 'Bull Call Ladder', pair: 'Both ladders' };
-    const S = { index: 'NIFTY', d: null, metric: 'ev' };
+    const BEYOND = { bear: 'grows below OTM put', bull: 'grows above OTM call', pair: 'grows beyond either OTM' };
+    const S = { index: 'NIFTY', kind: 'bear', d: null, sort: 'ev', dir: -1, r: null };
     const rs = v => v == null ? '—' : `${v < 0 ? '−' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`;
+    const pl = v => `<span class="${v < 0 ? 'text-red-400' : 'text-green-400'}">${rs(v)}</span>`;
     const lots = () => Math.max(1, +$('ldLots').value || 1);
-    const METRICS = {
-        ev: { l: 'Expected P&L', f: r => r.ev * lots(), fmt: rs, hi: true },
-        pop: { l: 'Chance of profit', f: r => r.pop, fmt: v => `${v.toFixed(0)}%`, hi: true },
-        rr: { l: 'EV ÷ max loss', f: r => r.max_loss ? r.ev / -r.max_loss : 0, fmt: v => v.toFixed(2), hi: true },
-        debit: { l: 'Debit', f: r => r.debit * lots(), fmt: rs, hi: false },
-        loss: { l: 'Max loss', f: r => r.max_loss * lots(), fmt: rs, hi: true },
-        be: { l: 'Move to breakeven', f: r => r.be_pct.length ? Math.min(...r.be_pct.map(Math.abs)) : 99, fmt: v => v >= 99 ? '—' : `${v.toFixed(2)}%`, hi: false },
-        m1: { l: 'P&L at 1% move', f: r => r.k === 'bull' ? r.at['1'] * lots() : r.k === 'bear' ? r.at['-1'] * lots() : Math.min(r.at['1'], r.at['-1']) * lots(), fmt: rs, hi: true },
-        m2: { l: 'P&L at 2% move', f: r => r.k === 'bull' ? r.at['2'] * lots() : r.k === 'bear' ? r.at['-2'] * lots() : Math.min(r.at['2'], r.at['-2']) * lots(), fmt: rs, hi: true },
-    };
     function css() {
         if ($('ldCss')) return;
         const s = document.createElement('style'); s.id = 'ldCss';
-        s.textContent = `.ld-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 10px; }
-        .ld-t { width: 100%; border-collapse: collapse; font-size: 12px; } .ld-t th, .ld-t td { padding: 5px 6px; text-align: right; border-bottom: 1px solid rgba(148,163,184,.12); }
-        .ld-t th:first-child, .ld-t td:first-child { text-align: left; } .ld-t th { color: #94a3b8; font-weight: 600; }
-        .ld-c { cursor: pointer; } .ld-c:hover { outline: 1px solid #14b8a6; } .ld-c.sel { outline: 2px solid #f59e0b; }
-        .ld-in { width: 190px; } .ld-note { font-size: 12px; color: #94a3b8; margin-top: 6px; } .ld-h { font-weight: 700; margin-bottom: 6px; }
-        .ld-det { font-size: 12px; } .ld-det td { padding: 3px 6px; }`;
+        s.textContent = `.ld-wrap { overflow-x: auto; } .ld-t { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+        .ld-t th, .ld-t td { padding: 6px 8px; text-align: right; border-bottom: 1px solid rgba(148,163,184,.12); }
+        .ld-t th { color: #94a3b8; font-weight: 600; cursor: pointer; position: sticky; top: 0; background: var(--card-bg, #111827); }
+        .ld-t th.on { color: #14b8a6; } .ld-t tr:hover td { background: rgba(20,184,166,.06); }
+        .ld-t td.l, .ld-t th.l { text-align: left; } .ld-step { display: inline-flex; align-items: center; gap: 4px; }
+        .ld-step button { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 6px; }
+        .ld-step b { min-width: 34px; text-align: center; } .ld-note { font-size: 12px; color: #94a3b8; margin-top: 8px; }
+        .ld-sim { font-size: 12px; padding: 2px 8px; border: 1px solid #14b8a6; border-radius: 6px; color: #14b8a6; }`;
         document.head.appendChild(s);
     }
-    const call = (u, b) => fetch(`${API}/api/${u}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify(b) }).then(async r => { const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error(r.status === 404 ? 'Server has no Ladder Lab yet — deploy the backend and restart bvrfunds' : `Server error ${r.status}`); } });
+    const call = (u, b) => fetch(`${API}/api/${u}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify(b) })
+        .then(async r => { const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error(r.status === 404 ? 'Server has no Ladder Lab yet — deploy the backend and restart bvrfunds' : `Server error ${r.status}`); } });
+    const stepper = (id, lbl) => `<label>${lbl}</label><span class="ld-step"><button data-id="${id}" data-d="-1">−</button><b id="${id}"></b><button data-id="${id}" data-d="1">+</button></span>`;
 
     window.initLadder = function (box) {
         css();
         if (box.dataset.built) return;
         box.dataset.built = '1';
         box.innerHTML = `<div class="sc-head"><h3 class="font-bold">🪜 Ladder Lab</h3>
-            <div class="text-xs text-gray-400">Every ITM × OTM combination of the three ladders at live prices around the balanced ATM. P&L is at expiry; the odds come from the market's own expected move (ATM straddle). Click a cell to see it, or open it in Simulate.</div></div>
+            <div class="text-xs text-gray-400">Pick a ladder and an ITM / OTM range; every combination is priced at live LTPs around the balanced ATM. Values are at expiry for the lots you set. Click a column to sort.</div></div>
             <div class="sc-card sc-mt"><div class="sc-row">
+                <div class="sc-seg" id="ldKind"><button class="on" data-v="bear">Bear Put Ladder</button><button data-v="bull">Bull Call Ladder</button><button data-v="pair">Both ladders</button></div></div>
+              <div class="sc-row sc-mt">
                 <div class="sc-seg" id="ldIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
                 <label>Expiry</label><select id="ldExp"></select>
-                <label>Lots</label><input id="ldLots" type="number" min="1" value="1" style="width:60px">
-                <label>ITM by</label><input id="ldIn" class="ld-in">
-                <label>OTM by</label><input id="ldOut" class="ld-in">
-                <button id="ldGo" class="sc-sim">Compare</button><span id="ldMsg" class="text-xs text-gray-400"></span></div>
-                <div class="sc-row sc-mt"><label>Colour by</label><select id="ldMet">${Object.entries(METRICS).map(([k, m]) => `<option value="${k}">${m.l}</option>`).join('')}</select></div></div>
+                <label>Lots</label><input id="ldLots" type="number" min="1" value="1" style="width:60px"></div>
+              <div class="sc-row sc-mt">${stepper('ldI0', 'ITM from')}${stepper('ldI1', 'to')}<span style="width:16px"></span>${stepper('ldO0', 'OTM from')}${stepper('ldO1', 'to')}
+                <button id="ldGo" class="sc-sim">Compare</button><span id="ldMsg" class="text-xs text-gray-400"></span></div></div>
             <div id="ldOut2"></div>`;
-        $('ldIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
-            [...$('ldIdx').children].forEach(x => x.classList.toggle('on', x === b)); S.index = b.dataset.v; defaults(); expiries(); };
+        const seg = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
+            [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
+        seg('ldKind', v => { S.kind = v; if (S.d) draw(); });
+        seg('ldIdx', v => { S.index = v; S.d = null; $('ldOut2').innerHTML = ''; defaults(); expiries(); });
+        box.querySelectorAll('.ld-step button').forEach(b => b.onclick = () => {
+            const st = STEP[S.index], k = b.dataset.id, v = Math.max(st, +$(k).textContent + st * +b.dataset.d);
+            $(k).textContent = v;
+            const fix = (lo, hi) => { if (+$(lo).textContent > +$(hi).textContent) $(k === lo ? hi : lo).textContent = v; };
+            fix('ldI0', 'ldI1'); fix('ldO0', 'ldO1');
+        });
         $('ldGo').onclick = run;
-        $('ldMet').onchange = () => { S.metric = $('ldMet').value; if (S.d) draw(); };
         $('ldLots').oninput = () => { if (S.d) draw(); };
         defaults(); expiries();
     };
-    function defaults() { $('ldIn').value = DEF[S.index][0]; $('ldOut').value = DEF[S.index][1]; }
+    function defaults() { const d = DEF[S.index]; ['ldI0', 'ldI1', 'ldO0', 'ldO1'].forEach((k, j) => { $(k).textContent = d[j]; }); }
     async function expiries() {
         const d = await call('simulate/strikes', { instrument: S.index });
         if (d.success) $('ldExp').innerHTML = d.expiries.slice(0, 6).map(e => `<option>${e}</option>`).join('');
     }
-    const nums = v => [...new Set(v.split(/[\s,]+/).map(Number).filter(x => x > 0))].sort((a, b) => a - b);
+    const range = (a, b) => { const st = STEP[S.index], out = []; for (let x = +a; x <= +b && out.length < 12; x += st) out.push(x); return out; };
     async function run() {
-        $('ldMsg').textContent = 'Pricing combinations…';
+        $('ldMsg').textContent = 'Pricing…';
         try {
-            const d = await call('lab/ladders', { index: S.index, expiry: $('ldExp').value, ins: nums($('ldIn').value), outs: nums($('ldOut').value) });
+            const d = await call('lab/ladders', { index: S.index, expiry: $('ldExp').value,
+                ins: range($('ldI0').textContent, $('ldI1').textContent), outs: range($('ldO0').textContent, $('ldO1').textContent) });
             if (!d.success) throw new Error(d.error);
-            Object.entries(d.grid).forEach(([k, g]) => g.forEach(r => { r.k = k; }));
-            S.d = d; S.sel = null;
-            $('ldMsg').textContent = `${d.index} ${d.spot.toFixed(1)} · ATM ${d.atm} · straddle ${d.straddle.toFixed(1)} (≈ ±${d.move_1sd_pct}% expected move) · lot ${d.lot}`;
+            S.d = d;
+            $('ldMsg').textContent = `${d.index} ${d.spot.toFixed(1)} · ATM ${d.atm} · straddle ${d.straddle.toFixed(1)} (≈ ±${d.move_1sd_pct}%) · lot ${d.lot}`;
             draw();
         } catch (e) { $('ldMsg').innerHTML = `<span class="text-red-400">${e.message}</span>`; }
     }
-    function color(v, lo, hi, good) {
-        if (hi === lo) return 'transparent';
-        let t = (v - lo) / (hi - lo); if (!good) t = 1 - t;
-        return t >= .5 ? `rgba(34,197,94,${(t - .5) * .9})` : `rgba(239,68,68,${(.5 - t) * .9})`;
-    }
-    function heat(k) {
-        const d = S.d, g = d.grid[k], M = METRICS[S.metric];
-        if (!g.length) return '';
-        const ins = [...new Set(g.map(r => r.itm))], outs = [...new Set(g.map(r => r.otm))];
-        const vals = g.map(M.f), lo = Math.min(...vals), hi = Math.max(...vals);
-        const at = (i, o) => g.find(r => r.itm === i && r.otm === o);
-        return `<div class="sc-card"><div class="ld-h">${NAMES[k]} <span class="text-xs text-gray-400">— ${M.l}</span></div>
-            <table class="ld-t"><tr><th>ITM ↓ / OTM →</th>${outs.map(o => `<th>${o}</th>`).join('')}</tr>${ins.map(i => `<tr><td>${i}</td>${outs.map(o => {
-                const r = at(i, o); if (!r) return '<td>—</td>'; const v = M.f(r);
-                const sel = S.sel && S.sel.k === k && S.sel.itm === i && S.sel.otm === o;
-                return `<td class="ld-c${sel ? ' sel' : ''}" data-k="${k}" data-i="${i}" data-o="${o}" style="background:${color(v, lo, hi, M.hi)}">${M.fmt(v)}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
-    }
-    function top() {
-        const all = Object.values(S.d.grid).flat().filter(r => r.max_loss < 0);
-        const best = (f, n) => [...all].sort((a, b) => f(b) - f(a)).slice(0, n);
-        const row = r => `<tr class="ld-c" data-k="${r.k}" data-i="${r.itm}" data-o="${r.otm}"><td>${NAMES[r.k]} ${r.itm}/${r.otm}</td><td>${rs(r.debit * lots())}</td><td>${rs(r.max_loss * lots())}</td><td>${r.be_pct.map(b => `${b > 0 ? '+' : ''}${b}%`).join(' / ') || '—'}</td><td>${r.pop}%</td><td>${rs(r.ev * lots())}</td></tr>`;
-        const tbl = (h, rows) => `<div class="sc-card"><div class="ld-h">${h}</div><table class="ld-t"><tr><th>Combo (ITM/OTM)</th><th>Debit</th><th>Max loss</th><th>Breakeven</th><th>P(profit)</th><th>EV</th></tr>${rows.map(row).join('')}</table></div>`;
-        return `<div class="ld-grid sc-mt">${tbl('Best expected P&L per ₹ risked', best(r => r.ev / -r.max_loss, 5))}${tbl('Highest chance of profit', best(r => r.pop, 5))}${tbl('Smallest max loss', best(r => r.max_loss, 5))}</div>`;
-    }
-    function detail() {
-        const s = S.sel; if (!s) return '';
-        const r = S.d.grid[s.k].find(x => x.itm === s.itm && x.otm === s.otm); if (!r) return '';
-        const L = lots();
-        return `<div class="sc-card sc-mt"><div class="ld-h">${NAMES[s.k]} · ITM ${r.itm} / OTM ${r.otm} · ${L} lot${L > 1 ? 's' : ''}
-            <button id="ldSim" class="sc-sim" style="margin-left:8px">Open in Simulate</button></div>
-            <table class="ld-det">${r.legs.map(l => `<tr><td class="${l.sign > 0 ? 'text-green-400' : 'text-red-400'}">${l.sign > 0 ? 'BUY' : 'SELL'}</td><td>${l.symbol}</td><td>${l.price.toFixed(2)}</td></tr>`).join('')}</table>
-            <div class="ld-note">Debit ${rs(r.debit * L)} · max loss ${rs(r.max_loss * L)} · breakevens ${r.be.map((b, j) => `${b} (${r.be_pct[j] > 0 ? '+' : ''}${r.be_pct[j]}%)`).join(', ') || '—'} · P(profit) ${r.pop}% · EV ${rs(r.ev * L)}</div>
-            <table class="ld-t sc-mt"><tr><th>Move at expiry</th>${S.d.moves.map(m => `<th>${m > 0 ? '+' : ''}${m}%</th>`).join('')}</tr>
-            <tr><td>P&L</td>${S.d.moves.map(m => { const v = r.at[String(m)] * L; return `<td class="${v < 0 ? 'text-red-400' : 'text-green-400'}">${rs(v)}</td>`; }).join('')}</tr></table></div>`;
-    }
     function draw() {
-        $('ldOut2').innerHTML = `<div class="ld-grid sc-mt">${['bear', 'bull', 'pair'].map(heat).join('')}</div><div id="ldDet">${detail()}</div>${top()}
-            <div class="ld-note">P&L at expiry from today's LTPs (no slippage or charges). P(profit) and EV assume the index ends where a lognormal sized by today's ATM straddle says — history and skew are ignored, so read them as relative rankings, not promises. Lots here only scale the numbers; nothing is placed.</div>`;
-        $('ldOut2').querySelectorAll('.ld-c').forEach(c => c.onclick = () => { S.sel = { k: c.dataset.k, itm: +c.dataset.i, otm: +c.dataset.o }; draw(); $('ldDet').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
-        const b = $('ldSim'); if (b) b.onclick = () => {
-            const r = S.d.grid[S.sel.k].find(x => x.itm === S.sel.itm && x.otm === S.sel.otm);
-            if (r && window.simulateRows) window.simulateRows(r.legs.map(l => ({ symbol: l.symbol, sign: l.sign, lots: lots() })));
-        };
+        const d = S.d, L = lots(), mv = [-3, -2, -1, -0.5, 0.5, 1, 2, 3];
+        const cols = [
+            ['itm', 'ITM', r => r.itm, v => v, 'l'], ['otm', 'OTM', r => r.otm, v => v, 'l'],
+            ['debit', 'Debit', r => r.debit * L, rs], ['loss', 'Max loss', r => r.max_loss * L, pl],
+            ['mid', 'P&L in middle zone', r => r.mid * L, pl],
+            ['be', 'Breakeven', r => r.be_pct.length ? Math.min(...r.be_pct.map(Math.abs)) : 99, (v, r) => r.be.map((b, j) => `${b} (${r.be_pct[j] > 0 ? '+' : ''}${r.be_pct[j]}%)`).join(' / ') || '—'],
+            ...mv.map(m => [`m${m}`, `${m > 0 ? '+' : ''}${m}%`, r => r.at[String(m)] * L, pl]),
+            ['pop', 'P(profit)', r => r.pop, v => `${v}%`], ['ev', 'Expected P&L', r => r.ev * L, pl],
+        ];
+        const c = cols.find(x => x[0] === S.sort) || cols[0];
+        const rows = [...d.grid[S.kind]].sort((a, b) => (c[2](a) - c[2](b)) * S.dir);
+        $('ldOut2').innerHTML = `<div class="sc-card sc-mt"><div class="font-bold mb-2">${NAMES[S.kind]} · ${rows.length} combinations · ${L} lot${L > 1 ? 's' : ''} · profit ${BEYOND[S.kind]}</div>
+            <div class="ld-wrap"><table class="ld-t"><tr>${cols.map(x => `<th data-s="${x[0]}" class="${x[4] || ''}${x[0] === S.sort ? ' on' : ''}">${x[1]}${x[0] === S.sort ? (S.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}<th></th></tr>
+            ${rows.map((r, j) => `<tr>${cols.map(x => `<td class="${x[4] || ''}">${x[3](x[2](r), r)}</td>`).join('')}<td><button class="ld-sim" data-j="${j}">Simulate</button></td></tr>`).join('')}</table></div>
+            <div class="ld-note">ITM / OTM = points from the ATM strike (${d.atm}). Middle zone = P&L when the index expires between the ATM and OTM strikes. % columns = P&L at expiry if the index moves that much from ${d.spot.toFixed(0)}. From LTPs, no slippage or charges. P(profit) / Expected P&L use the ATM straddle's expected move and ignore skew — use them to compare rows, not as promises. Nothing is placed.</div></div>`;
+        $('ldOut2').querySelectorAll('th[data-s]').forEach(h => h.onclick = () => { S.dir = S.sort === h.dataset.s ? -S.dir : -1; S.sort = h.dataset.s; draw(); });
+        $('ldOut2').querySelectorAll('.ld-sim').forEach(b => b.onclick = () => {
+            const r = rows[+b.dataset.j];
+            if (window.simulateRows) window.simulateRows(r.legs.map(l => ({ symbol: l.symbol, sign: l.sign, lots: L })));
+        });
     }
 })();

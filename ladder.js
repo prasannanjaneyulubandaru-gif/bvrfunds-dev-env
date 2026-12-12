@@ -29,7 +29,7 @@
         .ld-det { font-size: 12px; } .ld-det td { padding: 3px 6px; }`;
         document.head.appendChild(s);
     }
-    const call = (u, b) => fetch(`${API}/api/${u}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify(b) }).then(r => r.json());
+    const call = (u, b) => fetch(`${API}/api/${u}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify(b) }).then(async r => { const t = await r.text(); try { return JSON.parse(t); } catch (e) { throw new Error(r.status === 404 ? 'Server has no Ladder Lab yet — deploy the backend and restart bvrfunds' : `Server error ${r.status}`); } });
 
     window.initLadder = function (box) {
         css();

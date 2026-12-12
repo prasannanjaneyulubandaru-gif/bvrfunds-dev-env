@@ -7,7 +7,7 @@
     const DEF = { NIFTY: [50, 200, 100, 400], BANKNIFTY: [100, 400, 200, 800], SENSEX: [100, 400, 200, 800] };
     const NAMES = { bear: 'Bear Put Ladder', bull: 'Bull Call Ladder', pair: 'Both ladders' };
     const BEYOND = { bear: 'grows below OTM put', bull: 'grows above OTM call', pair: 'grows beyond either OTM' };
-    const S = { index: 'NIFTY', kind: 'bear', d: null, sort: 'ev', dir: -1, r: null };
+    const S = { index: 'NIFTY', kind: 'bear', d: null, sort: 'itm', dir: 1, r: null };
     const rs = v => v == null ? '—' : `${v < 0 ? '−' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}`;
     const pl = v => `<span class="${v < 0 ? 'text-red-400' : 'text-green-400'}">${rs(v)}</span>`;
     const lots = () => Math.max(1, +$('ldLots').value || 1);
@@ -77,7 +77,7 @@
     function draw() {
         const d = S.d, L = lots(), mv = [-3, -2, -1, -0.5, 0.5, 1, 2, 3];
         const cols = [
-            ['itm', 'ITM', r => r.itm, v => v, 'l'], ['otm', 'OTM', r => r.otm, v => v, 'l'],
+            ['itm', 'ITM – OTM', r => r.itm, (v, r) => `${r.itm} – ${r.otm}`, 'l'],
             ['debit', 'Debit', r => r.debit * L, rs], ['loss', 'Max loss', r => r.max_loss * L, pl],
             ['mid', 'P&L in middle zone', r => r.mid * L, pl],
             ['be', 'Breakeven', r => r.be_pct.length ? Math.min(...r.be_pct.map(Math.abs)) : 99, (v, r) => r.be.map((b, j) => `${b} (${r.be_pct[j] > 0 ? '+' : ''}${r.be_pct[j]}%)`).join(' / ') || '—'],
@@ -85,12 +85,12 @@
             ['pop', 'P(profit)', r => r.pop, v => `${v}%`], ['ev', 'Expected P&L', r => r.ev * L, pl],
         ];
         const c = cols.find(x => x[0] === S.sort) || cols[0];
-        const rows = [...d.grid[S.kind]].sort((a, b) => (c[2](a) - c[2](b)) * S.dir);
+        const rows = [...d.grid[S.kind]].sort((a, b) => (c[2](a) - c[2](b)) * S.dir || a.itm - b.itm || a.otm - b.otm);
         $('ldOut2').innerHTML = `<div class="sc-card sc-mt"><div class="font-bold mb-2">${NAMES[S.kind]} · ${rows.length} combinations · ${L} lot${L > 1 ? 's' : ''} · profit ${BEYOND[S.kind]}</div>
             <div class="ld-wrap"><table class="ld-t"><tr>${cols.map(x => `<th data-s="${x[0]}" class="${x[4] || ''}${x[0] === S.sort ? ' on' : ''}">${x[1]}${x[0] === S.sort ? (S.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}<th></th></tr>
             ${rows.map((r, j) => `<tr>${cols.map(x => `<td class="${x[4] || ''}">${x[3](x[2](r), r)}</td>`).join('')}<td><button class="ld-sim" data-j="${j}">Simulate</button></td></tr>`).join('')}</table></div>
             <div class="ld-note">ITM / OTM = points from the ATM strike (${d.atm}). Middle zone = P&L when the index expires between the ATM and OTM strikes. % columns = P&L at expiry if the index moves that much from ${d.spot.toFixed(0)}. From LTPs, no slippage or charges. P(profit) / Expected P&L use the ATM straddle's expected move and ignore skew — use them to compare rows, not as promises. Nothing is placed.</div></div>`;
-        $('ldOut2').querySelectorAll('th[data-s]').forEach(h => h.onclick = () => { S.dir = S.sort === h.dataset.s ? -S.dir : -1; S.sort = h.dataset.s; draw(); });
+        $('ldOut2').querySelectorAll('th[data-s]').forEach(h => h.onclick = () => { S.dir = S.sort === h.dataset.s ? -S.dir : (['itm', 'otm', 'be', 'debit'].includes(h.dataset.s) ? 1 : -1); S.sort = h.dataset.s; draw(); });
         $('ldOut2').querySelectorAll('.ld-sim').forEach(b => b.onclick = () => {
             const r = rows[+b.dataset.j];
             if (window.simulateRows) window.simulateRows(r.legs.map(l => ({ symbol: l.symbol, sign: l.sign, lots: L })));

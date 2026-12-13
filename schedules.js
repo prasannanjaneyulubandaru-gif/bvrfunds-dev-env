@@ -7,8 +7,8 @@
     const uid = () => sessionStorage.getItem('user_id');
     const call = (path, method, body) => fetch(`${API}/api/${path}`, { method: method || 'GET',
         headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
-    const STEP = { NIFTY: 50, BANKNIFTY: 100 };
-    const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 } };
+    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
+    const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 1500, in: 100, out: 300 } };
     const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM' };
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
     const S = { index: 'NIFTY', key: null, params: {}, spot: null };
@@ -48,7 +48,7 @@
             <div class="sc-row" id="hvNewRow">
                 ${seg('hvStrat', [['straddle', 'Long Straddle'], ['strangle', 'Long Strangle'], ['sstraddle', 'Short Straddle'], ['sstrangle', 'Short Strangle']], 'straddle')}
                 <span id="hvWidthW" class="sc-inline hidden"><label>Strikes ±</label><input id="hvWidth" type="number" min="50" step="50" value="100" style="width:80px"></span>
-                ${seg('hvIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
+                ${seg('hvIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], 'NIFTY')}
                 <label>Expiry</label><select id="hvExp"></select>
                 <label>Lots</label><input id="hvLots" type="number" min="1" value="3" style="width:64px">
                 <label>Product</label><select id="hvProd"><option>NRML</option><option selected>MIS</option></select></div>
@@ -152,7 +152,7 @@
         </div>
         <div class="sc-card sc-mt scStratBox" style="display:none">
             <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>
-                ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
+                ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], 'NIFTY')}
                 <label>Expiry</label><select id="scExp"></select>
                 <label>Lots</label><input id="scLots" type="number" min="1" value="1" style="width:64px">
                 <label>Product</label><select id="scProd"><option>NRML</option><option>MIS</option></select>
@@ -222,7 +222,7 @@
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = submit;
         segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', !/strangle/.test(v)); H.adj = { CE: 0, PE: 0 }; hvSUi(); hvPreview(); });
-        segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = H.kind === 'short' ? DEFP[v].wing : v === 'BANKNIFTY' ? 200 : 100;
+        segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = H.kind === 'short' ? DEFP[v].wing : v === 'BANKNIFTY' ? 200 : v === 'SENSEX' ? 300 : 100;
             if (H.kind === 'short') $('hvSHedge').value = v === 'NIFTY' ? 700 : DEFP[v].hedge; hvExpiries(); });
         $('hvWidth').addEventListener('change', () => { H.adj = { CE: 0, PE: 0 }; });
         hvEntryMin();
@@ -824,7 +824,8 @@
         el.innerHTML = tabs + ordered.map(([s]) => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
-                <span class="sc-acts">${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}
+                <span class="sc-acts">${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>` : ''}
+                ${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}
                 ${s.status === 'open' ? `<button class="sc-x sc-ed" onclick="scExitNow('${s.id}')" title="Exit every leg this schedule holds now (smart exit when it is on)">🚪 Exit now</button>` : ''}
                 ${['pending', 'open', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button><button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</span></div>
@@ -1001,6 +1002,12 @@
     window.scDelete = async id => {
         if (!confirm('Remove this schedule from the list?')) return;
         const d = await call('schedules', 'DELETE', { id, remove: true }); if (d.success) list(d.schedules);
+    };
+    window.scNow = async id => {
+        const s = (S.items || []).find(x => x.id === id);
+        if (!confirm(`Deploy ${s ? s.name : 'this schedule'} once, right now?\n\nIt uses this schedule's expiry rule, lots, exits and settings — ${s && s.harvest && s.harvest.on && s.harvest.paper ? 'paper, nothing is sent to Kite' : 'REAL MARKET orders'}. The repeating schedule itself is unchanged.`)) return;
+        const d = await call('schedules/now', 'POST', { id });
+        if (d.success) { list(d.schedules); scTab(s && s.harvest && s.harvest.on && s.harvest.paper ? 'paper' : 'live'); } else alert(d.error);
     };
     window.scPause = async (id, on) => {
         const d = await call('schedules/pause', 'POST', { id, paused: on });

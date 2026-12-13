@@ -38,8 +38,9 @@
         box.innerHTML = `
         <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
-        <div class="sc-card sc-mt sc-hvcard">
-            <div class="sc-row">${seg('hvKind', [['candle', '🕯️ Candle harvest'], ['hybrid', '🪽 Wing harvest'], ['short', '🔻 Option selling']], 'candle')}</div>
+        <div class="sc-row sc-mt">${seg('scMode', [['strategy', '🧩 Strategy'], ['candle', '🕯️ Candle harvest'], ['hybrid', '🪽 Wing harvest'], ['short', '🔻 Option selling']], 'candle')}</div>
+        <div class="sc-card sc-mt sc-hvcard" id="hvCardBox">
+            <div class="sc-row" style="display:none">${seg('hvKind', [['candle', '🕯️ Candle harvest'], ['hybrid', '🪽 Wing harvest'], ['short', '🔻 Option selling']], 'candle')}</div>
             <div class="sc-row"><span id="hvTitle" class="sc-sec0 m-0">🪽 Wing harvest</span>
                 <span id="hvVerTxt" class="text-xs text-gray-400">each leg's own P&amp;L as % of your Kite funds: arm, step the trigger up, book the leg one step below its best; the other leg then trails — plus a stop-loss, and optional profit lock and replacement</span></div>
             <div class="sc-row" id="hvSrcRow">${seg('hvSrc', [['new', 'New straddle / strangle'], ['pos', 'My open positions']], 'new')}</div>
@@ -149,7 +150,7 @@
                 <button id="hvBrGo" class="sc-sim" type="button">Run backtest range</button><span id="hvBrMsg" class="text-xs text-gray-400">weekdays up to the expiry · each run exits after the card's Exit after</span></div>
             <div id="hvBtOut"></div>
         </div>
-        <div class="sc-card sc-mt" style="display:none">
+        <div class="sc-card sc-mt scStratBox" style="display:none">
             <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>
                 ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY']], 'NIFTY')}
                 <label>Expiry</label><select id="scExp"></select>
@@ -159,7 +160,7 @@
             <div id="scDesc" class="sc-desc"></div>
             <div id="scPreview" class="sc-pv">…</div>
         </div>
-        <div class="sc-two" style="display:none">
+        <div class="sc-two scStratBox" style="display:none">
           <div class="sc-card">
             <div class="sc-sec0">Entry</div>
             <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price']], 'time')}</div>
@@ -186,9 +187,9 @@
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
-        <div class="sc-card sc-mt" style="display:none">
+        <div class="sc-card sc-mt scStratBox" style="display:none">
             <div class="sc-row"><span class="sc-sec0 m-0">Trailing</span>
-                <label class="sc-chk"><input type="checkbox" id="scTrail" checked> Auto Trail every leg after it fills</label>
+                <label class="sc-chk"><input type="checkbox" id="scTrail"> Auto Trail every leg after it fills</label>
                 <label class="sc-chk"><input type="checkbox" id="scTrailHedge"> include hedges</label>
                 <span id="scTrailRow" class="sc-inline"><label>Points</label><input id="scTp" type="number" min="1" value="40" style="width:72px">
                 <label>Step %</label><input id="scTs" type="number" min="10" max="200" value="50" style="width:64px">
@@ -229,6 +230,7 @@
                 : 'no days archived yet — saved every weekday after 15:40'; }).catch(() => {});
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v)); clickSeg('hvKind', 'candle');
+        segClick('scMode', v => scMode(v));
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(id => $(id).addEventListener('blur', () => { if (isCandle()) cFix(id); }));
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
@@ -275,6 +277,15 @@
     function cFix(id) { const el = $(id); if (!el || !el.value.trim()) return [];
         const v = [...new Set(el.value.split(/[,\s]+/).filter(Boolean).map(cSnap))].sort(); el.value = v.join(', '); return v; }
     function cBad() { return ''; }   // any entry time is allowed
+    // 🧩 Strategy tab: the strategy-pool schedule (entry at a time / index price; exit at a time, at the breakevens
+    // or outside your own index range, trailing — every exit rule optional). Harvest tabs drive the hidden hvKind seg.
+    window.scMode = v => {
+        const st = v === 'strategy';
+        document.querySelectorAll('#scMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+        $('hvCardBox').style.display = st ? 'none' : '';
+        document.querySelectorAll('.scStratBox').forEach(e => { e.style.display = st ? '' : 'none'; });
+        if (!st) clickSeg('hvKind', v);
+    };
     window.hvKind = v => {
         if (v === H.kind) return;
         H.keep[H.kind] = Object.fromEntries(Object.keys(C_DEF).map(k => [k, $(k).value]));
@@ -864,6 +875,7 @@
         if (s.harvest && s.harvest.on) {
             const ce = L.find(l => l[1] === 'CE' && l[0] === 'SELL') || L.find(l => l[1] === 'CE') || [], pe = L.find(l => l[1] === 'PE' && l[0] === 'SELL') || L.find(l => l[1] === 'PE') || [], short = (ce[0] || 'BUY') === 'SELL';
             const kc = +ce[2] || 0, kp = +pe[2] || 0, strangle = kc > 0 && kp === -kc;
+            scMode(['candle', 'hybrid', 'short'].includes(s.harvest.mode) ? s.harvest.mode : 'candle');
             clickSeg('hvKind', ['candle', 'hybrid', 'trend', 'quick', 'short'].includes(s.harvest.mode) ? s.harvest.mode : 'wing');
             if (s.harvest.mode === 'short') { const h = s.harvest; $('hvSSlOn').checked = h.sl_on ?? true; $('hvSSl').value = String(h.sl || 30); $('hvSKill').value = h.kill;
                 $('hvSRTrig').value = h.rtrig; $('hvSRTo').value = h.rto; $('hvSRMax').value = h.rmax; $('hvSRatio').value = h.ratio;

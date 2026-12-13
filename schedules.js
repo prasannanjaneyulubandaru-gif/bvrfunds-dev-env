@@ -174,16 +174,21 @@
                 <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option><option value="between">is between</option></select>
                 <input id="scLevel" type="number" step="5" style="width:100px">
                 <span id="scHighWrap" class="hidden">and <input id="scHigh" type="number" step="5" style="width:100px"></span>
-                <span class="scNow text-xs text-gray-400"></span></div>
+                <span class="scNow text-xs text-gray-400"></span>
+                <span class="sc-inline"><button type="button" class="sc-pm" onclick="scSpotPm(-1)" title="spot − points">−</button><input id="scPts" type="number" min="5" step="5" value="100" style="width:72px"><button type="button" class="sc-pm" onclick="scSpotPm(1)" title="spot + points">+</button><span class="text-xs text-gray-500">sets the level to spot ∓ points (between: spot − / spot +)</span></span></div>
           </div>
           <div class="sc-card">
             <div class="sc-sec0">Exit <span class="text-gray-500 font-normal text-xs">optional — whichever comes first</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExAtOn"> At time</label>
                 <input id="scExAt" type="time" min="09:15" max="15:29" step="1" value="15:15" disabled></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExRngOn"> If <span class="scIdxName">NIFTY</span> goes outside</label>
-                <select id="scExRng" disabled><option value="breakeven">the breakevens (from actual fills)</option><option value="custom">my own range</option></select>
+                <select id="scExRng" disabled><option value="points">± points from the entry</option><option value="breakeven">the breakevens (from actual fills)</option><option value="custom">my own range</option></select>
+                <span id="scExPts" class="hidden"><label>−</label><input id="scExDn" type="number" min="5" step="5" value="100" style="width:80px"><label>/ +</label><input id="scExUp" type="number" min="5" step="5" value="100" style="width:80px"><span class="text-xs text-gray-500">points from <span class="scIdxName">NIFTY</span> at the entry fill</span></span>
                 <span id="scExCustom" class="hidden"><input id="scExLo" type="number" step="5" placeholder="low" style="width:90px"> –
                     <input id="scExHi" type="number" step="5" placeholder="high" style="width:90px"></span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExPHiOn"> If P&amp;L is at or above ₹</label><input id="scExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
+                <label class="sc-chk"><input type="checkbox" id="scExPLoOn"> at or below ₹</label><input id="scExPLo" type="number" step="100" value="-1000" style="width:100px" disabled>
+                <span class="text-xs text-gray-500">total P&amp;L of the legs it filled — any value, negative or 0 too</span></div>
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
@@ -207,7 +212,10 @@
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
         $('scExAtOn').onchange = () => { $('scExAt').disabled = !$('scExAtOn').checked; };
         $('scExRngOn').onchange = () => { $('scExRng').disabled = !$('scExRngOn').checked; custom(); };
-        const custom = () => $('scExCustom').classList.toggle('hidden', !($('scExRngOn').checked && $('scExRng').value === 'custom'));
+        const custom = () => { const on = $('scExRngOn').checked, v = $('scExRng').value;
+            $('scExCustom').classList.toggle('hidden', !(on && v === 'custom')); $('scExPts').classList.toggle('hidden', !(on && v === 'points'));
+            if (on && v === 'custom' && S.spot && !$('scExLo').value && !$('scExHi').value) { const r = Math.round(S.spot / 5) * 5; $('scExLo').value = r - 100; $('scExHi').value = r + 100; } };
+        ['scExPHi', 'scExPLo'].forEach(k => { $(k + 'On').onchange = () => { $(k).disabled = !$(k + 'On').checked; }; });
         $('scExRng').onchange = custom;
         const trailUi = () => { const on = $('scTrail').checked; $('scTrailRow').classList.toggle('sc-dim', !on); $('scTrailHedge').disabled = !on; };
         $('scTrail').onchange = trailUi;
@@ -279,6 +287,11 @@
     function cBad() { return ''; }   // any entry time is allowed
     // 🧩 Strategy tab: the strategy-pool schedule (entry at a time / index price; exit at a time, at the breakevens
     // or outside your own index range, trailing — every exit rule optional). Harvest tabs drive the hidden hvKind seg.
+    window.scSpotPm = dir => {
+        if (!S.spot) return; const p = +$('scPts').value || 0, r = Math.round(S.spot / 5) * 5;
+        if ($('scOp').value === 'between') { $('scLevel').value = r - p; $('scHigh').value = r + p; }
+        else $('scLevel').value = r + dir * p;
+    };
     window.scMode = v => {
         const st = v === 'strategy';
         document.querySelectorAll('#scMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -746,7 +759,10 @@
         if ($('scExRngOn').checked) {
             body.exit.range = $('scExRng').value;
             if (body.exit.range === 'custom') { body.exit.low = $('scExLo').value || null; body.exit.high = $('scExHi').value || null; }
+            if (body.exit.range === 'points') { body.exit.down = $('scExDn').value || null; body.exit.up = $('scExUp').value || null; }
         }
+        if ($('scExPHiOn').checked) body.exit.pnl_hi = +$('scExPHi').value;
+        if ($('scExPLoOn').checked) body.exit.pnl_lo = +$('scExPLo').value;
         body.trail = $('scTrail').checked ? { on: true, hedges: $('scTrailHedge').checked, trail_points: +$('scTp').value,
             trail_step_percent: +$('scTs').value, sl_order_type: $('scSl').value, buffer_percent: 0.005, market_protection: -1 } : { on: false };
         const t = body.trigger;
@@ -782,7 +798,8 @@
         if (!items || !items.length) { el.innerHTML = 'None yet.'; return; }
         const trig = t => t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
         const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
-            x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`].filter(Boolean).join(' · ');
+            x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`, x.range === 'points' && `entry −${x.down ?? '—'} / +${x.up ?? '—'} pts`,
+            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`].filter(Boolean).join(' · ');
         const badge = { pending: 'sc-b-p', firing: 'sc-b-f', open: 'sc-b-o', closing: 'sc-b-f', closed: 'sc-b-d', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
@@ -918,6 +935,8 @@
             $('scExAtOn').checked = !!x.at; $('scExAt').disabled = !x.at; if (x.at) $('scExAt').value = x.at;
             $('scExRngOn').checked = !!x.range; $('scExRng').disabled = !x.range; if (x.range) $('scExRng').value = x.range;
             if (x.range === 'custom') { $('scExLo').value = x.low ?? ''; $('scExHi').value = x.high ?? ''; }
+            if (x.range === 'points') { $('scExDn').value = x.down ?? ''; $('scExUp').value = x.up ?? ''; }
+            [['scExPHi', x.pnl_hi], ['scExPLo', x.pnl_lo]].forEach(([k, v]) => { $(k + 'On').checked = v != null; $(k).disabled = v == null; if (v != null) $(k).value = v; });
             $('scExRng').onchange();
             const tr = s.trail || {};
             $('scTrail').checked = !!tr.on; $('scTrail').onchange();

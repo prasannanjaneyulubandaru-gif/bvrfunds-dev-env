@@ -822,7 +822,9 @@
             `<button class="sc-tab${SC_TAB === k ? ' on' : ''}" onclick="scTab('${k}')">${t} <span class="sc-cnt">${act(k)}/${G[k].length}</span></button>`).join('')}</div>`;
         const ordered = G[SC_TAB].map(x => [x, false]);
         if (!ordered.length) { el.innerHTML = tabs + '<div class="sc-empty">Nothing here.</div>'; return; }
-        el.innerHTML = tabs + ordered.map(([s]) => `<div class="sc-item">
+        const exw = G[SC_TAB].filter(x => x.status === 'open' && x.result && x.result.atm == null && (x.result.filled || []).length);
+        const bulk = exw.length > 1 ? `<div class="sc-row" style="justify-content:flex-end"><button class="sc-x" onclick="scStopExitWatches()">⏹ Stop all ${exw.length} exit-rule watches (positions stay open)</button></div>` : '';
+        el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 <span class="sc-acts">${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>` : ''}
@@ -833,6 +835,7 @@
             <div class="sc-item-r">Entry ${s.repeat ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)} → Exit ${exitTxt(s.exit, s.result)} · Trail ${s.trail && s.trail.on ? `${s.trail.trail_points} pts${s.trail.hedges ? ' +hedges' : ''}` : 'off'}
                 ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
+                s.result.atm == null ? `Watching from ${s.index} ${(+s.result.spot).toFixed(1)} · ` + (s.result.filled || []).map(l => `${l.side === 'BUY' ? 'L' : 'S'} ${l.qty} ${esc(l.symbol)} @ ${l.avg}`).join(' · ') :
                 `Entered at ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}<br>` +
                 (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · ')}</div>` : ''}
             ${s.lock && !s.basket && s.status === 'pending' ? `<div class="sc-res">⚖️ since ${esc(s.lock.since)} watching ${(s.lock.strikes || [s.lock.atm]).join(' · ')} · enters the first within ${s.harvest.bal_pts} pts${s.lock.px ? ` · closest now ${s.lock.best || s.lock.atm}: ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · enters anyway at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
@@ -1037,6 +1040,12 @@
         if (!confirm(`Exit ${s.name} now?\n\nEvery leg this schedule still holds is closed${live ? ' with real MARKET orders (smart exit when it is on)' : ' (paper — nothing is sent to Kite)'}, and it stops watching.`)) return;
         const d = await call('schedules/exit-now', 'POST', { id });
         if (d.success) list(d.schedules); else alert(d.error);
+    };
+    window.scStopExitWatches = async () => {
+        const ids = (S.items || []).filter(x => x.status === 'open' && x.result && x.result.atm == null && (x.result.filled || []).length).map(x => x.id);
+        if (!confirm(`Stop all ${ids.length} exit-rule watches?\n\nOnly the watches are removed — your positions stay open.`)) return;
+        let d; for (const id of ids) d = await call('schedules', 'DELETE', { id });
+        if (d && d.success) list(d.schedules);
     };
     window.scCancel = async (id, st) => {
         if (!confirm(st === 'repeat' ? 'Stop repeating? Entries already made for today stay as they are.' : st === 'open' ? 'Stop watching the exit? The positions stay open and you manage them yourself.' : 'Cancel this schedule?')) return;

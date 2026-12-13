@@ -1543,6 +1543,7 @@ async function _exGo() {
         if (ex.range === 'points') { ex.down = $('exDn').value || null; ex.up = $('exUp').value || null; }
         if (ex.range === 'custom') { ex.low = $('exLo').value || null; ex.high = $('exHi').value || null; }
     }
+    if (['exPHi', 'exPLo'].some(k => $(k + 'On').checked && $(k).value.trim() === '')) { $('exMsg').innerHTML = '<span style="color:#f87171">Fill in the P&L amount you ticked (0 is allowed)</span>'; return; }
     if ($('exPHiOn').checked) ex.pnl_hi = +$('exPHi').value;
     if ($('exPLoOn').checked) ex.pnl_lo = +$('exPLo').value;
     if (!Object.keys(ex).length) { $('exMsg').innerHTML = '<span style="color:#f87171">Tick at least one rule</span>'; return; }

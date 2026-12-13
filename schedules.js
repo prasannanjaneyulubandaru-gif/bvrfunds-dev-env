@@ -761,6 +761,7 @@
             if (body.exit.range === 'custom') { body.exit.low = $('scExLo').value || null; body.exit.high = $('scExHi').value || null; }
             if (body.exit.range === 'points') { body.exit.down = $('scExDn').value || null; body.exit.up = $('scExUp').value || null; }
         }
+        if (['scExPHi', 'scExPLo'].some(k => $(k + 'On').checked && $(k).value.trim() === '')) { $('scMsg').innerHTML = '<span class="text-red-400">Fill in the P&L amount you ticked (0 is allowed)</span>'; return; }
         if ($('scExPHiOn').checked) body.exit.pnl_hi = +$('scExPHi').value;
         if ($('scExPLoOn').checked) body.exit.pnl_lo = +$('scExPLo').value;
         body.trail = $('scTrail').checked ? { on: true, hedges: $('scTrailHedge').checked, trail_points: +$('scTp').value,

@@ -240,8 +240,8 @@ function _positionCardHtml(position, idx) {
         </div>`;
     }
     const isLong = position.quantity > 0;
-    const engOk = /^(NIFTY|BANKNIFTY)\d.*(CE|PE)$/.test(position.tradingsymbol) && position.exchange === 'NFO';
-    const engChk = engOk ? `<input type="checkbox" class="pos-eng-chk" data-sym="${position.tradingsymbol}" title="select for 🌾 Deploy with engine"
+    const engOk = /^(NIFTY|BANKNIFTY|SENSEX)\d.*(CE|PE|FUT)$/.test(position.tradingsymbol) && ['NFO', 'BFO'].includes(position.exchange);
+    const engChk = engOk ? `<input type="checkbox" class="pos-eng-chk" data-sym="${position.tradingsymbol}" title="select for 🌾 Deploy with engine / 🎯 Exit rules"
         ${(positionsState.engSel || new Set()).has(position.tradingsymbol) ? 'checked' : ''} onclick="event.stopPropagation(); _engToggle(this)" style="margin-right:6px;vertical-align:middle">` : '';
     const sideColor = isLong ? 'text-green-600' : 'text-red-600';
     const side = isLong ? 'LONG' : 'SHORT';
@@ -1454,7 +1454,7 @@ setInterval(() => { if (document.getElementById('schedTrailStrip')?.offsetParent
 function _engBar() {
     const sel = positionsState.engSel || new Set();
     let bar = document.getElementById('engBar');
-    if (sel.size < 2) { if (bar) bar.remove(); return; }
+    if (sel.size < 1) { if (bar) bar.remove(); return; }
     if (!bar) {
         bar = document.createElement('div');
         bar.id = 'engBar';
@@ -1463,7 +1463,8 @@ function _engBar() {
         (document.getElementById('managePositionsPage') || document.body).appendChild(bar);
     }
     bar.innerHTML = `<span style="color:#94a3b8;font-size:12px">${sel.size} selected · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}-click or hold to add</span>
-        <button onclick="_engDeploy()" style="background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
+        <button onclick="_exOpen()" style="background:#1e3a5f;color:#e2e8f0;font-weight:700;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;cursor:pointer">🎯 Exit rules</button>
+        <button onclick="_engDeploy()" ${sel.size < 2 ? 'disabled title="select two or more option positions"' : ''} style="opacity:${sel.size < 2 ? .45 : 1};="background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
         <button onclick="_engClear()" style="background:none;border:1px solid #1f3a4d;color:#94a3b8;border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
 }
 function _engToggle(el) {
@@ -1494,3 +1495,66 @@ function _engDeploy() {
     edOpen({ positions: pos });
 }
 window._engToggle = _engToggle; window._engClear = _engClear; window._engDeploy = _engDeploy;
+
+
+// ── 🎯 Exit rules on positions you hold — same optional rules as a schedule: time, index range
+//    (± points from now / breakevens / own low-high), total P&L ≥ / ≤. Shows under Schedules → Live.
+function _exOpen() {
+    const sel = positionsState.engSel || new Set();
+    const pos = (positionsState.positions || []).filter(p => sel.has(p.tradingsymbol) && p.quantity);
+    if (!pos.length) { alert('Select at least one open position'); return; }
+    const idx = (pos[0].tradingsymbol.match(/^(NIFTY|BANKNIFTY|SENSEX)/) || [])[1];
+    if (pos.some(p => !p.tradingsymbol.startsWith(idx) || (idx === 'NIFTY' && p.tradingsymbol.startsWith('NIFTYNXT')))) { alert('Select positions of one index'); return; }
+    if (new Set(pos.map(p => p.product)).size > 1) { alert('Select positions with one product (all NRML or all MIS)'); return; }
+    let m = document.getElementById('exModal'); if (m) m.remove();
+    m = document.createElement('div'); m.id = 'exModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
+    const inp = 'background:#0b1424;border:1px solid #1f3a4d;color:#e2e8f0;border-radius:6px;padding:5px 8px';
+    const row = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px';
+    m.innerHTML = `<div style="background:#13213a;border:1px solid #1f3a4d;border-radius:12px;padding:16px 18px;max-width:640px;width:100%;color:#e2e8f0;font-size:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>🎯 Exit rules · ${pos.length} position${pos.length > 1 ? 's' : ''} · ${idx}</b>
+            <button onclick="document.getElementById('exModal').remove()" style="background:none;border:0;color:#94a3b8;font-size:18px;cursor:pointer">✕</button></div>
+        <div style="color:#94a3b8;font-size:12px;margin-top:4px">${pos.map(p => `${p.quantity > 0 ? 'LONG' : 'SHORT'} ${Math.abs(p.quantity)} ${p.tradingsymbol} @ ${(+p.average_price).toFixed(2)}`).join(' · ')}</div>
+        <div style="color:#94a3b8;font-size:12px;margin-top:6px">Optional — whichever comes first closes the selected quantity (never more than you hold).</div>
+        <div style="${row}"><label><input type="checkbox" id="exAtOn"> At time</label><input id="exAt" type="time" step="1" value="15:15" style="${inp}"></div>
+        <div style="${row}"><label><input type="checkbox" id="exRngOn"> If ${idx} goes outside</label>
+            <select id="exRng" style="${inp}" onchange="_exRngUi()"><option value="points">± points from now</option><option value="breakeven">the breakevens (from your averages)</option><option value="custom">my own range</option></select>
+            <span id="exPts">− <input id="exDn" type="number" min="5" step="5" value="100" style="${inp};width:80px"> / + <input id="exUp" type="number" min="5" step="5" value="100" style="${inp};width:80px"></span>
+            <span id="exCus" style="display:none"><input id="exLo" type="number" step="5" placeholder="low" style="${inp};width:95px"> – <input id="exHi" type="number" step="5" placeholder="high" style="${inp};width:95px"></span></div>
+        <div style="${row}"><label><input type="checkbox" id="exPHiOn"> If P&amp;L is at or above ₹</label><input id="exPHi" type="number" step="100" value="1000" style="${inp};width:100px">
+            <label><input type="checkbox" id="exPLoOn"> at or below ₹</label><input id="exPLo" type="number" step="100" value="-1000" style="${inp};width:100px"></div>
+        <div style="color:#94a3b8;font-size:12px;margin-top:4px">P&amp;L = total of these positions from your average prices (any value, negative or 0 too).</div>
+        <div id="exMsg" style="font-size:12px;margin-top:8px"></div>
+        <button onclick="_exGo()" style="margin-top:12px;width:100%;background:#2563eb;color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Watch and exit on these rules</button></div>`;
+    m.onclick = e => { if (e.target === m) m.remove(); };
+    (document.getElementById('managePositionsPage') || document.body).appendChild(m);
+    positionsState.exPos = pos;
+}
+function _exRngUi() {
+    const v = document.getElementById('exRng').value;
+    document.getElementById('exPts').style.display = v === 'points' ? '' : 'none';
+    document.getElementById('exCus').style.display = v === 'custom' ? '' : 'none';
+}
+async function _exGo() {
+    const $ = id => document.getElementById(id), pos = positionsState.exPos || [], ex = {};
+    if ($('exAtOn').checked) ex.at = $('exAt').value;
+    if ($('exRngOn').checked) {
+        ex.range = $('exRng').value;
+        if (ex.range === 'points') { ex.down = $('exDn').value || null; ex.up = $('exUp').value || null; }
+        if (ex.range === 'custom') { ex.low = $('exLo').value || null; ex.high = $('exHi').value || null; }
+    }
+    if ($('exPHiOn').checked) ex.pnl_hi = +$('exPHi').value;
+    if ($('exPLoOn').checked) ex.pnl_lo = +$('exPLo').value;
+    if (!Object.keys(ex).length) { $('exMsg').innerHTML = '<span style="color:#f87171">Tick at least one rule</span>'; return; }
+    try {
+        const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedules/exit-positions`, { method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-User-ID': positionsState.userId },
+            body: JSON.stringify({ product: pos[0].product, exit: ex, legs: pos.map(p => ({ symbol: p.tradingsymbol, qty: p.quantity, avg: p.average_price })) }) });
+        const d = await r.json();
+        if (!d.success) throw new Error(d.error);
+        const be = (d.breakevens || []).map(v => v == null ? '—' : Math.round(v)).join(' / ');
+        $('exMsg').innerHTML = `<span style="color:#4ade80">✓ Watching from ${(+d.spot).toFixed(1)} · breakevens ${be}. See Schedules → Live (🚪 Exit now / ⏹ Stop watching there).</span>`;
+        _engClear();
+    } catch (e) { $('exMsg').innerHTML = `<span style="color:#f87171">${e.message}</span>`; }
+}
+window._exOpen = _exOpen; window._exRngUi = _exRngUi; window._exGo = _exGo;

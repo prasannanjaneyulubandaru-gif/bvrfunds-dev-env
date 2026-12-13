@@ -1551,7 +1551,8 @@ async function _exGo() {
         const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedules/exit-positions`, { method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-User-ID': positionsState.userId },
             body: JSON.stringify({ product: pos[0].product, exit: ex, legs: pos.map(p => ({ symbol: p.tradingsymbol, qty: p.quantity, avg: p.average_price })) }) });
-        const d = await r.json();
+        const t = await r.text(); let d;
+        try { d = JSON.parse(t); } catch (e) { throw new Error(r.status === 404 ? 'Server does not have Exit rules yet — pull the backend and restart bvrfunds' : `Server error ${r.status}`); }
         if (!d.success) throw new Error(d.error);
         const be = (d.breakevens || []).map(v => v == null ? '—' : Math.round(v)).join(' / ');
         $('exMsg').innerHTML = `<span style="color:#4ade80">✓ Watching from ${(+d.spot).toFixed(1)} · breakevens ${be}. See Schedules → Live (🚪 Exit now / ⏹ Stop watching there).</span>`;

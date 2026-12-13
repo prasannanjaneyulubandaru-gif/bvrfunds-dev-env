@@ -823,7 +823,10 @@
         const ordered = G[SC_TAB].map(x => [x, false]);
         if (!ordered.length) { el.innerHTML = tabs + '<div class="sc-empty">Nothing here.</div>'; return; }
         const exw = G[SC_TAB].filter(x => x.status === 'open' && x.result && x.result.atm == null && (x.result.filled || []).length);
-        const bulk = exw.length > 1 ? `<div class="sc-row" style="justify-content:flex-end"><button class="sc-x" onclick="scStopExitWatches()">⏹ Stop all ${exw.length} exit-rule watches (positions stay open)</button></div>` : '';
+        const B = scBulkSets(G[SC_TAB]);
+        const bb = (k, t, n, cls) => n ? `<button class="sc-x ${cls || 'sc-ed'}" onclick="scBulk('${k}')">${t} (${n})</button>` : '';
+        const bulk = `<div class="sc-row" style="justify-content:flex-end;gap:6px">${exw.length > 1 ? `<button class="sc-x" onclick="scStopExitWatches()">⏹ Stop all ${exw.length} exit-rule watches</button>` : ''}
+            ${bb('pause', '⏸️ Pause all', B.pause.length)}${bb('resume', '▶️ Resume all', B.resume.length)}${bb('stop', '⏹ Stop all', B.stop.length, '')}${bb('del', '🗑 Delete all finished', B.del.length, 'sc-del')}</div>`;
         el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
@@ -1040,6 +1043,29 @@
         if (!confirm(`Exit ${s.name} now?\n\nEvery leg this schedule still holds is closed${live ? ' with real MARKET orders (smart exit when it is on)' : ' (paper — nothing is sent to Kite)'}, and it stops watching.`)) return;
         const d = await call('schedules/exit-now', 'POST', { id });
         if (d.success) list(d.schedules); else alert(d.error);
+    };
+    // bulk actions on the tab you are looking at
+    window.scBulkSets = arr => ({
+        pause: arr.filter(x => ['pending', 'repeat'].includes(x.status) && !x.paused),
+        resume: arr.filter(x => ['pending', 'repeat'].includes(x.status) && x.paused),
+        stop: arr.filter(x => ['pending', 'open', 'repeat'].includes(x.status)),
+        del: arr.filter(x => !['pending', 'open', 'repeat', 'firing', 'closing'].includes(x.status)) });
+    window.scBulk = async k => {
+        const items = S.items || [];
+        const isTpl = x => ['repeat', 'stopped'].includes(x.status);
+        const isPaper = x => !!(x.harvest && x.harvest.on && x.harvest.paper);
+        const tab = { rep: items.filter(isTpl), live: items.filter(x => !isTpl(x) && !isPaper(x)), paper: items.filter(x => !isTpl(x) && isPaper(x)) }[SC_TAB] || [];
+        const sel = scBulkSets(tab)[k];
+        const msg = { pause: `Pause all ${sel.length}?`, resume: `Resume all ${sel.length}?`,
+            stop: `Stop all ${sel.length}?\n\nRepeating ones stop repeating, pending ones are cancelled, running ones stop watching — open positions STAY OPEN (nothing is exited).`,
+            del: `Remove all ${sel.length} finished schedules from the list?` }[k];
+        if (!sel.length || !confirm(msg)) return;
+        let d;
+        for (const x of sel) {
+            d = k === 'pause' || k === 'resume' ? await call('schedules/pause', 'POST', { id: x.id, paused: k === 'pause' })
+              : await call('schedules', 'DELETE', k === 'del' ? { id: x.id, remove: true } : { id: x.id });
+        }
+        if (d && d.success) list(d.schedules); else if (d) alert(d.error);
     };
     window.scStopExitWatches = async () => {
         const ids = (S.items || []).filter(x => x.status === 'open' && x.result && x.result.atm == null && (x.result.filled || []).length).map(x => x.id);

@@ -1525,10 +1525,10 @@ function _exOpen() {
             <label><input type="checkbox" id="exPLoOn"> at or below ₹</label><input id="exPLo" type="number" step="100" value="-1000" style="${inp};width:100px"></div>
         <div style="color:#94a3b8;font-size:12px;margin-top:4px">P&amp;L = total of these positions from your average prices (any value, negative or 0 too).</div>
         <div id="exMsg" style="font-size:12px;margin-top:8px"></div>
-        <button onclick="_exGo()" style="margin-top:12px;width:100%;background:#2563eb;color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Watch and exit on these rules</button></div>`;
+        <button id="exGoBtn" onclick="_exGo()" style="margin-top:12px;width:100%;background:#2563eb;color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Watch and exit on these rules</button></div>`;
     m.onclick = e => { if (e.target === m) m.remove(); };
     (document.getElementById('managePositionsPage') || document.body).appendChild(m);
-    positionsState.exPos = pos;
+    positionsState.exPos = pos; positionsState.exDone = false;
 }
 function _exRngUi() {
     const v = document.getElementById('exRng').value;
@@ -1546,6 +1546,7 @@ async function _exGo() {
     if (['exPHi', 'exPLo'].some(k => $(k + 'On').checked && $(k).value.trim() === '')) { $('exMsg').innerHTML = '<span style="color:#f87171">Fill in the P&L amount you ticked (0 is allowed)</span>'; return; }
     if ($('exPHiOn').checked) ex.pnl_hi = +$('exPHi').value;
     if ($('exPLoOn').checked) ex.pnl_lo = +$('exPLo').value;
+    if (positionsState.exDone) return;
     if (!Object.keys(ex).length) { $('exMsg').innerHTML = '<span style="color:#f87171">Tick at least one rule</span>'; return; }
     try {
         const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedules/exit-positions`, { method: 'POST',
@@ -1557,6 +1558,9 @@ async function _exGo() {
         const be = (d.breakevens || []).map(v => v == null ? '—' : Math.round(v)).join(' / ');
         $('exMsg').innerHTML = `<span style="color:#4ade80">✓ Watching from ${(+d.spot).toFixed(1)} · breakevens ${be}. See Schedules → Live (🚪 Exit now / ⏹ Stop watching there).</span>`;
         _engClear();
+        positionsState.exDone = true;
+        const b = $('exGoBtn'); b.textContent = '✓ Watching — close'; b.style.background = '#15803d';
+        b.onclick = () => $('exModal').remove();
     } catch (e) { $('exMsg').innerHTML = `<span style="color:#f87171">${e.message}</span>`; }
 }
 window._exOpen = _exOpen; window._exRngUi = _exRngUi; window._exGo = _exGo;

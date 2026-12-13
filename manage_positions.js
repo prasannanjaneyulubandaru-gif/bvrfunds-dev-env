@@ -1464,7 +1464,7 @@ function _engBar() {
     }
     bar.innerHTML = `<span style="color:#94a3b8;font-size:12px">${sel.size} selected · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}-click or hold to add</span>
         <button onclick="_exOpen()" style="background:#1e3a5f;color:#e2e8f0;font-weight:700;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;cursor:pointer">🎯 Exit rules</button>
-        <button onclick="_engDeploy()" ${sel.size < 2 ? 'disabled title="select two or more option positions"' : ''} style="opacity:${sel.size < 2 ? .45 : 1};="background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
+        <button onclick="_engDeploy()" ${sel.size < 2 ? 'disabled title="select two or more option positions"' : ''} style="opacity:${sel.size < 2 ? .45 : 1};background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
         <button onclick="_engClear()" style="background:none;border:1px solid #1f3a4d;color:#94a3b8;border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
 }
 function _engToggle(el) {

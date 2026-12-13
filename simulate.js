@@ -22,8 +22,15 @@
 
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const R = 0.065;                         // risk-free rate (approx. Indian T-bill)
-    const RANGE = { NIFTY: 0.06, BANKNIFTY: 0.08, SENSEX: 0.06 };
-    const S = { und: 'NIFTY', legs: [], spots: {}, shift: 0, days: 0, ivShift: 0, timer: null, chain: null, hover: null };
+    const RANGE = { NIFTY: 0.06, BANKNIFTY: 0.08, SENSEX: 0.06, ALL: 0.06 };
+    // ALL = combined view: every index assumed to move by the SAME %. The x-axis is a synthetic
+    // index at 100 (so x = 100 + % move); each leg is valued at its own index × x / 100.
+    const isAll = () => S.und === 'ALL';
+    const UNDS = ['NIFTY', 'BANKNIFTY', 'SENSEX'];
+    const undsOn = () => [...new Set(S.legs.filter(l => l.on).map(l => l.underlying))];
+    const fx = x => isAll() ? `${x >= 100 ? '+' : ''}${(x - 100).toFixed(2)}%` : (+x).toFixed(0);
+    const fxLevels = x => undsOn().map(u => S.spots[u] ? `${u} ${(S.spots[u] * x / 100).toFixed(0)}` : '').filter(Boolean).join(' · ');
+    const S = { und: 'NIFTY', legs: [], spots: { ALL: 100 }, shift: 0, days: 0, ivShift: 0, timer: null, chain: null, hover: null };
     const $ = id => document.getElementById(id);
     const uid = () => sessionStorage.getItem('user_id');
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -66,7 +73,7 @@
     const yearsTo = (e, atMs) => Math.max(0, (expiryMs(e) - atMs) / (365 * 86400000));
 
     // ── legs ─────────────────────────────────────────────────────────
-    const active = () => S.legs.filter(l => l.on && l.underlying === S.und);
+    const active = () => S.legs.filter(l => l.on && (isAll() || l.underlying === S.und));
     const nearestExpiry = () => active().map(l => l.expiry).sort()[0];
     function fallbackIv(l) {
         const same = S.legs.filter(x => x.underlying === l.underlying && x.iv);
@@ -138,7 +145,8 @@
         render();
     }
     async function refreshSpot() {
-        try { const q = await post('quote', { symbols: [], underlyings: [S.und] }); Object.assign(S.spots, q.spots); } catch (e) { /* keep */ }
+        try { const q = await post('quote', { symbols: [], underlyings: isAll() ? UNDS : [S.und] }); Object.assign(S.spots, q.spots); } catch (e) { /* keep */ }
+        S.spots.ALL = 100;
     }
     // Funds needed to deploy these legs (same Kite basket-margin check as the Option Chain page)
     let _mTimer = null;
@@ -162,8 +170,8 @@
     async function tickPrices() {
         if (!S.legs.length || !visible() || S.exiting) return;
         try {
-            const q = await post('quote', { symbols: [...new Set(S.legs.map(l => l.symbol))], underlyings: [S.und] });
-            Object.assign(S.spots, q.spots);
+            const q = await post('quote', { symbols: [...new Set(S.legs.map(l => l.symbol))], underlyings: isAll() ? UNDS : [S.und] });
+            Object.assign(S.spots, q.spots); S.spots.ALL = 100;
             S.legs.forEach(l => { const m = q.legs[l.symbol]; if (m && m.ltp != null) l.ltp = m.ltp; });
             refreshIv();
             render();
@@ -185,9 +193,10 @@
     function value(spot, atMs, legs) {
         let pnl = 0, g = { delta: 0, gamma: 0, theta: 0, vega: 0 };
         legs.forEach(l => {
-            const r = legVal(l, spot, atMs);
+            const k = isAll() ? (S.spots[l.underlying] || 0) / 100 : 1;     // dS/dx: index points per 1 % (combined)
+            const r = legVal(l, spot * k, atMs);
             pnl += l.qty * (r.price - l.entry);
-            g.delta += l.qty * r.delta; g.gamma += l.qty * r.gamma; g.theta += l.qty * r.theta; g.vega += l.qty * r.vega;
+            g.delta += l.qty * r.delta * k; g.gamma += l.qty * r.gamma * k * k; g.theta += l.qty * r.theta; g.vega += l.qty * r.vega;
         });
         return { pnl, ...g };
     }
@@ -213,10 +222,10 @@
         const atMs = S.days >= maxDays && fe ? expiryMs(fe) : Date.now() + S.days * 86400000;
         S.atMs = atMs;
         const simSpot = spot ? spot * (1 + S.shift / 100) : null;
-        if (spot && document.activeElement !== $('simTarget')) $('simTarget').value = simSpot.toFixed(2);
+        if (spot && document.activeElement !== $('simTarget')) $('simTarget').value = isAll() ? (+S.shift).toFixed(2) : simSpot.toFixed(2);
         $('simShiftLbl').textContent = spot ? `${S.shift >= 0 ? '+' : ''}${(+S.shift).toFixed(2)}%` : '';
         $('simShiftLbl').className = 'sim-pct ' + (S.shift > 0 ? 'sim-pos' : S.shift < 0 ? 'sim-neg' : '');
-        $('simTargetName').textContent = `${S.und} Target`;
+        $('simTargetName').textContent = isAll() ? 'Combined target (same % move)' : `${S.und} Target`;
         const nextExp = exps.find(e => expiryMs(e) >= atMs - 1000);
         const left = nextExp ? Math.max(0, (expiryMs(nextExp) - atMs) / 86400000) : 0;
         const nFmt = e => new Date(expiryMs(e)).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' });
@@ -235,7 +244,7 @@
         $('simDateFrom').style.visibility = firstPct < 12 ? 'hidden' : '';
         _paintSliders();
 
-        $('simSpot').textContent = spot ? `${S.und} spot ${spot.toLocaleString('en-IN')}` : '';
+        $('simSpot').textContent = isAll() ? undsOn().map(u => S.spots[u] ? `${u} ${S.spots[u].toLocaleString('en-IN')}` : '').filter(Boolean).join(' · ') : spot ? `${S.und} spot ${spot.toLocaleString('en-IN')}` : '';
 
         // legs table
         const now = Date.now();
@@ -243,7 +252,7 @@
             <th>Delta</th><th>Theta/day</th><th>Vega/1%</th><th>P&L now</th><th>P&L @ target</th><th></th><th></th></tr></thead><tbody>` +
             S.legs.map(l => {
                 const r = legVal(l, S.spots[l.underlying] || l.strike || l.ltp, now);
-                const off = l.underlying !== S.und;
+                const off = !isAll() && l.underlying !== S.und;
                 const tgt = legVal(l, (S.spots[l.underlying] || 0) * (1 + S.shift / 100), atMs);
                 const tgtPnl = l.qty * (tgt.price - l.entry);
                 const exited = l.exitPx != null;
@@ -257,13 +266,13 @@
                     : `<button class="sim-exit" title="Hypothetical exit — at the price this leg would have at the current target, or type your own" onclick="simExit('${l.id}')">Exit</button>`;
                 return `<tr class="${off || !l.on ? 'sim-off' : ''} ${exited ? 'sim-exited' : ''}">
                     <td><input type="checkbox" ${l.on ? 'checked' : ''} onchange="simToggle('${l.id}')"></td>
-                    <td class="mono">${esc(l.symbol)}<div class="sim-sub">${l.expiry}${l.addedAt ? ` · <span class="sim-tag" title="Added in the simulation: entry = model price at that target and date">ADDED @ ${S.und} ${l.addedSpot.toFixed(0)} · ${new Date(l.addedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })}</span>` : ''}</div></td>
+                    <td class="mono">${esc(l.symbol)}<div class="sim-sub">${l.expiry}${l.addedAt ? ` · <span class="sim-tag" title="Added in the simulation: entry = model price at that target and date">ADDED @ ${l.underlying} ${l.addedSpot.toFixed(0)} · ${new Date(l.addedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' })}</span>` : ''}</div></td>
                     <td class="${l.kiteClosed ? 'sim-sub' : l.qty > 0 ? 'sim-pos' : 'sim-neg'}">${l.kiteClosed ? `B ${(+l.entry).toFixed(2)} · S ${(+l.exitPx).toFixed(2)}` : l.qty > 0 ? 'BUY' : 'SELL'}</td>
                     <td><input class="sim-qty" type="number" value="${Math.abs(l.qty) / (l.lot_size || 1)}" min="1" onchange="simLots('${l.id}', this.value)"> <span class="sim-sub">× ${l.lot_size}</span></td>
                     <td><input class="sim-qty" style="width:100px" type="number" step="0.05" value="${(+l.entry || 0).toFixed(2)}" onchange="simEntry('${l.id}', this.value)"></td>
                     <td>${l.ltp != null ? (+l.ltp).toFixed(2) : '—'}</td>
                     <td>${exited ? '—' : l.option_type === 'FUT' ? '<span class="sim-sub">future</span>' : l.iv ? (l.iv * 100).toFixed(1) + '%' : `<span class="sim-sub" title="No usable price — using average IV">~${((l.ivEst || 0) * 100).toFixed(1)}%</span>`}</td>
-                    <td>${(l.qty * r.delta).toFixed(1)}</td><td>${inr(l.qty * r.theta)}</td><td>${inr(l.qty * r.vega)}</td>
+                    <td>${isAll() ? inr(l.qty * r.delta * (S.spots[l.underlying] || 0) / 100) : (l.qty * r.delta).toFixed(1)}</td><td>${inr(l.qty * r.theta)}</td><td>${inr(l.qty * r.vega)}</td>
                     <td>${pnlNow != null ? pnlHtml(pnlNow) : '—'}</td>
                     <td>${pnlHtml(tgtPnl)}</td>
                     <td>${act}</td>
@@ -271,7 +280,7 @@
             }).join('') + '</tbody></table>'
             : '<div class="sim-empty">Load your open positions or basket, or add a leg below.</div>';
 
-        if (!legs.length || !spot) { $('simChart').innerHTML = '<div class="sim-empty">No legs for ' + S.und + ' — use “Simulate basket” on the Option Chain page or load your positions</div>'; $('simStats').innerHTML = ''; return; }
+        if (!legs.length || !spot) { $('simChart').innerHTML = '<div class="sim-empty">No legs for ' + (isAll() ? 'any index' : S.und) + ' — use “Simulate basket” on the Option Chain page or load your positions</div>'; $('simStats').innerHTML = ''; return; }
 
         // curves
         const lo = spot * (1 - RANGE[S.und]), hi = spot * (1 + RANGE[S.und]), STEPS = 240;
@@ -294,14 +303,14 @@
         const sm = (k, v) => `<div class="sim-stat"><div class="sim-sub">${k}</div><div class="mono font-semibold">${v}</div></div>`;
         $('simStats').innerHTML =
             `<div class="sim-stats-main">` +
-            big(`Estimated P&L · ${S.und} ${simSpot.toFixed(0)} · ${$('simDateTxt').textContent}`, pnlHtml(at.pnl), pct(at.pnl)) +
+            big(`Estimated P&L · ${isAll() ? `all indices ${fx(simSpot)}` : `${S.und} ${simSpot.toFixed(0)}`} · ${$('simDateTxt').textContent}`, pnlHtml(at.pnl), pct(at.pnl)) +
             big(`P&L at expiry (${ne})`, pnlHtml(atExp.pnl), pct(atExp.pnl)) +
             big('Max profit', unlimitedUp ? '<span class="sim-pos">Unlimited</span>' : pnlHtml(mx), unlimitedUp ? '' : pct(mx)) +
             big('Max loss', unlimitedDn ? '<span class="sim-neg">Unlimited</span>' : pnlHtml(mn), unlimitedDn ? '' : pct(mn)) +
             big('Funds required', M ? inr(M) : `<span class="sim-sub">${S.marginErr === 'none' ? 'none — no open legs' : S.marginErr ? 'unavailable' : 'checking…'}</span>`, '<span class="sim-sub">Kite basket margin, NRML</span>') +
             `</div><div class="sim-stats-greeks">` +
-            sm('Breakeven (expiry)', be.length ? be.map(b => `${b.toFixed(0)} <span class="sim-sub">(${b >= spot ? '+' : ''}${(100 * (b / spot - 1)).toFixed(1)}%)</span>`).join(', ') : '—') +
-            sm('Delta', at.delta.toFixed(1)) + sm('Gamma', at.gamma.toFixed(4)) + sm('Theta / day', pnlHtml(at.theta)) + sm('Vega / 1% IV', inr(at.vega)) +
+            sm('Breakeven (expiry)', be.length ? be.map(b => isAll() ? `<span title="${fxLevels(b)}">${fx(b)}</span>` : `${b.toFixed(0)} <span class="sim-sub">(${b >= spot ? '+' : ''}${(100 * (b / spot - 1)).toFixed(1)}%)</span>`).join(', ') : '—') +
+            (isAll() ? sm('Delta · ₹ per 1% move', inr(at.delta)) + sm('Gamma · ₹ per 1%²', inr(at.gamma)) : sm('Delta', at.delta.toFixed(1)) + sm('Gamma', at.gamma.toFixed(4))) + sm('Theta / day', pnlHtml(at.theta)) + sm('Vega / 1% IV', inr(at.vega)) +
             `</div>`;
         drawChart(xs, expC, tgtC, spot, simSpot, be, legs, atMs);
     }
@@ -366,7 +375,7 @@
             ${futs}<div class="sim-sub" style="margin-top:6px">@ target = Black-Scholes price at ${S.und} ${tgt.toFixed(0)} on ${when}, using each strike's current IV. The added leg's entry is that price.</div></div>`;
         const r = box.querySelector('.sim-add-atm'); if (r && !A.scrolled) { A.scrolled = true; const w = box.querySelector('.sim-add-wrap'); w.scrollTop = r.offsetTop - w.clientHeight / 2; }
     }
-    window.simAddOpen = () => { if (!S.spots[S.und]) { msg('Load a leg or pick NIFTY / BANKNIFTY first'); } S.add = Object.assign(S.add || {}, { scrolled: false }); addLoad(null); };
+    window.simAddOpen = () => { if (isAll()) { msg('Pick NIFTY, BANKNIFTY or SENSEX to add a leg (Combined shows the legs you already have)'); return; } if (!S.spots[S.und]) { msg('Load a leg or pick NIFTY / BANKNIFTY first'); } S.add = Object.assign(S.add || {}, { scrolled: false }); addLoad(null); };
     window.simAddClose = () => { if (S.add) S.add.open = false; addUi(); };
     window.simAddExp = e => { S.add.scrolled = false; addLoad(e); };
     window.S_addLots = v => { S.add.lots = Math.max(1, parseInt(v) || 1); };
@@ -415,7 +424,7 @@
             </defs>
             <rect x="${x0}" y="${P.t}" width="${x1 - x0}" height="${H - P.t - P.b}" class="sim-plot"/>
             ${ticksY.map(v => `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" class="sim-grid"/><text x="${x0 - 6}" y="${Y(v) + 3}" text-anchor="end" class="sim-ax">${fmtK(v)}</text>`).join('')}
-            ${ticksX.map(v => `<text x="${X(v)}" y="${H - 7}" text-anchor="middle" class="sim-ax">${v.toFixed(0)}</text>`).join('')}
+            ${ticksX.map(v => `<text x="${X(v)}" y="${H - 7}" text-anchor="middle" class="sim-ax">${isAll() ? fx(v) : v.toFixed(0)}</text>`).join('')}
             ${sdLines.map(o => `<line x1="${X(o.x)}" x2="${X(o.x)}" y1="${P.t}" y2="${H - P.b}" class="sim-sdl"/><text x="${X(o.x)}" y="${P.t + 11}" text-anchor="middle" class="sim-sdt">${o.k > 0 ? '+' : ''}${o.k}SD</text>`).join('')}
             <path d="${area(expC)}" fill="url(#simFill)"/>
             <line x1="${x0}" x2="${x1}" y1="${z}" y2="${z}" class="sim-zero"/>
@@ -423,8 +432,8 @@
             <path d="${path(expC)}" class="sim-exp" stroke="url(#simStroke)"/>
             ${be.map(b => `<circle cx="${X(b)}" cy="${z}" r="3.5" class="sim-be"/>`).join('')}
             <line x1="${X(spot)}" x2="${X(spot)}" y1="${P.t - 6}" y2="${H - P.b}" class="sim-spot"/>
-            ${pill(X(spot), 'Spot ' + spot.toFixed(0), 'sim-pill')}
-            ${Math.abs(simSpot - spot) > 0.5 ? `<line x1="${X(simSpot)}" x2="${X(simSpot)}" y1="${P.t - 6}" y2="${H - P.b}" class="sim-sim"/>${pill(Math.min(x1 - 44, Math.max(x0 + 44, Math.abs(X(simSpot) - X(spot)) < 92 ? X(spot) + (simSpot > spot ? 92 : -92) : X(simSpot))), 'Target ' + simSpot.toFixed(0), 'sim-pill sim-pill-t')}` : ''}
+            ${pill(X(spot), isAll() ? 'Now 0%' : 'Spot ' + spot.toFixed(0), 'sim-pill')}
+            ${Math.abs(simSpot - spot) > 0.5 ? `<line x1="${X(simSpot)}" x2="${X(simSpot)}" y1="${P.t - 6}" y2="${H - P.b}" class="sim-sim"/>${pill(Math.min(x1 - 44, Math.max(x0 + 44, Math.abs(X(simSpot) - X(spot)) < 92 ? X(spot) + (simSpot > spot ? 92 : -92) : X(simSpot))), 'Target ' + (isAll() ? fx(simSpot) : simSpot.toFixed(0)), 'sim-pill sim-pill-t')}` : ''}
             <g id="simHoverG"></g></svg>`;
         S.hover = { xs, expC, tgtC, X, Y, P, W, H };
     }
@@ -442,14 +451,15 @@
         const tw = h.W < 640 ? 140 : 180, bx = x + 8 + tw > h.W ? x - 8 - tw : x + 8;
         g.innerHTML = `<line x1="${x}" x2="${x}" y1="${h.P.t}" y2="${h.H - h.P.b}" class="sim-cross"/>
             <circle cx="${x}" cy="${h.Y(h.expC[i])}" r="3.5" class="sim-dot-exp"/><circle cx="${x}" cy="${h.Y(h.tgtC[i])}" r="3.5" class="sim-dot-tgt"/>
-            <rect x="${bx}" y="${h.P.t + 4}" width="${tw}" height="58" rx="6" class="sim-tip"/>
-            <text x="${bx + 10}" y="${h.P.t + 22}" class="sim-tip-t">${S.und} ${h.xs[i].toFixed(0)}</text>
-            <text x="${bx + 10}" y="${h.P.t + 39}" class="sim-tip-t">Expiry: ${inr(h.expC[i])}</text>
-            <text x="${bx + 10}" y="${h.P.t + 55}" class="sim-tip-t">Target: ${inr(h.tgtC[i])}</text>`;
+            <rect x="${bx}" y="${h.P.t + 4}" width="${isAll() ? tw + 90 : tw}" height="${isAll() ? 74 : 58}" rx="6" class="sim-tip"/>
+            <text x="${bx + 10}" y="${h.P.t + 22}" class="sim-tip-t">${isAll() ? fx(h.xs[i]) : `${S.und} ${h.xs[i].toFixed(0)}`}</text>
+            ${isAll() ? `<text x="${bx + 10}" y="${h.P.t + 38}" class="sim-tip-t" style="font-size:10px">${fxLevels(h.xs[i])}</text>` : ''}
+            <text x="${bx + 10}" y="${h.P.t + (isAll() ? 55 : 39)}" class="sim-tip-t">Expiry: ${inr(h.expC[i])}</text>
+            <text x="${bx + 10}" y="${h.P.t + (isAll() ? 71 : 55)}" class="sim-tip-t">Target: ${inr(h.tgtC[i])}</text>`;
     };
 
     // ── controls ─────────────────────────────────────────────────────
-    window.simSetUnd = async u => { S.und = u; S.shift = 0; await refreshSpot(); refreshMargin(); render(); };
+    window.simSetUnd = async u => { if (u === 'ALL' && S.add) S.add.open = false; S.und = u; S.shift = 0; await refreshSpot(); refreshMargin(); render(); };
     window.simInput = () => { S.shift = +$('simShift').value; S.days = +$('simDays').value; render(); };
     const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
     // ± button: move the target by 0.25% of spot each click
@@ -458,7 +468,7 @@
         const lim = RANGE[S.und] * 100;
         S.shift = Math.max(-lim, Math.min(lim, Math.round((S.shift + dir * 0.25) * 100) / 100)); render();
     };
-    window.simTargetInput = v => { const spot = S.spots[S.und]; if (spot && +v > 0) { S.shift = 100 * (+v / spot - 1); render(); } };
+    window.simTargetInput = v => { if (isAll()) { const lim = RANGE.ALL * 100; S.shift = Math.max(-lim, Math.min(lim, +v || 0)); render(); return; } const spot = S.spots[S.und]; if (spot && +v > 0) { S.shift = 100 * (+v / spot - 1); render(); } };
     window.simDayStep = d => { S.days = Math.max(0, Math.min(S.maxDays || 0, S.days + d)); render(); };
     window.simIvStep = d => { S.ivShift = Math.max(-20, Math.min(20, S.ivShift + d)); render(); };
     window.simResetSpot = () => { S.shift = 0; render(); };

@@ -211,7 +211,7 @@
         const i = inst(), d = TS().optionChainData;
         box.innerHTML = `
             <div class="st-top">
-                <div class="st-ctx">${i} · expiry <b>${(d && d.expiry) || '—'}</b> · ${TS().lots || 1} lot(s) · ATM <b>${atm() || '—'}</b> <span title="Strike where CE and PE premiums are closest" style="opacity:.6">(balanced)</span></div>
+                <div class="st-ctx">${i} · expiry <b>${(d && d.expiry) || '—'}</b> · ${TS().lots || 1} lot(s) · ATM <b>${atm() || '—'}</b> <span style="opacity:.6">${isStk() ? '(nearest strike · gap ' + step() + ')' : '<span title="Strike where CE and PE premiums are closest">(balanced)</span>'}</span></div>
                 <button class="st-mbtn st-poolbtn" onclick="stPool()">☰ Strategy pool</button>
                 <div id="stMsg" class="st-msg">${keepMsg}</div>
             </div>

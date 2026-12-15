@@ -197,6 +197,7 @@
         if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // don't wipe while typing
         const keepMsg = ($('stMsg') || {}).innerHTML || '';
         const i = inst(), d = TS().optionChainData;
+        if (!STEP[i]) { box.innerHTML = `<div class="st-empty">${i} is a stock — strategies from the pool come in the next stage. Build legs from the option chain with B / S for now.</div>`; return; }
         box.innerHTML = `
             <div class="st-top">
                 <div class="st-ctx">${i} · expiry <b>${(d && d.expiry) || '—'}</b> · ${TS().lots || 1} lot(s) · ATM <b>${atm() || '—'}</b> <span title="Strike where CE and PE premiums are closest" style="opacity:.6">(balanced)</span></div>

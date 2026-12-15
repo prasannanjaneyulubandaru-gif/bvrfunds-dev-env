@@ -42,6 +42,9 @@ function _handleSessionExpired() {
 }
 
 const INDEX_TOKENS = { NIFTY: 256265, BANKNIFTY: 260105, SENSEX: 265 };   // SENSEX: BSE index, options on BFO
+// spot token of the current underlying: index token, or the stock's NSE token (sent with the option chain)
+const spotTok = () => INDEX_TOKENS[TradingState.instrument] || (TradingState.optionChainData || {}).spot_token;
+const isStock = () => !INDEX_TOKENS[TradingState.instrument];
 const MAX_EXPIRIES = 6;
 
 // ─── INIT ─────────────────────────────────────────────────────
@@ -78,9 +81,26 @@ function bindTopBarControls() {
             TradingState.instrument = btn.dataset.instrument;
             document.querySelectorAll('[data-instrument]').forEach(b =>
                 b.classList.toggle('tp-toggle-active', b === btn));
+            const sel = document.getElementById('tpStock'); if (sel) { sel.value = ''; sel.classList.remove('tp-stock-on'); }
             onStateChange();
         });
     });
+    // NIFTY 50 stock F&O — one dropdown (liquidity order from the server)
+    const sel = document.getElementById('tpStock');
+    if (sel) {
+        sel.addEventListener('change', () => {
+            if (!sel.value) return;
+            TradingState.instrument = sel.value;
+            document.querySelectorAll('[data-instrument]').forEach(b => b.classList.remove('tp-toggle-active'));
+            sel.classList.add('tp-stock-on');
+            onStateChange();
+        });
+        fetch(`${TRADING_CONFIG.backendUrl}/api/trading/stock-list`, { headers: { 'X-User-ID': sessionStorage.getItem('user_id') } })
+            .then(r => r.json()).then(d => {
+                if (!d.success) return;
+                sel.innerHTML = '<option value="">Stocks ▾</option>' + d.stocks.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}</option>`).join('');
+            }).catch(() => {});
+    }
 
     document.querySelectorAll('[data-bias]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -199,7 +219,7 @@ async function pollLTP() {
         _patchChainLTP();
         _patchFuturesLTP();
         _patchBasketLTP();
-        const spotToken = INDEX_TOKENS[TradingState.instrument];
+        const spotToken = spotTok();
         if (TradingState.ltpMap[spotToken]) {
             updateSpotDisplay(TradingState.ltpMap[spotToken], TradingState.instrument);
         }
@@ -246,7 +266,7 @@ function _patchBasketLTP() {
 }
 
 function _collectTokens() {
-    const tokens = new Set([INDEX_TOKENS[TradingState.instrument]]);
+    const tokens = new Set([spotTok()].filter(Boolean));
     if (TradingState.optionChainData) TradingState.optionChainData.rows.forEach(r => tokens.add(r.token));
     if (TradingState.futuresPanelData) TradingState.futuresPanelData.futures.forEach(f => tokens.add(f.token));
     // Basket legs may sit on a different expiry/strike than the visible chain —
@@ -282,7 +302,7 @@ async function fetchOptionChain() {
                     : (TradingState.bias === 'BULLISH' ? 'PE' : 'CE'),
                 expiry_index: TradingState.expiryIndex,
                 itm_strikes: 5,
-                otm_strikes: TradingState.instrument === 'NIFTY' ? 45 : 80
+                otm_strikes: TradingState.instrument === 'NIFTY' || TradingState.instrument === 'SENSEX' ? 45 : isStock() ? 30 : 80
             })
         });
         if (resp.status === 401) { _handleSessionExpired(); return; }

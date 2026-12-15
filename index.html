@@ -803,6 +803,8 @@
         .tp-toggle-group { display: flex; border: 1px solid var(--tp-border-strong); border-radius: 6px; overflow: hidden; }
         .tp-toggle-group button { padding: 5px 14px; background: var(--tp-surface2); color: var(--tp-muted); border: none; cursor: pointer; font-family: var(--tp-ui-font); font-size: 12px; font-weight: 600; transition: all .15s; }
         .tp-toggle-group button.tp-toggle-active { background: var(--tp-accent); color: #fff; }
+        .tp-stock { margin-left: 8px; padding: 5px 8px; background: var(--tp-surface2); color: var(--tp-muted); border: 1px solid var(--tp-border-strong); border-radius: 6px; font-size: 12px; font-weight: 600; font-family: var(--tp-ui-font); }
+        .tp-stock.tp-stock-on { background: var(--tp-accent); color: #fff; }
         .tp-toggle-group button:first-child { border-right: 1px solid var(--tp-border-strong); }
         button[data-bias="BULLISH"].tp-toggle-active { background: var(--tp-buy); }
         button[data-bias="BEARISH"].tp-toggle-active { background: var(--tp-sell); }
@@ -1468,6 +1470,7 @@
                             <button data-instrument="BANKNIFTY">BANKNIFTY</button>
                             <button data-instrument="SENSEX">SENSEX</button>
                         </div>
+                        <select id="tpStock" class="tp-stock" title="NIFTY 50 stock F&O, most liquid first"><option value="">Stocks ▾</option></select>
                         <div class="tp-topbar-sep"></div>
                         <div class="tp-toggle-group">
                             <button data-play="THETA" class="tp-toggle-active">Θ THETA</button>
@@ -1828,9 +1831,9 @@
     <script src="lab.js?v=20261213a"></script>
     <script src="ladder.js?v=20261213d"></script>
     <script src="backtest.js?v=20261205d"></script>
-    <script src="strategies.js?v=20261211s"></script>
+    <script src="strategies.js?v=20261215a"></script>
     <script src="engine_deploy.js?v=20261210b"></script>
-    <script src="trading_page.js?v=20261211s"></script>  <!-- ★ NEW -->
+    <script src="trading_page.js?v=20261215a"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

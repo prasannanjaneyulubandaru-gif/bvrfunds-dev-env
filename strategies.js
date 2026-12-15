@@ -6,7 +6,18 @@
     const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
     const IDX_TOKEN = { NIFTY: 256265, BANKNIFTY: 260105, SENSEX: 265 };
     const DEF = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 1500, in: 100, out: 300 } };
-    const ROUND = 500;   // collars default to the next strike divisible by 500 (better liquidity)
+    const ROUND0 = 500;   // collars default to the next strike divisible by 500 (better liquidity)
+    // Stocks: strike gap = the listed spacing around ATM; distances default to 1 / 2 / 4 / 8 strikes; collars round to 5 strikes
+    const isStk = () => !STEP[inst()];
+    function step() {
+        if (STEP[inst()]) return STEP[inst()];
+        const d = TS().optionChainData, ks = d && d.rows ? [...new Set(d.rows.map(r => +r.strike))].sort((a, b) => a - b) : [];
+        const a = d && d.atm_strike, near = ks.sort((x, y) => Math.abs(x - a) - Math.abs(y - a)).slice(0, 7).sort((x, y) => x - y);
+        const gaps = near.slice(1).map((k, i) => +(k - near[i]).toFixed(2)).filter(g => g > 0).sort((x, y) => x - y);
+        return gaps.length ? gaps[0] : 1;
+    }
+    const ROUNDv = () => isStk() ? step() * 5 : ROUND0;
+    const defs = () => DEF[inst()] || (st => ({ in: st, out: 2 * st, wing: 4 * st, hedge: 8 * st }))(step());
     const $ = id => document.getElementById(id);
     const uid = () => sessionStorage.getItem('user_id');
     const TS = () => (typeof TradingState !== 'undefined' ? TradingState : {});
@@ -150,24 +161,25 @@
         try { p = JSON.parse(localStorage.getItem(`bvr_strat2_${inst()}_${k}`) || '{}'); } catch (e) { /* */ }
         const a = atm() || 0;
         // collars: nearest round-500 strike on the OTM side, at least half a round (250) away
-        const sk = k === 'bear_collar' ? Math.floor((a - ROUND / 2) / ROUND) * ROUND : Math.ceil((a + ROUND / 2) / ROUND) * ROUND;
-        const D = DEF[inst()];
+        const ROUND = ROUNDv(); const sk = k === 'bear_collar' ? Math.floor((a - ROUND / 2) / ROUND) * ROUND : Math.ceil((a + ROUND / 2) / ROUND) * ROUND;
+        const D = defs();
         return { wing: +p.wing || D.wing, hedge: +p.hedge || D.hedge, in: +p.in || D.in, out: +p.out || D.out, sk };
     }
     function saveParam(k, field, v) {
-        if (field === 'sk') { SK[`${inst()}_${k}`] = Math.round((+v || 0) / STEP[inst()]) * STEP[inst()] || 0; render(); return; }
+        if (field === 'sk') { SK[`${inst()}_${k}`] = Math.round((+v || 0) / step()) * step() || 0; render(); return; }
         const p = params(k);
-        p[field] = Math.max(STEP[inst()], Math.round((+v || 0) / STEP[inst()]) * STEP[inst()]);
+        p[field] = Math.max(step(), Math.round((+v || 0) / step()) * step());
         try { localStorage.setItem(`bvr_strat2_${inst()}_${k}`, JSON.stringify(p)); } catch (e) { /* */ }
         savePref('strat_params', allParams());
         render();
     }
-    function spot() { const d = TS().optionChainData; return d && ((TS().ltpMap || {})[IDX_TOKEN[inst()]] || d.spot); }
+    function spot() { const d = TS().optionChainData; return d && ((TS().ltpMap || {})[IDX_TOKEN[inst()] || d.spot_token] || d.spot); }
     // ATM = strike where CE and PE premiums are closest (server checks ±3 strikes); nearest strike until it answers
     const BAL = { key: '', atm: null, at: 0, busy: false };
     function atm() {
         const s = spot(), d = TS().optionChainData;
         if (!s) return null;
+        if (isStk()) return d && d.atm_strike;          // stocks: nearest listed strike (no balanced-ATM check yet)
         const key = `${inst()}|${d && d.expiry}`;
         if (d && d.expiry && !BAL.busy && (BAL.key !== key || Date.now() - BAL.at > 20000)) {
             BAL.busy = true;
@@ -176,7 +188,7 @@
                 .then(j => { if (j.success) { const changed = BAL.atm !== j.atm || BAL.key !== key; Object.assign(BAL, { key, atm: j.atm, at: Date.now() }); if (changed) render(); } })
                 .catch(() => {}).finally(() => { BAL.busy = false; });
         }
-        return BAL.key === key && BAL.atm ? BAL.atm : Math.round(s / STEP[inst()]) * STEP[inst()];
+        return BAL.key === key && BAL.atm ? BAL.atm : Math.round(s / step()) * step();
     }
     const futs = () => ((TS().futuresPanelData || {}).futures || []);
     const nearFut = () => futs()[0];
@@ -197,7 +209,6 @@
         if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // don't wipe while typing
         const keepMsg = ($('stMsg') || {}).innerHTML || '';
         const i = inst(), d = TS().optionChainData;
-        if (!STEP[i]) { box.innerHTML = `<div class="st-empty">${i} is a stock — strategies from the pool come in the next stage. Build legs from the option chain with B / S for now.</div>`; return; }
         box.innerHTML = `
             <div class="st-top">
                 <div class="st-ctx">${i} · expiry <b>${(d && d.expiry) || '—'}</b> · ${TS().lots || 1} lot(s) · ATM <b>${atm() || '—'}</b> <span title="Strike where CE and PE premiums are closest" style="opacity:.6">(balanced)</span></div>
@@ -210,7 +221,7 @@
                         <button class="st-rm" title="Remove from panel (stays in the pool)" onclick="event.stopPropagation();stUnpin('${k}')">✕</button></div>
                     <div class="st-tagrow"><span class="st-tag">${s.tag}</span>
                     ${(s.uses || []).length ? `<span class="st-opts" onclick="event.stopPropagation()">${s.uses.map(f =>
-                        `<label>${LBL[f](k)}<input type="number" step="${STEP[i]}" min="${STEP[i]}" value="${params(k)[f]}"
+                        `<label>${LBL[f](k)}<input type="number" step="${step()}" min="${step()}" value="${params(k)[f]}"
                             onchange="stSetParam('${k}','${f}',this.value)"></label>`).join('')}</span>` : ''}</div>
                     <div class="st-sub">${s.sub}</div>
                     <div class="st-legs">${preview(k)}</div>

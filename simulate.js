@@ -22,7 +22,7 @@
 
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
     const R = 0.065;                         // risk-free rate (approx. Indian T-bill)
-    const RANGE = { NIFTY: 0.06, BANKNIFTY: 0.08, SENSEX: 0.06, ALL: 0.06 };
+    const RANGE = new Proxy({ NIFTY: 0.06, BANKNIFTY: 0.08, SENSEX: 0.06, ALL: 0.06 }, { get: (o, k) => o[k] ?? 0.12 });   // stocks: ±12%
     // ALL = combined view: every index assumed to move by the SAME %. The x-axis is a synthetic
     // index at 100 (so x = 100 + % move); each leg is valued at its own index × x / 100.
     const isAll = () => S.und === 'ALL';
@@ -77,7 +77,7 @@
     const nearestExpiry = () => active().map(l => l.expiry).sort()[0];
     function fallbackIv(l) {
         const same = S.legs.filter(x => x.underlying === l.underlying && x.iv);
-        return same.length ? same.reduce((a, x) => a + x.iv, 0) / same.length : (l.underlying === 'BANKNIFTY' ? 0.14 : 0.12);
+        return same.length ? same.reduce((a, x) => a + x.iv, 0) / same.length : (l.underlying === 'BANKNIFTY' ? 0.14 : ['NIFTY', 'SENSEX'].includes(l.underlying) ? 0.12 : 0.25);
     }
     function refreshIv() {
         const now = Date.now();

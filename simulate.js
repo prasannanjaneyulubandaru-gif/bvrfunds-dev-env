@@ -70,6 +70,15 @@
     // Futures: F = S·e^(carry·T). Carry is implied from the live futures price vs spot,
     // so the basis shrinks naturally towards expiry and moves with the spot slider.
     function futPx(l, s, t) { return s * Math.exp((l.carry ?? R) * t); }
+    // Options are priced off the FUTURE (as Sensibull does): carry per underlying = ln(near future / spot) / T,
+    // read live. It already holds dividends / cost of carry; BS then gets spot·e^((carry − R)·T) (= dividend yield R − carry).
+    S.carry = {}; S.futSym = {};
+    const cAdj = (u, t) => Math.exp(((S.carry[u] ?? R) - R) * t);
+    async function loadCarry(u) {
+        if (S.futSym[u] !== undefined) return; S.futSym[u] = null;
+        try { const c = await post('strikes', { instrument: u }); const f = (c.futures || [])[0]; if (f) { S.futSym[u] = f; tickPrices(); } }
+        catch (e) { /* keep spot-based */ }
+    }
     const yearsTo = (e, atMs) => Math.max(0, (expiryMs(e) - atMs) / (365 * 86400000));
 
     // ── legs ─────────────────────────────────────────────────────────
@@ -82,11 +91,16 @@
     }
     function refreshIv() {
         const now = Date.now();
+        [...new Set(S.legs.map(l => l.underlying))].forEach(u => {
+            const f = S.futSym[u], s = S.spots[u];
+            if (f === undefined) { loadCarry(u); return; }
+            if (f && f.ltp && s) { const t = yearsTo(f.expiry, now); if (t > 1e-4) S.carry[u] = Math.log(f.ltp / s) / t; }
+        });
         S.legs.forEach(l => {
             const s = S.spots[l.underlying], t = yearsTo(l.expiry, now);
             if (!s || !l.ltp) return;
             if (l.option_type === 'FUT') { if (t > 1e-4) l.carry = Math.log(l.ltp / s) / t; return; }
-            l.iv = impliedVol(l.option_type, s, l.strike, t, l.ltp) || l.iv;
+            l.iv = impliedVol(l.option_type, s * cAdj(l.underlying, t), l.strike, t, l.ltp) || l.iv;
         });
         S.legs.forEach(l => { if (!l.iv && l.option_type !== 'FUT') l.ivEst = fallbackIv(l); });
     }
@@ -171,8 +185,10 @@
     async function tickPrices() {
         if (!S.legs.length || !visible() || S.exiting) return;
         try {
-            const q = await post('quote', { symbols: [...new Set(S.legs.map(l => l.symbol))], underlyings: isAll() ? UNDS : [S.und] });
+            const fs = Object.values(S.futSym).filter(Boolean);
+            const q = await post('quote', { symbols: [...new Set(S.legs.map(l => l.symbol).concat(fs.map(f => f.symbol)))], underlyings: isAll() ? UNDS : [S.und] });
             Object.assign(S.spots, q.spots); S.spots.ALL = 100;
+            fs.forEach(f => { const m = q.legs[f.symbol]; if (m && m.ltp != null) f.ltp = m.ltp; });
             S.legs.forEach(l => { const m = q.legs[l.symbol]; if (m && m.ltp != null) l.ltp = m.ltp; });
             refreshIv();
             render();
@@ -189,7 +205,8 @@
             const f = futPx(l, spot, t);
             return { price: f, delta: f / spot, gamma: 0, theta: 0, vega: 0 };
         }
-        return bs(l.option_type, spot, l.strike, t, legIv(l));
+        const a = cAdj(l.underlying, t), r = bs(l.option_type, spot * a, l.strike, t, legIv(l));
+        return { price: r.price, delta: r.delta * a, gamma: r.gamma * a * a, theta: r.theta, vega: r.vega };
     }
     function value(spot, atMs, legs) {
         let pnl = 0, g = { delta: 0, gamma: 0, theta: 0, vega: 0 };
@@ -230,7 +247,9 @@
         const rng = RANGE[S.und] * 100;
         $('simShift').min = -rng; $('simShift').max = rng; $('simShift').value = S.shift;
         S.maxDays = maxDays;
-        const atMs = S.days >= maxDays && fe ? expiryMs(fe) : Date.now() + S.days * 86400000;
+        // a later day = that day's close (15:30 IST), like Sensibull; today = now
+        const atMs = S.days >= maxDays && fe ? expiryMs(fe) : S.days > 0
+            ? expiryMs(new Date(Date.now() + S.days * 86400000 + 5.5 * 3600000).toISOString().slice(0, 10)) : Date.now();
         S.atMs = atMs;
         const simSpot = spot ? spot * (1 + S.shift / 100) : null;
         if (spot && document.activeElement !== $('simTarget')) $('simTarget').value = isAll() ? (+S.shift).toFixed(2) : simSpot.toFixed(2);
@@ -350,8 +369,8 @@
         if (!m || m.ltp == null || !s) return null;
         const t0 = yearsTo(m.expiry, now), t1 = yearsTo(m.expiry, atMs);
         if (m.option_type === 'FUT') { const carry = t0 > 1e-4 ? Math.log(m.ltp / s) / t0 : R; return { live: m.ltp, tgt: tgt * Math.exp(carry * t1) }; }
-        const iv = impliedVol(m.option_type, s, m.strike, t0, m.ltp) || fallbackIv(m);
-        return { live: m.ltp, tgt: bs(m.option_type, tgt, m.strike, t1, iv).price, iv };
+        const iv = impliedVol(m.option_type, s * cAdj(m.underlying, t0), m.strike, t0, m.ltp) || fallbackIv(m);
+        return { live: m.ltp, tgt: bs(m.option_type, tgt * cAdj(m.underlying, t1), m.strike, t1, iv).price, iv };
     }
     function addUi(force) {
         let box = $('simAdd');

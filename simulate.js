@@ -206,6 +206,15 @@
     function render() {
         if (!$('simulatePage')) return;
         Promise.resolve().then(() => { if (S.add && S.add.open) addUi(); });
+        // follow the legs: one underlying shown → select it; stock underlyings get their own button
+        { const us = [...new Set(S.legs.filter(l => l.on && shown(l)).map(l => l.underlying))];
+          if (us.length === 1 && S.und !== us[0]) { S.und = us[0]; S.shift = 0; }
+          else if (us.length > 1 && !us.includes(S.und) && S.und !== 'ALL') { S.und = 'ALL'; S.shift = 0; }
+          const all = document.querySelector('.sim-und[data-und="ALL"]');
+          document.querySelectorAll('.sim-und-stk').forEach(b => { if (!us.includes(b.dataset.und)) b.remove(); });
+          us.filter(u => !UNDS.includes(u) && !document.querySelector(`.sim-und[data-und="${u}"]`)).forEach(u => {
+              const b = document.createElement('button'); b.className = 'sim-btn sim-und sim-und-stk'; b.dataset.und = u; b.textContent = u;
+              b.onclick = () => window.simSetUnd(u); if (all) all.before(b); }); }
         document.querySelectorAll('.sim-und').forEach(b => b.classList.toggle('active', b.dataset.und === S.und));
         { const c = $('simOnlyOpen'); if (c) c.checked = !!S.onlyOpen; }
         const legs = active();

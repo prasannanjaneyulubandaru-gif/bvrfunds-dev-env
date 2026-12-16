@@ -13,6 +13,22 @@
         })();
     </script>
     <script>window.segOf = s => /^(SENSEX|BANKEX)/.test(String(s || '')) ? 'BFO' : 'NFO';   // SENSEX F&O is on BFO</script>
+    <script>
+    // NIFTY 50 F&O stocks (liquidity order, lot, strike gap) — fetched once, shared by every page
+    window.bvrStocks = () => window._bvrStk || (window._bvrStk = fetch((['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top') + '/api/trading/stock-list',
+        { headers: { 'X-User-ID': sessionStorage.getItem('user_id') } }).then(r => r.json()).then(d => d.success ? d.stocks : []).catch(() => { window._bvrStk = null; return []; }));
+    // Stocks ▾ dropdown after an index button group: picking a stock clears the buttons, a button clears the dropdown
+    window.bvrStockSel = (segId, onPick) => {
+        const seg = document.getElementById(segId); if (!seg || seg.nextElementSibling?.classList.contains('bvr-stock')) return;
+        const sel = document.createElement('select'); sel.className = 'bvr-stock'; sel.title = 'NIFTY 50 stock F&O, most liquid first';
+        sel.innerHTML = '<option value="">Stocks ▾</option>'; seg.after(sel);
+        window.bvrStocks().then(list => { sel.innerHTML = '<option value="">Stocks ▾</option>' + list.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}</option>`).join(''); sel._list = list; });
+        sel.addEventListener('change', () => { if (!sel.value) return; [...seg.children].forEach(b => b.classList.remove('on')); sel.classList.add('on');
+            const x = (sel._list || []).find(y => y.symbol === sel.value) || {}; onPick(sel.value, x.gap || 1, x); });
+        seg.addEventListener('click', e => { if (e.target.closest('button')) { sel.value = ''; sel.classList.remove('on'); } }, true);
+    };
+    </script>
+    <style>.bvr-stock { padding: 4px 8px; border: 1px solid var(--border, #1f3a4d); border-radius: 8px; background: transparent; color: inherit; font-weight: 600; font-size: 12px; } .bvr-stock.on { background: #14b8a6; color: #042f2e; }</style>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1828,9 +1844,9 @@
     <script src="insights.js?v=20261209a"></script>
     <script src="simulate.js?v=20261215a"></script>
     <script src="schedules.js?v=20261213y"></script>
-    <script src="lab.js?v=20261213a"></script>
-    <script src="ladder.js?v=20261213d"></script>
-    <script src="backtest.js?v=20261205d"></script>
+    <script src="lab.js?v=20261216a"></script>
+    <script src="ladder.js?v=20261216a"></script>
+    <script src="backtest.js?v=20261216a"></script>
     <script src="strategies.js?v=20261215c"></script>
     <script src="engine_deploy.js?v=20261210b"></script>
     <script src="trading_page.js?v=20261215a"></script>  <!-- ★ NEW -->

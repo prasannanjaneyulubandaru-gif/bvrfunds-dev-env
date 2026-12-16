@@ -34,6 +34,7 @@
             if (b.dataset.t === 'bt' && window.initBacktest) window.initBacktest($('olBt')); };
         $('lbIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$('lbIdx').children].forEach(x => x.classList.toggle('on', x === b)); S.index = b.dataset.v; expiries(); };
+        window.bvrStockSel && window.bvrStockSel('lbIdx', v => { S.index = v; expiries(); });
         $('lbGo').onclick = run;
         expiries();
     }

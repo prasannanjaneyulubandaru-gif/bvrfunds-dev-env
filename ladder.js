@@ -47,6 +47,8 @@
             [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
         seg('ldKind', v => { S.kind = v; if (S.d) draw(); });
         seg('ldIdx', v => { S.index = v; S.d = null; $('ldOut2').innerHTML = ''; defaults(); expiries(); });
+        window.bvrStockSel && window.bvrStockSel('ldIdx', (v, g) => { STEP[v] = g; DEF[v] = [g, 4 * g, 2 * g, 8 * g];
+            S.index = v; S.d = null; $('ldOut2').innerHTML = ''; defaults(); expiries(); });
         box.querySelectorAll('.ld-step button').forEach(b => b.onclick = () => {
             const st = STEP[S.index], k = b.dataset.id, v = Math.max(st, +$(k).textContent + st * +b.dataset.d);
             $(k).textContent = v;

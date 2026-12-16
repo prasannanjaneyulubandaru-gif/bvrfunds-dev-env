@@ -1564,3 +1564,14 @@ async function _exGo() {
     } catch (e) { $('exMsg').innerHTML = `<span style="color:#f87171">${e.message}</span>`; }
 }
 window._exOpen = _exOpen; window._exRngUi = _exRngUi; window._exGo = _exGo;
+
+
+// ── "Only open" toggle: hide positions closed today (remembered in this browser) ──
+function posOnlyOpen(on) {
+    try { localStorage.setItem('bvr_pos_only_open', on ? '1' : ''); } catch (e) { /* */ }
+    const l = document.getElementById('positionsList'); if (l) l.classList.toggle('pos-only-open', !!on);
+}
+window.posOnlyOpen = posOnlyOpen;
+(function () { let on = false; try { on = !!localStorage.getItem('bvr_pos_only_open'); } catch (e) { /* */ }
+    const apply = () => { const c = document.getElementById('posOnlyOpen'); if (c) c.checked = on; posOnlyOpen(on); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply(); })();

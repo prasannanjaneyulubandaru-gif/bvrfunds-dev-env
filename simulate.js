@@ -73,7 +73,8 @@
     const yearsTo = (e, atMs) => Math.max(0, (expiryMs(e) - atMs) / (365 * 86400000));
 
     // ── legs ─────────────────────────────────────────────────────────
-    const active = () => S.legs.filter(l => l.on && (isAll() || l.underlying === S.und));
+    const shown = l => !(S.onlyOpen && l.kiteClosed);
+    const active = () => S.legs.filter(l => l.on && shown(l) && (isAll() || l.underlying === S.und));
     const nearestExpiry = () => active().map(l => l.expiry).sort()[0];
     function fallbackIv(l) {
         const same = S.legs.filter(x => x.underlying === l.underlying && x.iv);
@@ -113,21 +114,21 @@
         return added;
     }
 
-    async function loadPositions() {
-        msg('Loading today\'s positions…');
+    async function loadPositions(onlyOpen) {
+        msg(onlyOpen ? 'Loading open positions…' : 'Loading today\'s positions…');
         try {
             const r = await fetch(`${API}/api/positions`, { headers: { 'X-User-ID': uid() } });
             const j = await r.json();
             const nfo = (j.positions || []).filter(p => /(CE|PE|FUT)$/.test(p.tradingsymbol) && ['NFO', 'BFO'].includes(p.exchange));
             const open = nfo.filter(p => p.quantity).map(p => ({ symbol: p.tradingsymbol, qty: p.quantity, entry: p.average_price }));
             // Closed today: shown as an already-exited leg so its booked P&L counts in every projection
-            const closed = nfo.filter(p => !p.quantity).map(p => {
+            const closed = onlyOpen ? [] : nfo.filter(p => !p.quantity).map(p => {
                 const q = p.day_buy_quantity || p.buy_quantity || p.day_sell_quantity || p.sell_quantity || 0;
                 return q ? { symbol: p.tradingsymbol, qty: q, entry: (p.buy_value || 0) / q, exitPx: (p.sell_value || 0) / q, kiteClosed: true } : null;
             }).filter(Boolean);
             S.legs = S.legs.filter(l => l.source !== 'positions');
             const k = await addSymbols(open.concat(closed), 'positions');
-            msg(k ? `${open.length} open + ${closed.length} closed-today leg(s) loaded` : 'No NIFTY / BANKNIFTY / SENSEX positions today');
+            msg(k ? (onlyOpen ? `${open.length} open leg(s) loaded (at your Kite average)` : `${open.length} open + ${closed.length} closed-today leg(s) loaded`) : 'No F&O positions');
         } catch (e) { msg('Could not load positions: ' + e.message); }
         render();
     }
@@ -206,6 +207,7 @@
         if (!$('simulatePage')) return;
         Promise.resolve().then(() => { if (S.add && S.add.open) addUi(); });
         document.querySelectorAll('.sim-und').forEach(b => b.classList.toggle('active', b.dataset.und === S.und));
+        { const c = $('simOnlyOpen'); if (c) c.checked = !!S.onlyOpen; }
         const legs = active();
         const spot = S.spots[S.und];
         const ne = nearestExpiry();
@@ -250,7 +252,7 @@
         const now = Date.now();
         $('simLegs').innerHTML = S.legs.length ? `<table class="sim-table"><thead><tr><th></th><th>Contract</th><th>Side</th><th>Qty</th><th>Entry</th><th>LTP</th><th>IV</th>
             <th>Delta</th><th>Theta/day</th><th>Vega/1%</th><th>P&L now</th><th>P&L @ target</th><th></th><th></th></tr></thead><tbody>` +
-            S.legs.map(l => {
+            S.legs.filter(shown).map(l => {
                 const r = legVal(l, S.spots[l.underlying] || l.strike || l.ltp, now);
                 const off = !isAll() && l.underlying !== S.und;
                 const tgt = legVal(l, (S.spots[l.underlying] || 0) * (1 + S.shift / 100), atMs);
@@ -506,7 +508,10 @@
     window.simClear = () => { S.legs = []; S.margin = null; msg(''); render(); };
     window.simLots = (id, v) => { const l = S.legs.find(x => x.id === id); const k = Math.max(1, parseInt(v) || 1); if (l) l.qty = Math.sign(l.qty) * k * (l.lot_size || 1); refreshMargin(); render(); };
     window.simEntry = (id, v) => { const l = S.legs.find(x => x.id === id); if (l && isFinite(+v)) l.entry = +v; render(); };
-    window.simLoadPositions = loadPositions;
+    window.simLoadPositions = () => loadPositions(false);
+    window.simLoadOpen = () => loadPositions(true);
+    try { S.onlyOpen = !!localStorage.getItem('bvr_sim_only_open'); } catch (e) { /* */ }
+    window.simOnlyOpen = on => { S.onlyOpen = !!on; try { localStorage.setItem('bvr_sim_only_open', on ? '1' : ''); } catch (e) { /* */ } refreshMargin(); render(); };
     window.simLoadBasket = loadBasket;
     window.loadSimulate = async () => {
         await refreshSpot();

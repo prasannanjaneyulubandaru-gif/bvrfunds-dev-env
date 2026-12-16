@@ -28,7 +28,7 @@
         seg.addEventListener('click', e => { if (e.target.closest('button')) { sel.value = ''; sel.classList.remove('on'); } }, true);
     };
     </script>
-    <style>.bvr-stock { padding: 4px 8px; border: 1px solid var(--border, #1f3a4d); border-radius: 8px; background: transparent; color: inherit; font-weight: 600; font-size: 12px; } .bvr-stock.on { background: #14b8a6; color: #042f2e; }</style>
+    <style>.bvr-stock { padding: 4px 8px; border: 1px solid var(--border, #1f3a4d); border-radius: 8px; background: transparent; color: inherit; font-weight: 600; font-size: 12px; } #positionsList.pos-only-open .position-closed { display: none; } .bvr-stock.on { background: #14b8a6; color: #042f2e; }</style>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1659,6 +1659,8 @@
                                 </div>
                                 <label class="flex items-center gap-1 text-xs text-gray-400 cursor-pointer" title="ON: thin legs exit with a LIMIT at the best bid/ask, re-priced, then MARKET after ~3 s; liquid legs go MARKET. OFF: every leg MARKET. Order is always shorts → futures → longs.">
                                     <input type="checkbox" id="smartExitToggle" onchange="setSmartExit(this.checked)"> Smart exit</label>
+                                <label class="flex items-center gap-1 text-xs text-gray-400 cursor-pointer" title="Hide positions closed today">
+                                    <input type="checkbox" id="posOnlyOpen" onchange="posOnlyOpen(this.checked)"> Only open</label>
                                 <button id="refreshPositionsBtn" class="px-2 py-0.5 bg-blue-500 text-white rounded hover:bg-blue-600 font-semibold text-xs">Refresh</button>
                             </div>
                         </div>
@@ -1710,6 +1712,8 @@
                         </div>
                         <div class="flex items-center gap-1.5 text-xs">
                             <button class="sim-btn" onclick="simLoadPositions()" title="Today's open and closed positions">Load today's positions</button>
+                            <button class="sim-btn" onclick="simLoadOpen()" title="Only what you hold now (incl. carried from earlier days), at your Kite average">Load open positions</button>
+                            <label class="sim-btn" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Hide legs closed today from the table, chart and P&L"><input type="checkbox" id="simOnlyOpen" onchange="simOnlyOpen(this.checked)"> Only open</label>
                             <button class="sim-btn" onclick="simLoadBasket()">Load basket</button>
                             <button class="sim-btn" onclick="simAddOpen()">+ Add leg at target</button>
                             <button class="sim-btn" onclick="simClear()">Clear</button>
@@ -1836,13 +1840,13 @@
     <script src="emergency_actions.js?v=20261201q"></script>
     <script src="login.js?v=20261201q"></script>
     <script src="server_controls.js?v=20261201q"></script>
-    <script src="manage_positions.js?v=20261213i"></script>
+    <script src="manage_positions.js?v=20261216a"></script>
     <script src="logout_handler.js?v=20261201q"></script>
     <script src="dashboard.js?v=20261209a"></script>
     <script src="ticker.js?v=20261211s"></script>
     <script src="lock.js?v=20261201q"></script>
     <script src="insights.js?v=20261209a"></script>
-    <script src="simulate.js?v=20261215a"></script>
+    <script src="simulate.js?v=20261216b"></script>
     <script src="schedules.js?v=20261213y"></script>
     <script src="lab.js?v=20261216a"></script>
     <script src="ladder.js?v=20261216a"></script>

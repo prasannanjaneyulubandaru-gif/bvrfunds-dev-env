@@ -346,7 +346,9 @@
             let label = S.name;
             try { const prev = sessionStorage.getItem('bvr_basket_strategy'); if (adding) label = (prev || 'Custom') + ' + ' + S.name; } catch (e) { /* */ }
             if (!adding) BM.clearBasket();
-            try { sessionStorage.setItem('bvr_basket_strategy', label); } catch (e) { /* */ }
+            try { sessionStorage.setItem('bvr_basket_strategy', label);
+                  const pd = sessionStorage.getItem('bvr_basket_dir');      // mixing two directions = a big-move basket
+                  sessionStorage.setItem('bvr_basket_dir', adding && pd && pd !== S.dir ? 'move' : S.dir); } catch (e) { /* */ }
             out.forEach(o => {
                 const ex = adding && BM.getOrders().find(x => x.tradingsymbol === o.symbol && x.transaction_type === o.txn);
                 if (ex) o.lots += +ex.lots || 0;   // same leg already there → add lots

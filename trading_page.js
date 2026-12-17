@@ -497,7 +497,7 @@ function renderBasket() {
 
     if (!orders.length) {
         container.innerHTML = '';
-        try { sessionStorage.removeItem('bvr_basket_strategy'); } catch (e) { /* */ }
+        try { sessionStorage.removeItem('bvr_basket_strategy'); sessionStorage.removeItem('bvr_basket_dir'); } catch (e) { /* */ }
         if (emptyMsg) emptyMsg.classList.remove('hidden');
         if (deployBtn) deployBtn.disabled = true;
         if (clearBtn)  clearBtn.disabled  = true;
@@ -513,8 +513,10 @@ function renderBasket() {
 
     let stratName = '';
     try { stratName = sessionStorage.getItem('bvr_basket_strategy') || ''; } catch (e) { /* */ }
-    container.innerHTML = (stratName ? `<div class="bk-strat">Strategy · <b>${stratName}</b>
-            <button title="Forget label" onclick="sessionStorage.removeItem('bvr_basket_strategy');renderBasket()">✕</button></div>` : '')
+    let stratDir = '';
+    try { stratDir = sessionStorage.getItem('bvr_basket_dir') || ''; } catch (e) { /* */ }
+    container.innerHTML = (stratName ? `<div class="bk-strat${stratDir ? ' bk-strat-' + stratDir : ''}">Strategy · <b>${stratName}</b>
+            <button title="Forget label" onclick="sessionStorage.removeItem('bvr_basket_strategy');sessionStorage.removeItem('bvr_basket_dir');renderBasket()">✕</button></div>` : '')
         + orders.map((item, pos) => {
         const sym  = item.tradingsymbol;
         const txn  = item.transaction_type;

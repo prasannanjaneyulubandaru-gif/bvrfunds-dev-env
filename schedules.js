@@ -199,8 +199,20 @@
                 <span id="scTrailRow" class="sc-inline"><label>Points</label><input id="scTp" type="number" min="1" value="40" style="width:72px">
                 <label>Step %</label><input id="scTs" type="number" min="10" max="200" value="50" style="width:64px">
                 <label>SL</label><select id="scSl"><option value="SL-M">SL-M</option><option value="SL">SL-L</option></select></span>
+                ${seg('scPaper', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
                 <button id="scGo" class="sc-go">🗓️ Schedule</button></div>
             <div id="scMsg" class="text-xs"></div>
+        </div>
+        <div class="sc-card sc-mt scStratBox" style="display:none">
+            <div class="sc-row"><span class="sc-sec0 m-0">🧪 Backtest this strategy on</span><input id="sbDate" type="date">
+                <label>enter at</label><input id="sbAt" type="time" min="09:15" max="15:29" value="09:20">
+                <button id="sbGo" class="sc-sim" type="button">Run backtest</button>
+                <span class="text-xs text-gray-400">uses the strategy, expiry, lots and the Exit rules above, minute by minute · nothing is placed</span></div>
+            <div class="sc-row"><span class="sc-sec0 m-0">📅 Range</span><label>from</label><input id="sbFrom" type="date"><label>to</label><input id="sbTo" type="date">
+                <label>at times</label><input id="sbTimes" type="text" value="09:20" style="width:200px">
+                <button id="sbRGo" class="sc-sim" type="button">Run backtest range</button>
+                <span id="sbMsg" class="text-xs text-gray-400">weekdays up to the expiry · each run exits on the first rule hit or at 15:29 (watches last one day)</span></div>
+            <div id="sbOut"></div>
         </div>
         <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>`;
 
@@ -239,6 +251,10 @@
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v)); clickSeg('hvKind', 'candle');
         segClick('scMode', v => scMode(v)); scMode('strategy');
+        segClick('scPaper', () => {});
+        $('sbGo').onclick = () => sbRun(false); $('sbRGo').onclick = () => sbRun(true);
+        { const d = new Date(Date.now() - 86400000 + 5.5 * 3600000).toISOString().slice(0, 10);
+          $('sbDate').value = d; $('sbTo').value = d; $('sbFrom').value = new Date(Date.now() - 7 * 86400000 + 5.5 * 3600000).toISOString().slice(0, 10); }
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(id => $(id).addEventListener('blur', () => { if (isCandle()) cFix(id); }));
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));
@@ -292,6 +308,76 @@
         if ($('scOp').value === 'between') { $('scLevel').value = r - p; $('scHigh').value = r + p; }
         else $('scLevel').value = r + dir * p;
     };
+    // ── 🧪 Strategy backtest: Option Lab replay data (lab/bt/resolve + lab/bt/data) + this card's exit rules ──
+    function sbExit() {
+        const x = {};
+        if ($('scExAtOn').checked) x.at = $('scExAt').value.slice(0, 5);
+        if ($('scExRngOn').checked) { x.range = $('scExRng').value;
+            if (x.range === 'custom') { x.low = +$('scExLo').value || null; x.high = +$('scExHi').value || null; }
+            if (x.range === 'points') { x.down = +$('scExDn').value || null; x.up = +$('scExUp').value || null; } }
+        if ($('scExPHiOn').checked && $('scExPHi').value !== '') x.pnl_hi = +$('scExPHi').value;
+        if ($('scExPLoOn').checked && $('scExPLo').value !== '') x.pnl_lo = +$('scExPLo').value;
+        return x;
+    }
+    function sbBe(legs, spot) {       // expiry breakevens nearest below / above spot
+        const pay = S2 => legs.reduce((a, l) => a + l.sgn * l.qty * ((l.type === 'FUT' ? S2 : l.type === 'CE' ? Math.max(S2 - l.strike, 0) : Math.max(l.strike - S2, 0)) - l.price), 0);
+        let lo = null, hi = null, p0 = pay(spot);
+        for (let i = 1, p = p0; i < spot * 0.15; i++) { const c = pay(spot - i); if ((c > 0) !== (p > 0)) { lo = spot - i; break; } p = c; }
+        for (let i = 1, p = p0; i < spot * 0.15; i++) { const c = pay(spot + i); if ((c > 0) !== (p > 0)) { hi = spot + i; break; } p = c; }
+        return [lo, hi];
+    }
+    async function sbOne(f, x, date, at) {
+        const r = await call('lab/bt/resolve', 'POST', { index: f.index, expiry: f.expiry, at: `${date}T${at}`, legs: f.legs });
+        if (!r.success) throw new Error(r.error);
+        const d = await call('lab/bt/data', 'POST', { index: f.index, at: r.at, legs: r.legs });
+        if (!d.success) throw new Error(d.error);
+        const legs = r.legs.map(l => ({ ...l, sgn: l.side === 'BUY' ? 1 : -1, qty: l.lot_size * (l.lots || 1) * f.lots }));
+        if (legs.some(l => l.price == null)) throw new Error('no entry price for a leg');
+        const be = x.range === 'breakeven' ? sbBe(legs, r.spot) : null;
+        let best = -1e12, worst = 1e12, out = null, pnl = 0, i = 0;
+        for (; i < d.times.length; i++) {
+            const t = d.times[i]; if (t.slice(0, 10) !== r.at.slice(0, 10) || t.slice(11, 16) > '15:29') break;
+            const sp = d.spot[i];
+            pnl = legs.reduce((a, l, j) => a + l.sgn * l.qty * ((d.prices[j][i] ?? l.price) - l.price), 0);
+            best = Math.max(best, pnl); worst = Math.min(worst, pnl);
+            const hm = t.slice(11, 16);
+            const why = x.at && hm >= x.at ? `time ${x.at}`
+                : x.pnl_hi != null && pnl >= x.pnl_hi ? `P&L ≥ ₹${x.pnl_hi}` : x.pnl_lo != null && pnl <= x.pnl_lo ? `P&L ≤ ₹${x.pnl_lo}`
+                : x.range === 'points' && sp != null && ((x.down && sp < r.spot - x.down) || (x.up && sp > r.spot + x.up)) ? `${f.index} ${sp.toFixed(0)} outside ±pts`
+                : x.range === 'custom' && sp != null && ((x.low && sp < x.low) || (x.high && sp > x.high)) ? `${f.index} ${sp.toFixed(0)} outside range`
+                : x.range === 'breakeven' && sp != null && ((be[0] && sp < be[0]) || (be[1] && sp > be[1])) ? `${f.index} ${sp.toFixed(0)} outside BE` : null;
+            if (why) { out = { t: hm, why }; break; }
+        }
+        if (!out) out = { t: (d.times[Math.max(0, i - 1)] || '').slice(11, 16), why: 'day end (15:29)' };
+        return { date, at: r.at.slice(11, 16), spot: r.spot, atm: r.atm, exitAt: out.t, why: out.why, pnl, best, worst };
+    }
+    async function sbRun(range) {
+        const f = form(), x = sbExit();
+        if (!f.legs.length) { $('sbMsg').textContent = 'Pick a strategy first'; return; }
+        let runs = [];
+        if (!range) runs = [[$('sbDate').value, $('sbAt').value]];
+        else {
+            const times = $('sbTimes').value.split(/[\s,]+/).filter(t => /^\d{1,2}:\d{2}$/.test(t)).map(t => t.padStart(5, '0'));
+            for (let d = new Date($('sbFrom').value + 'T12:00:00Z'); d <= new Date($('sbTo').value + 'T12:00:00Z'); d = new Date(+d + 86400000)) {
+                const ds = d.toISOString().slice(0, 10);
+                if (d.getUTCDay() % 6 === 0 || ds > f.expiry) continue;
+                times.forEach(t => runs.push([ds, t]));
+            }
+        }
+        if (!runs.length) { $('sbMsg').textContent = 'No weekdays in that range up to the expiry'; return; }
+        const rows = [], rs = v => `<span class="${v < 0 ? 'text-red-400' : 'text-green-400'}">${v > 0 ? '+' : ''}₹${Math.round(v).toLocaleString('en-IN')}</span>`;
+        for (const [k, [date, at]] of runs.entries()) {
+            $('sbMsg').textContent = `Running ${k + 1} / ${runs.length}…`;
+            try { rows.push(await sbOne(f, x, date, at)); } catch (e) { rows.push({ date, at, err: e.message }); }
+        }
+        const ok = rows.filter(r => !r.err), tot = ok.reduce((a, r) => a + r.pnl, 0), wins = ok.filter(r => r.pnl > 0).length;
+        $('sbMsg').textContent = `${ok.length} run(s)${rows.length - ok.length ? `, ${rows.length - ok.length} skipped` : ''}`;
+        $('sbOut').innerHTML = `<div class="sc-res" style="margin-top:8px">${f.name} · ${f.index} ${f.expiry} · ${f.lots} lot · total ${rs(tot)} · ${wins}/${ok.length} profitable${ok.length ? ` · avg ${rs(tot / ok.length)}` : ''}</div>
+            <table class="bt-mtable" style="width:100%;font-size:12px;margin-top:6px"><tr><th align="left">Day</th><th>Entry</th><th>Spot · ATM</th><th>Exit</th><th align="left">Why</th><th>Best</th><th>Worst</th><th>P&amp;L</th></tr>
+            ${rows.map(r => r.err ? `<tr><td>${r.date}</td><td>${r.at}</td><td colspan="6" class="text-gray-500">${esc(r.err)}</td></tr>`
+                : `<tr><td>${r.date}</td><td align="center">${r.at}</td><td align="center">${r.spot.toFixed(0)} · ${r.atm}</td><td align="center">${r.exitAt}</td><td>${esc(r.why)}</td><td align="right">${rs(r.best)}</td><td align="right">${rs(r.worst)}</td><td align="right"><b>${rs(r.pnl)}</b></td></tr>`).join('')}</table>
+            <div class="text-xs text-gray-500" style="margin-top:4px">Minute closes from Kite (live contracts only — expired weeklies can't be replayed). Fills at the minute close, no slippage or charges.</div>`;
+    }
     window.scMode = v => {
         const st = v === 'strategy';
         document.querySelectorAll('#scMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -769,9 +855,13 @@
         const t = body.trigger;
         const when = body.repeat ? repTxt(body.repeat) : t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
             : `when ${S.index} is ${t.op === 'gte' ? 'at or above' : 'at or below'} ${t.level}`;
-        const ex = [body.exit.at && `at ${body.exit.at}`, body.exit.range && (body.exit.range === 'breakeven' ? 'outside the breakevens' : `outside ${body.exit.low || '—'}–${body.exit.high || '—'}`)].filter(Boolean).join(' or ');
+        body.paper = segVal('scPaper') === 'paper';
+        if (body.paper) body.trail = { on: false };
+        const x = body.exit;
+        const ex = [x.at && `at ${x.at}`, x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${S.index} −${x.down || '—'} / +${x.up || '—'} pts from the entry` : `outside ${x.low || '—'}–${x.high || '—'}`),
+            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`].filter(Boolean).join(' or ');
         if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
-            `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n\nOrders are placed automatically at MARKET.`)) return;
+            `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n\n${body.paper ? '📝 PAPER — nothing is sent to Kite; fills and exits at LTP.' : '⚡ LIVE — orders are placed automatically at MARKET.'}`)) return;
         try {
             if (S.editId) body.replace_id = S.editId;
             const d = await call('schedules', 'POST', body);
@@ -809,7 +899,7 @@
         const MODE = { wing: 1, hybrid: 2, trend: 3, quick: 4, candle: 5 };
         const kind = s => (s.harvest && s.harvest.on ? MODE[s.harvest.mode] || 6 : 7);
         const isTpl = s => ['repeat', 'stopped'].includes(s.status);
-        const isPaper = s => !!(s.harvest && s.harvest.on && s.harvest.paper);
+        const isPaper = s => !!(s.paper || (s.harvest && s.harvest.on && s.harvest.paper));
         const STAT = { open: 0, firing: 0, closing: 0, pending: 1, closed: 2, done: 2, failed: 2, cancelled: 3, expired: 3 };
         const G = {
             rep: items.filter(isTpl).sort((a, b) => (a.status === 'stopped') - (b.status === 'stopped') || isPaper(a) - isPaper(b) || kind(a) - kind(b) || tmin(a).localeCompare(tmin(b))),
@@ -844,7 +934,7 @@
                 (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · ')}</div>` : ''}
             ${s.lock && !s.basket && s.status === 'pending' ? `<div class="sc-res">⚖️ since ${esc(s.lock.since)} watching ${(s.lock.strikes || [s.lock.atm]).join(' · ')} · enters the first within ${s.harvest.bal_pts} pts${s.lock.px ? ` · closest now ${s.lock.best || s.lock.atm}: ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · enters anyway at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
             ${s.harvest && s.harvest.on ? hvBlock(s) : ''}
-            ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}</div>` : ''}
+            ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}${s.exit_result.paper_pnl != null ? ` · 📝 paper P&L ₹${(+s.exit_result.paper_pnl).toLocaleString('en-IN')}` : ''}</div>` : ''}
             ${s.note ? `<div class="sc-res">${esc(s.note)}</div>` : ''}
             <div id="sced_${s.id}" class="sc-res sc-edbox hidden"></div>
         </div>`).join('');
@@ -948,6 +1038,7 @@
             [['scExPHi', x.pnl_hi], ['scExPLo', x.pnl_lo]].forEach(([k, v]) => { $(k + 'On').checked = v != null; $(k).disabled = v == null; if (v != null) $(k).value = v; });
             $('scExRng').onchange();
             const tr = s.trail || {};
+            clickSeg('scPaper', s.paper ? 'paper' : 'live');
             $('scTrail').checked = !!tr.on; $('scTrail').onchange();
             if (tr.on) { $('scTrailHedge').checked = !!tr.hedges; $('scTp').value = tr.trail_points; $('scTs').value = tr.trail_step_percent; $('scSl').value = tr.sl_order_type; }
             S.editId = id; $('scGo').textContent = '💾 Save changes';
@@ -1054,7 +1145,7 @@
     window.scBulk = async k => {
         const items = S.items || [];
         const isTpl = x => ['repeat', 'stopped'].includes(x.status);
-        const isPaper = x => !!(x.harvest && x.harvest.on && x.harvest.paper);
+        const isPaper = x => !!(x.paper || (x.harvest && x.harvest.on && x.harvest.paper));
         const tab = { rep: items.filter(isTpl), live: items.filter(x => !isTpl(x) && !isPaper(x)), paper: items.filter(x => !isTpl(x) && isPaper(x)) }[SC_TAB] || [];
         const sel = scBulkSets(tab)[k];
         const msg = { pause: `Pause all ${sel.length}?`, resume: `Resume all ${sel.length}?`,

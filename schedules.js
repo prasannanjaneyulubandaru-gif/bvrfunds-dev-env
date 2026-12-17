@@ -357,6 +357,7 @@
         $('sbMsg').textContent = `${rows.length} run(s) done${SB.stop ? ' (stopped)' : ''}`;
     }
     function sbDraw(f, rows, total) {
+        SB.f = f; SB.rows = rows; SB.total = total;
         const rs = v => v == null ? '—' : `<span class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</span>`;
         const ok = rows.filter(r => r.d), ds = ok.map(r => r.d), sum = ds.reduce((a, d) => a + d.final, 0);
         const W2 = [['result', d => d.final], ['best', d => d.max]];
@@ -375,11 +376,55 @@
             <div class="sc-card sc-mt bt-mtable"><table>
                 <tr><th>Day</th><th>Time</th><th>${f.index} at entry</th><th>ATM</th><th>Result</th><th>Best</th><th>Worst</th><th>Legs</th><th>Ended by</th></tr>
                 ${rows.map(r => r.err ? `<tr><td>${dayTxt(r.date)}</td><td>${r.at}</td><td colspan="7" class="text-gray-500">${esc(r.err)}</td></tr>`
-                    : `<tr><td>${dayTxt(r.date)}</td><td>${r.d.at.slice(11, 16)}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm} <span class="text-xs text-gray-500">${(r.d.expiry || '').slice(5)}${r.d.source === 'archive' ? ' 📦' : ''}</span></td>
+                    : `<tr class="hv-brrow" style="cursor:pointer" onclick="sbOpen(${rows.indexOf(r)})"><td>${dayTxt(r.date)}</td><td>${r.d.at.slice(11, 16)}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm} <span class="text-xs text-gray-500">${(r.d.expiry || '').slice(5)}${r.d.source === 'archive' ? ' 📦' : ''}</span></td>
                         <td><b>${rs(r.d.final)}</b></td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td><td>${r.d.legs.length}</td><td class="text-gray-400">${esc(r.why)}</td></tr>`).join('')}
             </table></div>
-            <div class="text-xs text-gray-500" style="margin-top:4px">📦 = replayed from the saved archive (expired contracts too); otherwise Kite minute data (live contracts only). Fills at the minute close, no slippage or charges.</div>`;
+            <div class="text-xs text-gray-500" style="margin-top:4px">📦 = replayed from the saved archive (expired contracts too); otherwise Kite minute data (live contracts only). Fills at the minute close, no slippage or charges. Click a row for its minute chart.</div>`;
+        if (rows.length === 1 && total === 1 && rows[0].d) sbOpen(0, true);
     }
+    // one run in full: cards + minute chart (net P&L, CE / PE P&L, index) + what happened
+    window.sbOpen = (i, single) => {
+        const r = (SB.rows || [])[i]; if (!r || !r.d) return;
+        const d = r.d, f = SB.f, ser = d.series || [];
+        const rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
+        let chart = '<div class="text-xs text-gray-500">no minutes after entry</div>';
+        if (ser.length) {
+            const W = 1000, H2 = 260, pl = 64, pr = 56, n = ser.length;
+            const P = ser.map(x => x[1]), S2 = ser.map(x => x[2]), CE = ser.map(x => x[3] ?? null), PE = ser.map(x => x[4] ?? null);
+            const all = P.concat(CE, PE).filter(v => v != null), sv = S2.filter(v => v != null);
+            let a = Math.min(0, ...all), b = Math.max(0, ...all); const mg = (b - a || 1) * .08; a -= mg; b += mg;
+            let sa = Math.min(...sv), sb = Math.max(...sv); const sm = (sb - sa || 1) * .08; sa -= sm; sb += sm;
+            const X = k => pl + (W - pl - pr) * k / Math.max(1, n - 1), Y = v => 8 + (H2 - 30) * (1 - (v - a) / (b - a)), YS = v => 8 + (H2 - 30) * (1 - (v - sa) / (sb - sa));
+            const path = (arr, y) => arr.map((v, k) => v == null ? '' : `${k ? 'L' : 'M'}${X(k).toFixed(1)},${y(v).toFixed(1)}`).join('');
+            const ticks = [a, 0, b].map(v => `<text x="2" y="${Y(v) + 4}" font-size="11" fill="#14b8a6">${v < 0 ? '-' : ''}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</text>`).join('')
+                + [sa, sb].map(v => `<text x="${W - 2}" y="${YS(v) + 4}" font-size="11" text-anchor="end" fill="#f59e0b">${Math.round(v)}</text>`).join('');
+            const hrs = ser.map((x, k) => x[0].endsWith(':00') ? `<text x="${X(k)}" y="${H2 - 6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${x[0]}</text>` : '').join('');
+            const x = d.hv || {}, lv = [[x.pnl_hi, '#22c55e', 'target'], [x.pnl_lo, '#ef4444', 'stop']].filter(([v]) => v != null)
+                .map(([v, c, l]) => { const yv = Y(v); return yv > 4 && yv < H2 - 22 ? `<line x1="${pl}" x2="${W - pr}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-dasharray="4 4" opacity=".55"/><text x="${pl + 4}" y="${yv - 3}" font-size="10" fill="${c}">${l} ₹${v}</text>` : ''; }).join('');
+            const end = `<circle cx="${X(n - 1)}" cy="${Y(P[n - 1])}" r="5" fill="#ef4444"><title>${esc(r.why)}</title></circle>`;
+            chart = `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Net P&amp;L (left)</span><span><i style="background:#22d3ee"></i>CE P&amp;L</span><span><i style="background:#f472b6"></i>PE P&amp;L</span><span><i style="background:#f59e0b"></i>${f.index} (right)</span><span><i style="background:#ef4444"></i>exit</span></div>
+                <div class="lb-wrap"><svg viewBox="0 0 ${W} ${H2}" class="lb-svg" preserveAspectRatio="none">${ticks}
+                <line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".3"/>${lv}
+                <path d="${path(S2, YS)}" fill="none" stroke="#f59e0b" stroke-width="1.1" opacity=".6"/>
+                <path d="${path(CE, Y)}" fill="none" stroke="#22d3ee" stroke-width="1.3" opacity=".9"/>
+                <path d="${path(PE, Y)}" fill="none" stroke="#f472b6" stroke-width="1.3" opacity=".9"/>
+                <path d="${path(P, Y)}" fill="none" stroke="#14b8a6" stroke-width="2.2"/>${end}${hrs}</svg></div>`;
+        }
+        $('sbOut').innerHTML = `${single ? '' : '<div class="sc-row"><button class="sc-sim" type="button" onclick="sbBack()">← back to the range table</button></div>'}
+            <div class="sc-res sc-mt">${dayTxt(d.day)} · entry ${d.at.slice(11, 16)} at ${f.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}, expiry ${d.expiry}${d.source === 'archive' ? ', 📦 archive' : ''}) · ended by ${esc(r.why)}</div>
+            <div class="lb-cards sc-mt">
+                <div class="sc-card"><div class="lb-k">Result</div><div class="lb-v">${rs(d.final)}</div></div>
+                <div class="sc-card"><div class="lb-k">Best during the day</div><div class="lb-v">${rs(d.max)}</div></div>
+                <div class="sc-card"><div class="lb-k">Worst during the day</div><div class="lb-v">${rs(d.min)}</div></div>
+                <div class="sc-card"><div class="lb-k">Legs</div><div class="lb-v">${d.legs.length}</div></div></div>
+            <div class="sc-card sc-mt">${chart}</div>
+            <div class="sc-card sc-mt bt-mtable"><table><tr><th>Leg</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr>
+                ${d.legs.map(l => { const sg = l.side === 'SELL' ? -1 : 1, ex = l.exit ?? null;
+                    return `<tr><td>${l.side === 'SELL' ? 'S' : 'B'} ${esc(l.symbol)}</td><td>${l.qty}</td><td>${(+l.entry).toFixed(2)}</td><td>${ex != null ? (+ex).toFixed(2) : '—'}</td><td>${ex != null ? rs(sg * (ex - l.entry) * l.qty) : '—'}</td></tr>`; }).join('')}</table></div>
+            <div class="sc-card sc-mt"><div class="sc-title">What happened</div>${(d.events || []).map(e => `<div class="text-xs"><span class="text-gray-500">${e.t.slice(0, 5)}</span> ${esc(e.msg)}</div>`).join('')}</div>`;
+        if (!single) $('sbOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    window.sbBack = () => sbDraw(SB.f, SB.rows || [], SB.total || (SB.rows || []).length);
     window.scMode = v => {
         const st = v === 'strategy';
         document.querySelectorAll('#scMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));

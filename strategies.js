@@ -39,15 +39,22 @@
         ladder_pair: { uses: ['in', 'out'], name: 'Bear Put Ladder + Bull Call Ladder', dir: 'move', cat: 'Spreads', tag: 'either way · options only',
             sub: 'Both ladders in one click (no futures): profits on a big move either side, loss capped at the two debits — the options-only version of both Shield + Fly trades together',
             legs: (a, p) => [['BUY', 'PE', a + p.in], ['BUY', 'PE', a - p.out], ['BUY', 'CE', a - p.in], ['BUY', 'CE', a + p.out], ['SELL', 'PE', a], ['SELL', 'CE', a]] },
-        call_rocket: { uses: ['rbuy', 'rsell'], name: 'Call Rocket 1×2', dir: 'up', cat: 'Ratio spreads', tag: 'breakout · 1 sold : 2 bought',
-            sub: 'Sell 1 call ITM by "Sell ITM", buy 2 calls OTM by "Buy OTM" (0 = ATM) — e.g. buy 2 ATM, sell 1 deep ITM',
-            legs: (a, p) => [['BUY', 'CE', a + (+p.rbuy || 0), 2], ['SELL', 'CE', a - (+p.rsell || 0)]] },
-        put_rocket: { uses: ['rbuy', 'rsell'], name: 'Put Rocket 1×2', dir: 'down', cat: 'Ratio spreads', tag: 'crash · 1 sold : 2 bought',
-            sub: 'Sell 1 put ITM by "Sell ITM", buy 2 puts OTM by "Buy OTM" (0 = ATM) — e.g. buy 2 ATM, sell 1 deep ITM',
-            legs: (a, p) => [['BUY', 'PE', a - (+p.rbuy || 0), 2], ['SELL', 'PE', a + (+p.rsell || 0)]] },
-        rocket_pair: { uses: ['rbuy', 'rsell'], name: 'Call Rocket + Put Rocket', dir: 'move', cat: 'Ratio spreads', tag: 'either way · options only',
-            sub: 'Both rockets in one click: sell 1 call + 1 put ITM by "Sell ITM", buy 2 calls + 2 puts OTM by "Buy OTM" (0 = ATM) — gains on a big move either side',
-            legs: (a, p) => [['BUY', 'CE', a + (+p.rbuy || 0), 2], ['BUY', 'PE', a - (+p.rbuy || 0), 2], ['SELL', 'CE', a - (+p.rsell || 0)], ['SELL', 'PE', a + (+p.rsell || 0)]] },
+        call_rocket: { name: 'Call Rocket 1×2 · OTM buy', dir: 'up', cat: 'Ratio spreads', tag: 'breakout · no downside risk', sub: 'Sell 1 ATM call, buy 2 OTM calls at ~half its premium',
+            legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
+        put_rocket: { name: 'Put Rocket 1×2 · OTM buy', dir: 'down', cat: 'Ratio spreads', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
+            legs: a => [['BUY', 'PE', 'half', 2], ['SELL', 'PE', a]] },
+        rocket_pair: { name: 'Call + Put Rocket · OTM buy', dir: 'move', cat: 'Ratio spreads', tag: 'either way · options only',
+            sub: 'Both OTM-buy rockets in one click: sell 1 ATM call + 1 ATM put, buy 2 OTM calls + 2 OTM puts at ~half the ATM premium each',
+            legs: a => [['BUY', 'CE', 'half', 2], ['BUY', 'PE', 'half', 2], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
+        call_rocket_itm: { name: 'Call Rocket 2×1 · ITM sell', dir: 'up', cat: 'Ratio spreads', tag: 'breakout · ATM buy',
+            sub: 'Buy 2 ATM calls, sell 1 ITM call priced at ~2× the ATM premium (it pays for both)',
+            legs: a => [['BUY', 'CE', a, 2], ['SELL', 'CE', 'double']] },
+        put_rocket_itm: { name: 'Put Rocket 2×1 · ITM sell', dir: 'down', cat: 'Ratio spreads', tag: 'crash · ATM buy',
+            sub: 'Buy 2 ATM puts, sell 1 ITM put priced at ~2× the ATM premium (it pays for both)',
+            legs: a => [['BUY', 'PE', a, 2], ['SELL', 'PE', 'double']] },
+        rocket_pair_itm: { name: 'Call + Put Rocket · ITM sell', dir: 'move', cat: 'Ratio spreads', tag: 'either way · ATM buy',
+            sub: 'Both ITM-sell rockets in one click: buy 2 ATM calls + 2 ATM puts, sell 1 ITM call + 1 ITM put at ~2× the ATM premium each',
+            legs: a => [['BUY', 'CE', a, 2], ['BUY', 'PE', a, 2], ['SELL', 'CE', 'double'], ['SELL', 'PE', 'double']] },
         bear_shield_bwb: { uses: ['in', 'out'], name: 'Bear Shield + Put Fly', dir: 'down', cat: 'Futures', tag: '⚠️ involves a future · expensive (≈ ₹1.4 L margin)',
             sub: 'INVOLVES A FUTURE — margin is far higher. Bear Shield (sell future + buy ATM call) plus a put fly: sell 2 ATM puts, buy 1 ITM + 1 OTM put. Same expiry payoff as Bear Put Ladder, which needs only the premium',
             legs: (a, p) => [['BUY', 'CE', a], ['BUY', 'PE', a + p.in], ['BUY', 'PE', a - p.out], ['SELL', 'FUT'], ['SELL', 'PE', a, 2]] },
@@ -111,14 +118,22 @@
     };
     // What the panel shows (kept in this browser until you change it)
     const PANEL_KEY = 'bvr_strat_panel';
-    const DEFAULT_PANEL = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder', 'call_rocket', 'put_rocket', 'rocket_pair', 'straddle_calendar', 'bull_collar', 'bear_collar', 'bull_shield', 'bear_shield',
+    const DEFAULT_PANEL = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder', 'call_rocket', 'put_rocket', 'rocket_pair', 'call_rocket_itm', 'put_rocket_itm', 'rocket_pair_itm', 'straddle_calendar', 'bull_collar', 'bear_collar', 'bull_shield', 'bear_shield',
         'short_straddle', 'short_strangle', 'bull_put', 'bear_call'];
     function panel() {
         try { const v = JSON.parse(localStorage.getItem(PANEL_KEY));
             if (Array.isArray(v)) {
+                if (localStorage.getItem('bvr_rockets_pinned') && !localStorage.getItem('bvr_rockets2_pinned')) {   // add the ITM-sell rockets after the others
+                    localStorage.setItem('bvr_rockets2_pinned', '1');
+                    const R2 = ['call_rocket_itm', 'put_rocket_itm', 'rocket_pair_itm'], rest = v.filter(k => !R2.includes(k));
+                    const at = Math.max(...['call_rocket', 'put_rocket', 'rocket_pair', 'ladder_pair'].map(k => rest.indexOf(k))) + 1;
+                    const nv = rest.slice(0, at).concat(R2, rest.slice(at));
+                    localStorage.setItem(PANEL_KEY, JSON.stringify(nv)); savePref('strat_panel', nv); return nv.filter(k => STRATS[k]);
+                }
                 if (!localStorage.getItem('bvr_rockets_pinned')) {     // one time: rockets right after the ladders
                     localStorage.setItem('bvr_rockets_pinned', '1');
-                    const R = ['call_rocket', 'put_rocket', 'rocket_pair'], rest = v.filter(k => !R.includes(k));
+                    localStorage.setItem('bvr_rockets2_pinned', '1');
+                    const R = ['call_rocket', 'put_rocket', 'rocket_pair', 'call_rocket_itm', 'put_rocket_itm', 'rocket_pair_itm'], rest = v.filter(k => !R.includes(k));
                     const at = Math.max(...['ladder_pair', 'bear_put_ladder', 'bull_call_ladder'].map(k => rest.indexOf(k))) + 1;
                     const nv = rest.slice(0, at).concat(R, rest.slice(at));
                     localStorage.setItem(PANEL_KEY, JSON.stringify(nv)); savePref('strat_panel', nv); return nv.filter(k => STRATS[k]);
@@ -211,7 +226,7 @@
         const a = atm();
         if (!a) return '';
         return STRATS[k].legs(a, params(k)).map(([t, ty, k2, x, e]) => {
-            const what = ty === 'FUT' ? (e === 'next' ? 'FUT (next)' : e === 'near' ? 'FUT (curr)' : 'FUT') : `${k2 === 'half' ? '½-prem' : k2} ${ty}${e === 'm' ? ' (M)' : e === 'n' ? ' (next)' : ''}`;
+            const what = ty === 'FUT' ? (e === 'next' ? 'FUT (next)' : e === 'near' ? 'FUT (curr)' : 'FUT') : `${k2 === 'half' ? '½-prem' : k2 === 'double' ? '2×-prem ITM' : k2} ${ty}${e === 'm' ? ' (M)' : e === 'n' ? ' (next)' : ''}`;
             return `<span class="${t === 'BUY' ? 'st-b' : 'st-s'}">${(x || 1) > 1 ? x + '× ' : ''}${t === 'BUY' ? 'B' : 'S'} ${what}</span>`;
         }).join('');
     }
@@ -303,17 +318,17 @@
                     out.push({ txn, symbol: f.symbol, token: f.token, strike: null, lots, ltp: f.ltp }); continue;
                 }
                 const ch = e === 'm' ? chM : e === 'n' ? chN : chW;
-                if (k === 'half') {
-                    // ratio leg: OTM strike whose premium is closest to half the ATM premium
-                    const atmLeg = pick(ch, a, ty);
-                    const otm = ch.strikes.filter(s => (ty === 'CE' ? s > a : s < a) && ch.symbols[`${s}${ty}`])
+                if (k === 'half' || k === 'double') {
+                    // ratio leg: half = OTM strike at ~½ the ATM premium · double = ITM strike at ~2× the ATM premium
+                    const atmLeg = pick(ch, a, ty), so = (ty === 'CE') === (k === 'half'), fct = k === 'half' ? 0.5 : 2;
+                    const otm = ch.strikes.filter(s => (so ? s > a : s < a) && ch.symbols[`${s}${ty}`])
                         .sort((x, y) => Math.abs(x - a) - Math.abs(y - a)).slice(0, 40);
                     const q = await post('quote', { symbols: [atmLeg.symbol, ...otm.map(s => ch.symbols[`${s}${ty}`])] });
                     const atmPx = (q.legs[atmLeg.symbol] || {}).ltp;
                     if (!atmPx) throw new Error('no ATM price');
                     const best = otm.map(s => ({ s, px: (q.legs[ch.symbols[`${s}${ty}`]] || {}).ltp }))
-                        .filter(o => o.px > 0).reduce((b, o) => !b || Math.abs(o.px - atmPx / 2) < Math.abs(b.px - atmPx / 2) ? o : b, null);
-                    if (!best) throw new Error('no OTM prices');
+                        .filter(o => o.px > 0).reduce((b, o) => !b || Math.abs(o.px - atmPx * fct) < Math.abs(b.px - atmPx * fct) ? o : b, null);
+                    if (!best) throw new Error(`no ${k === 'half' ? 'OTM' : 'ITM'} prices`);
                     out.push({ txn, ...pick(ch, best.s, ty), lots: lots * (mult || 1), ltp: best.px });
                     continue;
                 }

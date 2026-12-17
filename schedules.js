@@ -852,8 +852,8 @@
             <span class="st-dir st-dir-${st.dir}">${DIR[st.dir]}</span><span class="sc-pick-ch">Change ▾</span>` : 'Choose a strategy';
         $('scDesc').textContent = st.sub || '';
         const uses = (st.uses || []).filter(f => f !== 'sk');
-        $('scParams').innerHTML = uses.length ? uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[S.index]}" min="${STEP[S.index]}"
-            value="${S.params[f] || DEFP[S.index][f]}" data-f="${f}" style="width:90px">`).join('') : '';
+        $('scParams').innerHTML = uses.length ? uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[S.index]}" ${['rbuy', 'rsell'].includes(f) ? '' : `min="${STEP[S.index]}"`}
+            value="${S.params[f] ?? DEFP[S.index][f]}" data-f="${f}" style="width:90px">`).join('') : '';
         $('scParams').querySelectorAll('input').forEach(i => i.onchange = () => { S.params[i.dataset.f] = Math.round(+i.value / STEP[S.index]) * STEP[S.index]; preview(); });
         preview();
     }

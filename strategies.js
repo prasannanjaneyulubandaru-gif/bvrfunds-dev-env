@@ -181,7 +181,8 @@
     function saveParam(k, field, v) {
         if (field === 'sk') { SK[`${inst()}_${k}`] = Math.round((+v || 0) / step()) * step() || 0; render(); return; }
         const p = params(k);
-        p[field] = Math.max(field === 'rbuy' ? 0 : step(), Math.round((+v || 0) / step()) * step());
+        p[field] = ['rbuy', 'rsell'].includes(field) ? Math.round((+v || 0) / step()) * step()      // rockets: 0 = ATM, negative = the other side
+            : Math.max(step(), Math.round((+v || 0) / step()) * step());
         try { localStorage.setItem(`bvr_strat2_${inst()}_${k}`, JSON.stringify(p)); } catch (e) { /* */ }
         savePref('strat_params', allParams());
         render();
@@ -234,7 +235,7 @@
                         <button class="st-rm" title="Remove from panel (stays in the pool)" onclick="event.stopPropagation();stUnpin('${k}')">✕</button></div>
                     <div class="st-tagrow"><span class="st-tag">${s.tag}</span>
                     ${(s.uses || []).length ? `<span class="st-opts" onclick="event.stopPropagation()">${s.uses.map(f =>
-                        `<label>${LBL[f](k)}<input type="number" step="${step()}" min="${f === 'rbuy' ? 0 : step()}" value="${params(k)[f]}"
+                        `<label>${LBL[f](k)}<input type="number" step="${step()}" ${['rbuy', 'rsell'].includes(f) ? '' : `min="${step()}"`} value="${params(k)[f]}"
                             onchange="stSetParam('${k}','${f}',this.value)"></label>`).join('')}</span>` : ''}</div>
                     <div class="st-sub">${s.sub}</div>
                     <div class="st-legs">${preview(k)}</div>

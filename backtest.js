@@ -69,7 +69,7 @@
         if (!st) return;
         $('btStrat').innerHTML = `<b>${esc(st.name)}</b> <span class="st-dir st-dir-${st.dir}">${DIR[st.dir]}</span><span class="sc-pick-ch">Change ▾</span>`;
         const uses = (st.uses || []).filter(f => f !== 'sk');
-        $('btParams').innerHTML = uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[B.index]}" value="${B.params[f] || DEFP[B.index][f]}" data-f="${f}" style="width:80px">`).join('');
+        $('btParams').innerHTML = uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[B.index]}" value="${B.params[f] ?? DEFP[B.index][f]}" data-f="${f}" style="width:80px">`).join('');
         $('btParams').querySelectorAll('input').forEach(i => i.onchange = () => { B.params[i.dataset.f] = +i.value; });
     }
     function relLegs() {

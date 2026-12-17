@@ -206,6 +206,7 @@
         <div class="sc-card sc-mt scStratBox" style="display:none">
             <div class="sc-row"><span class="sc-sec0 m-0">🧪 Backtest this strategy on</span><input id="sbDate" type="date">
                 <label>enter at</label><input id="sbAt" type="time" min="09:15" max="15:29" value="09:20">
+                <label>expiry</label><select id="sbExpRule"><option value="nearx">nearest weekly — next weekly on expiry day</option><option value="near">nearest weekly</option><option value="next">next weekly</option><option value="pick">the expiry picked above</option></select>
                 <button id="sbGo" class="sc-sim" type="button">Run backtest</button>
                 <span class="text-xs text-gray-400">uses the strategy, expiry, lots and the Exit rules above, minute by minute · nothing is placed</span></div>
             <div class="sc-row"><span class="sc-sec0 m-0">📅 Range</span><label>from</label><input id="sbFrom" type="date"><label>to</label><input id="sbTo" type="date">
@@ -319,64 +320,65 @@
         if ($('scExPLoOn').checked && $('scExPLo').value !== '') x.pnl_lo = +$('scExPLo').value;
         return x;
     }
-    function sbBe(legs, spot) {       // expiry breakevens nearest below / above spot
-        const pay = S2 => legs.reduce((a, l) => a + l.sgn * l.qty * ((l.type === 'FUT' ? S2 : l.type === 'CE' ? Math.max(S2 - l.strike, 0) : Math.max(l.strike - S2, 0)) - l.price), 0);
-        let lo = null, hi = null, p0 = pay(spot);
-        for (let i = 1, p = p0; i < spot * 0.15; i++) { const c = pay(spot - i); if ((c > 0) !== (p > 0)) { lo = spot - i; break; } p = c; }
-        for (let i = 1, p = p0; i < spot * 0.15; i++) { const c = pay(spot + i); if ((c > 0) !== (p > 0)) { hi = spot + i; break; } p = c; }
-        return [lo, hi];
-    }
+    // one run = the backend replay (📦 archive for expired contracts, else Kite) with mode 'rules'
     async function sbOne(f, x, date, at) {
-        const r = await call('lab/bt/resolve', 'POST', { index: f.index, expiry: f.expiry, at: `${date}T${at}`, legs: f.legs });
-        if (!r.success) throw new Error(r.error);
-        const d = await call('lab/bt/data', 'POST', { index: f.index, at: r.at, legs: r.legs });
+        const d = await call('schedules/wing-backtest', 'POST', { index: f.index, expiry: f.expiry, lots: f.lots, legs: f.legs, day: date, at,
+            exit: x.at || '15:29', exp_rule: $('sbExpRule').value === 'pick' ? null : $('sbExpRule').value, harvest: { mode: 'rules', rules: x } });
         if (!d.success) throw new Error(d.error);
-        const legs = r.legs.map(l => ({ ...l, sgn: l.side === 'BUY' ? 1 : -1, qty: l.lot_size * (l.lots || 1) * f.lots }));
-        if (legs.some(l => l.price == null)) throw new Error('no entry price for a leg');
-        const be = x.range === 'breakeven' ? sbBe(legs, r.spot) : null;
-        let best = -1e12, worst = 1e12, out = null, pnl = 0, i = 0;
-        for (; i < d.times.length; i++) {
-            const t = d.times[i]; if (t.slice(0, 10) !== r.at.slice(0, 10) || t.slice(11, 16) > '15:29') break;
-            const sp = d.spot[i];
-            pnl = legs.reduce((a, l, j) => a + l.sgn * l.qty * ((d.prices[j][i] ?? l.price) - l.price), 0);
-            best = Math.max(best, pnl); worst = Math.min(worst, pnl);
-            const hm = t.slice(11, 16);
-            const why = x.at && hm >= x.at ? `time ${x.at}`
-                : x.pnl_hi != null && pnl >= x.pnl_hi ? `P&L ≥ ₹${x.pnl_hi}` : x.pnl_lo != null && pnl <= x.pnl_lo ? `P&L ≤ ₹${x.pnl_lo}`
-                : x.range === 'points' && sp != null && ((x.down && sp < r.spot - x.down) || (x.up && sp > r.spot + x.up)) ? `${f.index} ${sp.toFixed(0)} outside ±pts`
-                : x.range === 'custom' && sp != null && ((x.low && sp < x.low) || (x.high && sp > x.high)) ? `${f.index} ${sp.toFixed(0)} outside range`
-                : x.range === 'breakeven' && sp != null && ((be[0] && sp < be[0]) || (be[1] && sp > be[1])) ? `${f.index} ${sp.toFixed(0)} outside BE` : null;
-            if (why) { out = { t: hm, why }; break; }
-        }
-        if (!out) out = { t: (d.times[Math.max(0, i - 1)] || '').slice(11, 16), why: 'day end (15:29)' };
-        return { date, at: r.at.slice(11, 16), spot: r.spot, atm: r.atm, exitAt: out.t, why: out.why, pnl, best, worst };
+        const e = [...d.events].reverse().find(v => /🏁/.test(v.msg));
+        return { date, at, d, why: e ? e.msg.replace(/^🏁\s*/, '').replace(/ · P&L.*$/, '') : (x.at ? `time ${x.at}` : 'day end (15:29)') };
     }
+    const SB = { on: false, stop: false };
     async function sbRun(range) {
-        const f = form(), x = sbExit();
+        if (SB.on) { SB.stop = true; return; }
+        const f = form(), x = sbExit(), today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10), rule = $('sbExpRule').value;
         if (!f.legs.length) { $('sbMsg').textContent = 'Pick a strategy first'; return; }
         let runs = [];
         if (!range) runs = [[$('sbDate').value, $('sbAt').value]];
         else {
-            const times = $('sbTimes').value.split(/[\s,]+/).filter(t => /^\d{1,2}:\d{2}$/.test(t)).map(t => t.padStart(5, '0'));
-            for (let d = new Date($('sbFrom').value + 'T12:00:00Z'); d <= new Date($('sbTo').value + 'T12:00:00Z'); d = new Date(+d + 86400000)) {
+            const times = [...new Set($('sbTimes').value.split(/[\s,]+/).filter(t => /^\d{1,2}:\d{2}$/.test(t)).map(t => t.padStart(5, '0')))].sort();
+            let a = $('sbFrom').value, z = $('sbTo').value; if (a > z) [a, z] = [z, a];
+            for (let d = new Date(a + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= z; d = new Date(+d + 86400000)) {
                 const ds = d.toISOString().slice(0, 10);
-                if (d.getUTCDay() % 6 === 0 || ds > f.expiry) continue;
+                if (d.getUTCDay() % 6 === 0 || ds > today || (rule === 'pick' && ds > f.expiry)) continue;
                 times.forEach(t => runs.push([ds, t]));
             }
         }
-        if (!runs.length) { $('sbMsg').textContent = 'No weekdays in that range up to the expiry'; return; }
-        const rows = [], rs = v => `<span class="${v < 0 ? 'text-red-400' : 'text-green-400'}">${v > 0 ? '+' : ''}₹${Math.round(v).toLocaleString('en-IN')}</span>`;
+        if (!runs.length) { $('sbMsg').textContent = 'No weekdays in that range (on or before today / the expiry)'; return; }
+        const rows = [];
+        SB.on = true; SB.stop = false; $('sbRGo').textContent = '■ Stop';
         for (const [k, [date, at]] of runs.entries()) {
-            $('sbMsg').textContent = `Running ${k + 1} / ${runs.length}…`;
+            if (SB.stop) break;
+            $('sbMsg').textContent = `running ${k + 1} of ${runs.length} · ${date} ${at}…`;
             try { rows.push(await sbOne(f, x, date, at)); } catch (e) { rows.push({ date, at, err: e.message }); }
+            sbDraw(f, rows, runs.length);
         }
-        const ok = rows.filter(r => !r.err), tot = ok.reduce((a, r) => a + r.pnl, 0), wins = ok.filter(r => r.pnl > 0).length;
-        $('sbMsg').textContent = `${ok.length} run(s)${rows.length - ok.length ? `, ${rows.length - ok.length} skipped` : ''}`;
-        $('sbOut').innerHTML = `<div class="sc-res" style="margin-top:8px">${f.name} · ${f.index} ${f.expiry} · ${f.lots} lot · total ${rs(tot)} · ${wins}/${ok.length} profitable${ok.length ? ` · avg ${rs(tot / ok.length)}` : ''}</div>
-            <table class="bt-mtable" style="width:100%;font-size:12px;margin-top:6px"><tr><th align="left">Day</th><th>Entry</th><th>Spot · ATM</th><th>Exit</th><th align="left">Why</th><th>Best</th><th>Worst</th><th>P&amp;L</th></tr>
-            ${rows.map(r => r.err ? `<tr><td>${r.date}</td><td>${r.at}</td><td colspan="6" class="text-gray-500">${esc(r.err)}</td></tr>`
-                : `<tr><td>${r.date}</td><td align="center">${r.at}</td><td align="center">${r.spot.toFixed(0)} · ${r.atm}</td><td align="center">${r.exitAt}</td><td>${esc(r.why)}</td><td align="right">${rs(r.best)}</td><td align="right">${rs(r.worst)}</td><td align="right"><b>${rs(r.pnl)}</b></td></tr>`).join('')}</table>
-            <div class="text-xs text-gray-500" style="margin-top:4px">Minute closes from Kite (live contracts only — expired weeklies can't be replayed). Fills at the minute close, no slippage or charges.</div>`;
+        SB.on = false; $('sbRGo').textContent = 'Run backtest range';
+        $('sbMsg').textContent = `${rows.length} run(s) done${SB.stop ? ' (stopped)' : ''}`;
+    }
+    function sbDraw(f, rows, total) {
+        const rs = v => v == null ? '—' : `<span class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</span>`;
+        const ok = rows.filter(r => r.d), ds = ok.map(r => r.d), sum = ds.reduce((a, d) => a + d.final, 0);
+        const W2 = [['result', d => d.final], ['best', d => d.max]];
+        const wr = (v, fn) => v.length ? Math.round(v.filter(d => fn(d) > 0).length / v.length * 100) : 0;
+        const byTime = {}; ok.forEach(r => { (byTime[r.at] = byTime[r.at] || []).push(r.d); });
+        $('sbOut').innerHTML = `<div class="sc-res sc-mt">${esc(f.name)} · ${f.index} · ${f.lots} lot</div>
+            <div class="lb-cards sc-mt">
+                <div class="sc-card"><div class="lb-k">Total · ${ok.length} run(s)</div><div class="lb-v">${rs(sum)}</div><div class="lb-s">avg ${rs(ok.length ? sum / ok.length : 0)} per run${rows.length < total ? ` · ${total - rows.length} to go` : ''}</div></div>
+                ${W2.map(([l, fn]) => { const up = ds.filter(d => fn(d) > 0).length; return `<div class="sc-card"><div class="lb-k">Win rate · ${l}</div><div class="lb-v">${wr(ds, fn)}%</div><div class="lb-s">${up} up · ${ds.length - up} down</div></div>`; }).join('')}
+                <div class="sc-card"><div class="lb-k">Best run</div><div class="lb-v">${rs(ds.length ? Math.max(...ds.map(d => d.final)) : null)}</div></div>
+                <div class="sc-card"><div class="lb-k">Worst run</div><div class="lb-v">${rs(ds.length ? Math.min(...ds.map(d => d.final)) : null)}</div></div>
+            </div>
+            ${Object.keys(byTime).length > 1 ? `<div class="sc-card sc-mt bt-mtable"><div class="sc-title">By time of day</div><table><tr><th>Time</th><th>Runs</th><th>Total</th><th>Avg</th>${W2.map(([l]) => `<th>Win · ${l}</th>`).join('')}</tr>
+                ${Object.keys(byTime).sort().map(t => { const v = byTime[t], s2 = v.reduce((a, d) => a + d.final, 0);
+                    return `<tr><td>${t}</td><td>${v.length}</td><td>${rs(s2)}</td><td>${rs(s2 / v.length)}</td>${W2.map(([, fn]) => `<td>${wr(v, fn)}%</td>`).join('')}</tr>`; }).join('')}</table></div>` : ''}
+            <div class="sc-card sc-mt bt-mtable"><table>
+                <tr><th>Day</th><th>Time</th><th>${f.index} at entry</th><th>ATM</th><th>Result</th><th>Best</th><th>Worst</th><th>Legs</th><th>Ended by</th></tr>
+                ${rows.map(r => r.err ? `<tr><td>${dayTxt(r.date)}</td><td>${r.at}</td><td colspan="7" class="text-gray-500">${esc(r.err)}</td></tr>`
+                    : `<tr><td>${dayTxt(r.date)}</td><td>${r.d.at.slice(11, 16)}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm} <span class="text-xs text-gray-500">${(r.d.expiry || '').slice(5)}${r.d.source === 'archive' ? ' 📦' : ''}</span></td>
+                        <td><b>${rs(r.d.final)}</b></td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td><td>${r.d.legs.length}</td><td class="text-gray-400">${esc(r.why)}</td></tr>`).join('')}
+            </table></div>
+            <div class="text-xs text-gray-500" style="margin-top:4px">📦 = replayed from the saved archive (expired contracts too); otherwise Kite minute data (live contracts only). Fills at the minute close, no slippage or charges.</div>`;
     }
     window.scMode = v => {
         const st = v === 'strategy';

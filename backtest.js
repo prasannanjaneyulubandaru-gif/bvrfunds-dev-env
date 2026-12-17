@@ -7,7 +7,8 @@
         headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
     const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
     const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 1500, in: 100, out: 300 } };
-    const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM' };
+    Object.values(DEFP).forEach(d => { d.rbuy = 0; d.rsell = d.in * 4; });   // rockets: buy at ATM, sell 4 ITM steps
+    const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM', rbuy: 'Buy OTM', rsell: 'Sell ITM' };
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
     const B = { index: 'NIFTY', key: null, params: {}, legs: [], data: null, i: 0, exits: {} };
     const pool = () => window.STRAT_POOL || {};
@@ -53,7 +54,7 @@
         <div id="btOut"></div>`;
         $('btIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$('btIdx').children].forEach(x => x.classList.toggle('on', x === b)); B.index = b.dataset.v; B.params = {}; params(); expiries(); };
-        window.bvrStockSel && window.bvrStockSel('btIdx', (v, g) => { STEP[v] = g; DEFP[v] = { in: g, out: 2 * g, wing: 4 * g, hedge: 8 * g };
+        window.bvrStockSel && window.bvrStockSel('btIdx', (v, g) => { STEP[v] = g; DEFP[v] = { in: g, out: 2 * g, wing: 4 * g, hedge: 8 * g, rbuy: 0, rsell: 4 * g };
             B.index = v; B.params = {}; params(); expiries(); });
         $('btStrat').onclick = picker;
         $('btResolve').onclick = resolve;

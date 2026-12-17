@@ -403,13 +403,17 @@
                 .map(([v, c, l]) => { const yv = Y(v); return yv > 4 && yv < H2 - 22 ? `<line x1="${pl}" x2="${W - pr}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-dasharray="4 4" opacity=".55"/><text x="${pl + 4}" y="${yv - 3}" font-size="10" fill="${c}">${l} ₹${v}</text>` : ''; }).join('');
             const end = `<circle cx="${X(n - 1)}" cy="${Y(P[n - 1])}" r="5" fill="#ef4444"><title>${esc(r.why)}</title></circle>`;
             chart = `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Net P&amp;L (left)</span><span><i style="background:#22d3ee"></i>CE P&amp;L</span><span><i style="background:#f472b6"></i>PE P&amp;L</span><span><i style="background:#f59e0b"></i>${f.index} (right)</span><span><i style="background:#ef4444"></i>exit</span></div>
-                <div class="lb-wrap"><svg viewBox="0 0 ${W} ${H2}" class="lb-svg" preserveAspectRatio="none">${ticks}
+                <div class="lb-wrap" id="sbC" style="position:relative" onmousemove="sbHover(event)" onmouseleave="sbHover(null)" ontouchmove="sbHover(event)">
+                <div id="sbTip" style="display:none;position:absolute;top:6px;pointer-events:none;background:#0b1424;border:1px solid #1f3a4d;border-radius:8px;padding:6px 10px;font-family:monospace;font-size:12px;white-space:nowrap;z-index:2"></div>
+                <div id="sbLine" style="display:none;position:absolute;top:0;bottom:0;width:1px;background:rgba(148,163,184,.6);pointer-events:none"></div>
+                <svg viewBox="0 0 ${W} ${H2}" class="lb-svg" preserveAspectRatio="none">${ticks}
                 <line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="currentColor" opacity=".3"/>${lv}
                 <path d="${path(S2, YS)}" fill="none" stroke="#f59e0b" stroke-width="1.1" opacity=".6"/>
                 <path d="${path(CE, Y)}" fill="none" stroke="#22d3ee" stroke-width="1.3" opacity=".9"/>
                 <path d="${path(PE, Y)}" fill="none" stroke="#f472b6" stroke-width="1.3" opacity=".9"/>
                 <path d="${path(P, Y)}" fill="none" stroke="#14b8a6" stroke-width="2.2"/>${end}${hrs}</svg></div>`;
         }
+        SB.ser = ser; SB.geo = { W: 1000, pl: 64, pr: 56 }; SB.idx = f.index;
         $('sbOut').innerHTML = `${single ? '' : '<div class="sc-row"><button class="sc-sim" type="button" onclick="sbBack()">← back to the range table</button></div>'}
             <div class="sc-res sc-mt">${dayTxt(d.day)} · entry ${d.at.slice(11, 16)} at ${f.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}, expiry ${d.expiry}${d.source === 'archive' ? ', 📦 archive' : ''}) · ended by ${esc(r.why)}</div>
             <div class="lb-cards sc-mt">
@@ -423,6 +427,20 @@
                     return `<tr><td>${l.side === 'SELL' ? 'S' : 'B'} ${esc(l.symbol)}</td><td>${l.qty}</td><td>${(+l.entry).toFixed(2)}</td><td>${ex != null ? (+ex).toFixed(2) : '—'}</td><td>${ex != null ? rs(sg * (ex - l.entry) * l.qty) : '—'}</td></tr>`; }).join('')}</table></div>
             <div class="sc-card sc-mt"><div class="sc-title">What happened</div>${(d.events || []).map(e => `<div class="text-xs"><span class="text-gray-500">${e.t.slice(0, 5)}</span> ${esc(e.msg)}</div>`).join('')}</div>`;
         if (!single) $('sbOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    window.sbHover = e => {
+        const box = $('sbC'), tip = $('sbTip'), ln = $('sbLine'), ser = SB.ser || [];
+        if (!box || !tip) return;
+        if (!e || !ser.length) { tip.style.display = ln.style.display = 'none'; return; }
+        const pt = e.touches && e.touches[0] ? e.touches[0] : e, rc = box.getBoundingClientRect(), g = SB.geo;
+        const sx = (pt.clientX - rc.left) / rc.width * g.W;                 // svg x (stretched to the box width)
+        const k = Math.round((sx - g.pl) / (g.W - g.pl - g.pr) * (ser.length - 1));
+        if (k < 0 || k >= ser.length) { tip.style.display = ln.style.display = 'none'; return; }
+        const x = ser[k], px = (g.pl + (g.W - g.pl - g.pr) * k / Math.max(1, ser.length - 1)) / g.W * rc.width;
+        const rv = v => v == null ? '—' : `<b style="color:${v >= 0 ? '#4ade80' : '#f87171'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
+        tip.innerHTML = `<b>${x[0]}</b><br>Net P&amp;L ${rv(x[1])}<br>CE ${rv(x[3])} · PE ${rv(x[4])}<br>${SB.idx} ${x[2] != null ? (+x[2]).toFixed(1) : '—'}`;
+        ln.style.left = px + 'px'; ln.style.display = 'block'; tip.style.display = 'block';
+        tip.style.left = (px + tip.offsetWidth + 16 > rc.width ? px - tip.offsetWidth - 10 : px + 10) + 'px';
     };
     window.sbBack = () => sbDraw(SB.f, SB.rows || [], SB.total || (SB.rows || []).length);
     window.scMode = v => {

@@ -38,7 +38,7 @@
         box.innerHTML = `
         <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
-        <div class="sc-row sc-mt">${seg('scMode', [['strategy', '🧩 Strategy'], ['candle', '🕯️ Candle harvest'], ['hybrid', '🪽 Wing harvest'], ['short', '🔻 Option selling']], 'candle')}</div>
+        <div class="sc-row sc-mt">${seg('scMode', [['strategy', '🧩 Strategy'], ['short', '🔻 Option selling']], 'strategy')}</div>
         <div class="sc-card sc-mt sc-hvcard" id="hvCardBox">
             <div class="sc-row" style="display:none">${seg('hvKind', [['candle', '🕯️ Candle harvest'], ['hybrid', '🪽 Wing harvest'], ['short', '🔻 Option selling']], 'candle')}</div>
             <div class="sc-row"><span id="hvTitle" class="sc-sec0 m-0">🪽 Wing harvest</span>
@@ -238,7 +238,7 @@
                 : 'no days archived yet — saved every weekday after 15:40'; }).catch(() => {});
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v)); clickSeg('hvKind', 'candle');
-        segClick('scMode', v => scMode(v));
+        segClick('scMode', v => scMode(v)); scMode('strategy');
         ['hvAt', 'hvTimes', 'hvBtAt', 'hvBrTimes'].forEach(id => $(id).addEventListener('blur', () => { if (isCandle()) cFix(id); }));
         segClick('hvSrc', v => { const pos = v === 'pos';
             ['hvNewRow', 'hvPv'].forEach(id => $(id).classList.toggle('hidden', pos));

@@ -39,6 +39,13 @@
         ladder_pair: { uses: ['in', 'out'], name: 'Bear Put Ladder + Bull Call Ladder', dir: 'move', cat: 'Spreads', tag: 'either way · options only',
             sub: 'Both ladders in one click (no futures): profits on a big move either side, loss capped at the two debits — the options-only version of both Shield + Fly trades together',
             legs: (a, p) => [['BUY', 'PE', a + p.in], ['BUY', 'PE', a - p.out], ['BUY', 'CE', a - p.in], ['BUY', 'CE', a + p.out], ['SELL', 'PE', a], ['SELL', 'CE', a]] },
+        call_rocket: { name: 'Call Rocket 1×2', dir: 'up', cat: 'Ratio spreads', tag: 'breakout · no downside risk', sub: 'Sell 1 ATM call, buy 2 OTM calls at ~half its premium',
+            legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
+        put_rocket: { name: 'Put Rocket 1×2', dir: 'down', cat: 'Ratio spreads', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
+            legs: a => [['BUY', 'PE', 'half', 2], ['SELL', 'PE', a]] },
+        rocket_pair: { name: 'Call Rocket + Put Rocket', dir: 'move', cat: 'Ratio spreads', tag: 'either way · options only',
+            sub: 'Both rockets in one click: sell 1 ATM call + 1 ATM put, buy 2 OTM calls + 2 OTM puts at ~half the ATM premium each — gains on a big move either side, worst near the OTM strikes',
+            legs: a => [['BUY', 'CE', 'half', 2], ['BUY', 'PE', 'half', 2], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         bear_shield_bwb: { uses: ['in', 'out'], name: 'Bear Shield + Put Fly', dir: 'down', cat: 'Futures', tag: '⚠️ involves a future · expensive (≈ ₹1.4 L margin)',
             sub: 'INVOLVES A FUTURE — margin is far higher. Bear Shield (sell future + buy ATM call) plus a put fly: sell 2 ATM puts, buy 1 ITM + 1 OTM put. Same expiry payoff as Bear Put Ladder, which needs only the premium',
             legs: (a, p) => [['BUY', 'CE', a], ['BUY', 'PE', a + p.in], ['BUY', 'PE', a - p.out], ['SELL', 'FUT'], ['SELL', 'PE', a, 2]] },
@@ -69,10 +76,6 @@
             legs: (a, p) => [['BUY', 'PE', a - p.hedge], ['SELL', 'PE', a]] },
         bear_call: { uses: ['hedge'], name: 'Bear Call Spread', dir: 'down', cat: 'Vertical spreads', tag: 'credit · capped loss', sub: 'Sell ATM call, buy a higher call as hedge — profits if the market holds or falls',
             legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['SELL', 'CE', a]] },
-        call_rocket: { name: 'Call Rocket 1×2', dir: 'up', cat: 'Ratio spreads', tag: 'breakout · no downside risk', sub: 'Sell 1 ATM call, buy 2 OTM calls at ~half its premium',
-            legs: a => [['BUY', 'CE', 'half', 2], ['SELL', 'CE', a]] },
-        put_rocket: { name: 'Put Rocket 1×2', dir: 'down', cat: 'Ratio spreads', tag: 'crash · no upside risk', sub: 'Sell 1 ATM put, buy 2 OTM puts at ~half its premium',
-            legs: a => [['BUY', 'PE', 'half', 2], ['SELL', 'PE', a]] },
         bull_call: { uses: ['hedge'], name: 'Bull Call Spread', dir: 'up', cat: 'Vertical spreads', tag: 'debit · capped both ways', sub: 'Buy ATM call, sell a higher call to cut the cost',
             legs: (a, p) => [['BUY', 'CE', a], ['SELL', 'CE', a + p.hedge]] },
         bear_put: { uses: ['hedge'], name: 'Bear Put Spread', dir: 'down', cat: 'Vertical spreads', tag: 'debit · capped both ways', sub: 'Buy ATM put, sell a lower put to cut the cost',
@@ -106,11 +109,18 @@
     };
     // What the panel shows (kept in this browser until you change it)
     const PANEL_KEY = 'bvr_strat_panel';
-    const DEFAULT_PANEL = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder', 'straddle_calendar', 'bull_collar', 'bear_collar', 'bull_shield', 'bear_shield',
-        'short_straddle', 'short_strangle', 'bull_put', 'bear_call', 'call_rocket', 'put_rocket'];
+    const DEFAULT_PANEL = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder', 'call_rocket', 'put_rocket', 'rocket_pair', 'straddle_calendar', 'bull_collar', 'bear_collar', 'bull_shield', 'bear_shield',
+        'short_straddle', 'short_strangle', 'bull_put', 'bear_call'];
     function panel() {
         try { const v = JSON.parse(localStorage.getItem(PANEL_KEY));
             if (Array.isArray(v)) {
+                if (!localStorage.getItem('bvr_rockets_pinned')) {     // one time: rockets right after the ladders
+                    localStorage.setItem('bvr_rockets_pinned', '1');
+                    const R = ['call_rocket', 'put_rocket', 'rocket_pair'], rest = v.filter(k => !R.includes(k));
+                    const at = Math.max(...['ladder_pair', 'bear_put_ladder', 'bull_call_ladder'].map(k => rest.indexOf(k))) + 1;
+                    const nv = rest.slice(0, at).concat(R, rest.slice(at));
+                    localStorage.setItem(PANEL_KEY, JSON.stringify(nv)); savePref('strat_panel', nv); return nv.filter(k => STRATS[k]);
+                }
                 if (!localStorage.getItem('bvr_ladders_pinned')) {      // one time: put the new options-only ladders on the panel
                     localStorage.setItem('bvr_ladders_pinned', '1');
                     const add = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder'].filter(k => !v.includes(k));

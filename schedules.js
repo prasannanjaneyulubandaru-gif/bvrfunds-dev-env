@@ -218,8 +218,8 @@
         </div>
         <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>`;
 
-        const segClick = (id, fn) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
-            [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); };
+        const segClick = (id, fn) => { $(id)._fn = fn; $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
+            [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
         $('scStrat').onclick = picker;
         segClick('scIdx', v => { S.index = v; document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); S.params = {}; paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price'); });
@@ -253,6 +253,10 @@
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v)); clickSeg('hvKind', 'candle');
         segClick('scMode', v => scMode(v)); scMode('strategy');
+        // NIFTY 50 stock F&O: Stocks ▾ after the index buttons (strike gap from the server; distances in strikes)
+        const stk = (v, g) => { STEP[v] = g; DEFP[v] = { in: g, out: 2 * g, wing: 4 * g, hedge: 8 * g, rbuy: 0, rsell: 4 * g }; };
+        window.bvrStockSel && window.bvrStockSel('scIdx', (v, g) => { stk(v, g); $('scIdx')._fn(v); });
+        window.bvrStockSel && window.bvrStockSel('hvIdx', (v, g) => { stk(v, g); $('hvIdx')._fn(v); });
         segClick('scPaper', () => {});
         $('sbGo').onclick = () => sbRun(false); $('sbRGo').onclick = () => sbRun(true);
         { const d = new Date(Date.now() - 86400000 + 5.5 * 3600000).toISOString().slice(0, 10);

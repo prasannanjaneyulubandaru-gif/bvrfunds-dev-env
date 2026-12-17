@@ -336,7 +336,7 @@
         let runs = [];
         if (!range) runs = [[$('sbDate').value, $('sbAt').value]];
         else {
-            const times = [...new Set($('sbTimes').value.split(/[\s,]+/).filter(t => /^\d{1,2}:\d{2}$/.test(t)).map(t => t.padStart(5, '0')))].sort();
+            const times = [...new Set($('sbTimes').value.split(/[\s,]+/).filter(t => /^\d{1,2}:\d{2}(:\d{2})?$/.test(t)).map(t => t.padStart(t.length > 5 ? 8 : 5, '0')))].sort();
             let a = $('sbFrom').value, z = $('sbTo').value; if (a > z) [a, z] = [z, a];
             for (let d = new Date(a + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= z; d = new Date(+d + 86400000)) {
                 const ds = d.toISOString().slice(0, 10);
@@ -344,7 +344,7 @@
                 times.forEach(t => runs.push([ds, t]));
             }
         }
-        if (!runs.length) { $('sbMsg').textContent = 'No weekdays in that range (on or before today / the expiry)'; return; }
+        if (!runs.length) { $('sbMsg').textContent = range && !$('sbTimes').value.trim() ? 'Add at least one time, e.g. 09:20' : 'No weekdays in that range (on or before today / the expiry), or no valid times (HH:MM or HH:MM:SS)'; return; }
         const rows = [];
         SB.on = true; SB.stop = false; $('sbRGo').textContent = '■ Stop';
         for (const [k, [date, at]] of runs.entries()) {

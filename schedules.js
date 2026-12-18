@@ -220,9 +220,12 @@
             <div id="sbOut"></div>
         </div>
         <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>
-        <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📝 Paper results</summary>
-            <div class="sc-row"><span class="text-xs text-gray-400" id="prSum"></span><span style="flex:1"></span>
-                <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button><button type="button" class="sc-sim" onclick="prCsv()">⬇ CSV</button></div>
+        <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📊 Results</summary>
+            <div class="sc-row" id="prTabs"></div>
+            <div class="sc-row"><label>From</label><input id="prFrom" type="date" onchange="prDate('f')"><label>To</label><input id="prTo" type="date" onchange="prDate('t')">
+                <button type="button" class="sc-sim" onclick="prAll()">All dates</button><span style="flex:1"></span>
+                <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>
+            <div class="text-xs text-gray-400" id="prSum"></div>
             <div id="prOut" class="text-sm text-gray-400">Loading…</div></details></div>`;
 
         const segClick = (id, fn) => { $(id)._fn = fn; $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
@@ -287,7 +290,7 @@
             hvCapUi(false, true); };
         $('hvPosBox').addEventListener('change', () => hvPosCap());
         hvExpiries();
-        S.key = S.key || Object.keys(pool())[0];
+        S.key = S.key || (pool().short_straddle ? 'short_straddle' : Object.keys(pool())[0]);
         paramsUi();
         loadExpiries();
     }
@@ -960,22 +963,28 @@
         } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
 
-    // ── 📝 Paper results: day → instrument; click an instrument for its leg cards ──
-    let PR = []; const PR_OPEN = new Set();
+    // ── 📊 Results: ⚡ Live / 📝 Paper · day → instrument · leg cards (tap a row to fold) ──
+    let PR = [], PR_MODE = (() => { try { return localStorage.getItem('pr_mode') || 'paper'; } catch (e) { return 'paper'; } })();
+    const PR_SHUT = new Set();
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
         try { const d = await call('schedules/paper-history'); if (!d.success) throw new Error(d.error);
-            PR = d.runs || []; prDraw(d.from);
+            PR = (d.runs || []).map(r => Object.assign(r, { mode: r.mode || 'paper' })); PR.from = d.from; prDraw();
         } catch (e) { o.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
+    window.prMode = m => { PR_MODE = m; try { localStorage.setItem('pr_mode', m); } catch (e) {} prDraw(); };
+    // From after To (or To before From) moves the other one along, so the range never goes empty
+    window.prDate = w => { const f = $('prFrom'), t = $('prTo');
+        if (f.value && t.value && f.value > t.value) { if (w === 'f') t.value = f.value; else f.value = t.value; } prDraw(); };
+    window.prAll = () => { $('prFrom').value = ''; $('prTo').value = ''; prDraw(); };
     const prRs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
-    const prKey = (r, i) => r.id || `${r.day}|${r.name}|${i}`;
-    window.prTog = k => { if (PR_OPEN.has(k)) PR_OPEN.delete(k); else PR_OPEN.add(k); prDraw(); };
+    const prKey = (r, i) => (r.id || `${r.day}|${r.name}|${i}`).replace(/['"\\]/g, '');
+    window.prTog = k => { if (PR_SHUT.has(k)) PR_SHUT.delete(k); else PR_SHUT.add(k); prDraw(); };
     function prCards(r) {
-        if (!r.legs || !r.legs.length) return `<div class="text-xs text-gray-500" style="margin:6px 0 10px">No leg detail for this day (recorded before cards existed) — P&amp;L ${prRs(r.pnl)}${r.why ? ' · ' + esc(r.why) : ''}</div>`;
+        if (!r.legs || !r.legs.length) return `<div class="text-xs text-gray-500" style="margin:6px 0 10px">No leg detail saved for this day — only the total${r.why ? ' · ' + esc(r.why) : ''}</div>`;
         const sg = l => l.side === 'SELL' ? -1 : 1;
-        return `<div class="text-xs text-gray-400" style="margin:6px 0">${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}</div>
-            <div class="hv-cards" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
+        return `<div class="text-xs text-gray-400" style="margin:6px 0">${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}${r.mode === 'live' ? ' · exit prices are the LTP at the exit (your Kite fills may differ slightly)' : ''}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
             const pm = l.exit != null && l.entry ? sg(l) * (l.exit - l.entry) / l.entry * 100 : null;
             const sym = esc(l.symbol.replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
             return `<div class="hv-card hv-done${l.pnl == null ? '' : l.pnl >= 0 ? ' hv-up' : ' hv-dn'}">
@@ -984,27 +993,24 @@
                 <div class="hv-c3">${l.pnl == null ? '—' : prRs(l.pnl)}</div>
                 <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('')}</div>`;
     }
-    window.prDraw = from => {
+    window.prDraw = () => {
         const o = $('prOut'); if (!o) return;
-        if (from) PR.from = from;
-        if (!PR.length) { o.innerHTML = 'No finished paper runs yet.'; $('prSum').textContent = ''; return; }
-        const tot = PR.reduce((a, r) => a + r.pnl, 0), w = PR.filter(r => r.pnl > 0).length;
-        $('prSum').innerHTML = `From ${PR.from || ''} · ${PR.length} run${PR.length > 1 ? 's' : ''} · ${w} won · total ${prRs(tot)}`;
-        const days = {}; PR.forEach((r, i) => (days[r.day] = days[r.day] || []).push([r, i]));
+        const f = $('prFrom').value, t = $('prTo').value, cnt = m => PR.filter(r => r.mode === m).length;
+        $('prTabs').innerHTML = [['live', '⚡ Live'], ['paper', '📝 Paper']].map(([m, l]) =>
+            `<button type="button" class="sc-x ${PR_MODE === m ? 'sc-ed' : ''}" style="flex:1;padding:8px;font-weight:700;${PR_MODE === m ? 'border-color:#14b8a6;background:#134e4a' : ''}" onclick="prMode('${m}')">${l} <small class="text-gray-400">${cnt(m)}</small></button>`).join('');
+        const R = PR.filter(r => r.mode === PR_MODE && (!f || r.day >= f) && (!t || r.day <= t));
+        if (!R.length) { o.innerHTML = `<div class="text-gray-400" style="padding:10px 0">No finished ${PR_MODE} runs${f || t ? ' in these dates' : ' yet'}.</div>`; $('prSum').textContent = ''; return; }
+        const tot = R.reduce((a, r) => a + r.pnl, 0), w = R.filter(r => r.pnl > 0).length;
+        $('prSum').innerHTML = `${f || t ? `${f || PR.from} → ${t || 'today'}` : 'From ' + (PR.from || '')} · ${R.length} run${R.length > 1 ? 's' : ''} · ${w} won · total ${prRs(tot)}`;
+        const days = {}; R.forEach((r, i) => (days[r.day] = days[r.day] || []).push([r, i]));
         o.innerHTML = Object.keys(days).sort().reverse().map(day => {
             const rows = days[day], dt = rows.reduce((a, [r]) => a + r.pnl, 0);
             return `<div style="border-top:1px solid #1f3a4d;padding:10px 0">
                 <div class="sc-row" style="margin:0"><b>${dayTxt(day)}</b><span style="flex:1"></span>${prRs(dt)}</div>
-                ${rows.map(([r, i]) => { const k = prKey(r, i), on = PR_OPEN.has(k);
-                    return `<div onclick="prTog('${esc(k).replace(/'/g, '')}')" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:7px 10px;margin-top:6px;border-radius:8px;background:${on ? '#13213a' : '#0f1b2d'};border:1px solid #1f3a4d">
+                ${rows.map(([r, i]) => { const k = prKey(r, i), on = !PR_SHUT.has(k);
+                    return `<div onclick="prTog('${k}')" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:7px 10px;margin-top:6px;border-radius:8px;background:#0f1b2d;border:1px solid #1f3a4d">
                         <span>${on ? '▾' : '▸'}</span><b>${esc(r.index || '')}</b><span class="text-gray-300">${esc(r.name || '')}</span><span style="flex:1"></span>${prRs(r.pnl)}</div>
                         ${on ? prCards(r) : ''}`; }).join('')}</div>`; }).join('');
-    };
-    window.prCsv = () => {
-        const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const lines = ['day,closed,instrument,strategy,why,leg,side,qty,entry,exit,leg_pnl,run_pnl'];
-        PR.forEach(r => (r.legs.length ? r.legs : [{}]).forEach(l => lines.push([r.day, r.time, r.index, q(r.name), q(r.why), l.symbol || '', l.side || '', l.qty ?? '', l.entry ?? '', l.exit ?? '', l.pnl ?? '', r.pnl].join(','))));
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'paper_results.csv'; a.click();
     };
 
     const OPEN_TL = new Set();

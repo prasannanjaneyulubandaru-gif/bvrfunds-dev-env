@@ -22,7 +22,7 @@
         const seg = document.getElementById(segId); if (!seg || seg.nextElementSibling?.classList.contains('bvr-stock')) return;
         const sel = document.createElement('select'); sel.className = 'bvr-stock'; sel.title = 'NIFTY 50 stock F&O, most liquid first';
         sel.innerHTML = '<option value="">Stocks ▾</option>'; seg.after(sel);
-        window.bvrStocks().then(list => { sel.innerHTML = '<option value="">Stocks ▾</option>' + list.map((x, i) => (i && !x.theta && list[i - 1].theta ? '<option disabled>──────────</option>' : '') + `<option value="${x.symbol}">${x.theta ? '⭐ ' : ''}${x.symbol} · lot ${x.lot}</option>`).join(''); sel._list = list; });
+        window.bvrStocks().then(list => { sel.innerHTML = '<option value="">Stocks ▾</option>' + list.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}</option>`).join(''); sel._list = list; });
         sel.addEventListener('change', () => { if (!sel.value) return; [...seg.children].forEach(b => b.classList.remove('on')); sel.classList.add('on');
             const x = (sel._list || []).find(y => y.symbol === sel.value) || {}; onPick(sel.value, x.gap || 1, x); });
         seg.addEventListener('click', e => { if (e.target.closest('button')) { sel.value = ''; sel.classList.remove('on'); } }, true);

@@ -261,7 +261,9 @@
         hvCapLoad(); repUi('hv');
         fetch(`${API}/api/schedules/archive`).then(r => r.json()).then(d => { const ds = (d.days || []).map(x => x.day);
             $('hvArchTxt').textContent = ds.length ? `📦 archived: ${ds.length} day(s), ${dayTxt(ds[0])} → ${dayTxt(ds[ds.length - 1])} · archived days replay from the saved candles (expired contracts too); other days from Kite (live contracts only)`
-                : 'no days archived yet — saved every weekday after 15:40'; }).catch(() => {});
+                : 'no days archived yet — saved every weekday after 15:40';
+            const sd = Object.entries(d.stocks || {}).filter(([, n]) => n);
+            if (sd.length) $('hvArchTxt').textContent += ` · 📦 stocks: ${sd.length} day(s), ${dayTxt(sd[0][0])} → ${dayTxt(sd[sd.length - 1][0])} (${sd[sd.length - 1][1]} stocks on the latest)`; }).catch(() => {});
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v)); clickSeg('hvKind', 'candle');
         segClick('scMode', v => scMode(v)); scMode('strategy');

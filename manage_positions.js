@@ -240,7 +240,7 @@ function _positionCardHtml(position, idx) {
         </div>`;
     }
     const isLong = position.quantity > 0;
-    const engOk = /^(NIFTY|BANKNIFTY|SENSEX)\d.*(CE|PE|FUT)$/.test(position.tradingsymbol) && ['NFO', 'BFO'].includes(position.exchange);
+    const engOk = /^[A-Z&-]+\d.*(CE|PE|FUT)$/.test(position.tradingsymbol) && ['NFO', 'BFO'].includes(position.exchange);
     const engChk = engOk ? `<input type="checkbox" class="pos-eng-chk" data-sym="${position.tradingsymbol}" title="select for 🌾 Deploy with engine / 🎯 Exit rules"
         ${(positionsState.engSel || new Set()).has(position.tradingsymbol) ? 'checked' : ''} onclick="event.stopPropagation(); _engToggle(this)" style="margin-right:6px;vertical-align:middle">` : '';
     const sideColor = isLong ? 'text-green-600' : 'text-red-600';
@@ -1451,8 +1451,11 @@ setInterval(() => { if (document.getElementById('schedTrailStrip')?.offsetParent
 
 
 // ── 🌾 Deploy with engine on positions you hold: tick two or more option positions ──
+const _undOf = s => (s.match(/^([A-Z&-]+?)\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/) || s.match(/^([A-Z&-]+)/) || [])[1];
+const _engIdxOnly = syms => [...syms].every(s => /^(NIFTY|BANKNIFTY|SENSEX)$/.test(_undOf(s)));
 function _engBar() {
     const sel = positionsState.engSel || new Set();
+    const engDis = sel.size < 2 || !_engIdxOnly(sel);
     let bar = document.getElementById('engBar');
     if (sel.size < 1) { if (bar) bar.remove(); return; }
     if (!bar) {
@@ -1464,7 +1467,7 @@ function _engBar() {
     }
     bar.innerHTML = `<span style="color:#94a3b8;font-size:12px">${sel.size} selected · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}-click or hold to add</span>
         <button onclick="_exOpen()" style="background:#1e3a5f;color:#e2e8f0;font-weight:700;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;cursor:pointer">🎯 Exit rules</button>
-        <button onclick="_engDeploy()" ${sel.size < 2 ? 'disabled title="select two or more option positions"' : ''} style="opacity:${sel.size < 2 ? .45 : 1};background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
+        <button onclick="_engDeploy()" ${engDis ? `disabled title="${sel.size < 2 ? 'select two or more option positions' : 'engine works on NIFTY / BANKNIFTY / SENSEX options only'}"` : ''} style="opacity:${engDis ? .45 : 1};background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
         <button onclick="_engClear()" style="background:none;border:1px solid #1f3a4d;color:#94a3b8;border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
 }
 function _engToggle(el) {
@@ -1491,6 +1494,7 @@ function _engDeploy() {
     const sel = positionsState.engSel || new Set();
     const pos = (positionsState.positions || []).filter(p => sel.has(p.tradingsymbol) && p.quantity);
     if (pos.length < 2) { alert('Select at least two open option positions'); return; }
+    if (!_engIdxOnly(pos.map(p => p.tradingsymbol))) { alert('Deploy with engine works on NIFTY / BANKNIFTY / SENSEX options only — use 🎯 Exit rules for stocks'); return; }
     if (typeof edOpen !== 'function') { alert('Engine module not loaded — refresh the page'); return; }
     edOpen({ positions: pos });
 }
@@ -1503,8 +1507,8 @@ function _exOpen() {
     const sel = positionsState.engSel || new Set();
     const pos = (positionsState.positions || []).filter(p => sel.has(p.tradingsymbol) && p.quantity);
     if (!pos.length) { alert('Select at least one open position'); return; }
-    const idx = (pos[0].tradingsymbol.match(/^(NIFTY|BANKNIFTY|SENSEX)/) || [])[1];
-    if (pos.some(p => !p.tradingsymbol.startsWith(idx) || (idx === 'NIFTY' && p.tradingsymbol.startsWith('NIFTYNXT')))) { alert('Select positions of one index'); return; }
+    const idx = _undOf(pos[0].tradingsymbol);
+    if (!idx || pos.some(p => _undOf(p.tradingsymbol) !== idx)) { alert('Select positions of one underlying'); return; }
     if (new Set(pos.map(p => p.product)).size > 1) { alert('Select positions with one product (all NRML or all MIS)'); return; }
     let m = document.getElementById('exModal'); if (m) m.remove();
     m = document.createElement('div'); m.id = 'exModal';
@@ -1523,6 +1527,8 @@ function _exOpen() {
             <span id="exCus" style="display:none"><input id="exLo" type="number" step="5" placeholder="low" style="${inp};width:95px"> – <input id="exHi" type="number" step="5" placeholder="high" style="${inp};width:95px"></span></div>
         <div style="${row}"><label><input type="checkbox" id="exPHiOn"> If P&amp;L is at or above ₹</label><input id="exPHi" type="number" step="100" value="1000" style="${inp};width:100px">
             <label><input type="checkbox" id="exPLoOn"> at or below ₹</label><input id="exPLo" type="number" step="100" value="-1000" style="${inp};width:100px"></div>
+        <div style="${row}"><label><input type="checkbox" id="exLkOn"> 🔒 Profit lock: once P&amp;L reaches ₹</label><input id="exLkA" type="number" step="100" value="2000" style="${inp};width:100px">
+            <span>exit if it falls back to ₹</span><input id="exLkF" type="number" step="100" value="1000" style="${inp};width:100px"></div>
         <div style="color:#94a3b8;font-size:12px;margin-top:4px">P&amp;L = total of these positions from your average prices (any value, negative or 0 too).</div>
         <div id="exMsg" style="font-size:12px;margin-top:8px"></div>
         <button id="exGoBtn" onclick="_exGo()" style="margin-top:12px;width:100%;background:#2563eb;color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Watch and exit on these rules</button></div>`;
@@ -1546,6 +1552,11 @@ async function _exGo() {
     if (['exPHi', 'exPLo'].some(k => $(k + 'On').checked && $(k).value.trim() === '')) { $('exMsg').innerHTML = '<span style="color:#f87171">Fill in the P&L amount you ticked (0 is allowed)</span>'; return; }
     if ($('exPHiOn').checked) ex.pnl_hi = +$('exPHi').value;
     if ($('exPLoOn').checked) ex.pnl_lo = +$('exPLo').value;
+    if ($('exLkOn').checked) {
+        if ($('exLkA').value.trim() === '' || $('exLkF').value.trim() === '') { $('exMsg').innerHTML = '<span style="color:#f87171">Fill in both profit-lock amounts</span>'; return; }
+        if (+$('exLkF').value >= +$('exLkA').value) { $('exMsg').innerHTML = '<span style="color:#f87171">Profit lock: the exit level must be below the level that arms it</span>'; return; }
+        ex.lock_arm = +$('exLkA').value; ex.lock_floor = +$('exLkF').value;
+    }
     if (positionsState.exDone) return;
     if (!Object.keys(ex).length) { $('exMsg').innerHTML = '<span style="color:#f87171">Tick at least one rule</span>'; return; }
     try {

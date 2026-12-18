@@ -26,6 +26,8 @@
                 <span id="rdCus" style="display:none"><input id="rdLo" type="number" step="5" placeholder="low" style="${inp};width:95px"> – <input id="rdHi" type="number" step="5" placeholder="high" style="${inp};width:95px"></span></div>
             <div style="${row}"><label><input type="checkbox" id="rdPHiOn"> If P&amp;L is at or above ₹</label><input id="rdPHi" type="number" step="100" value="1000" style="${inp};width:100px">
                 <label><input type="checkbox" id="rdPLoOn"> at or below ₹</label><input id="rdPLo" type="number" step="100" value="-1000" style="${inp};width:100px"></div>
+            <div style="${row}"><label><input type="checkbox" id="rdLkOn"> 🔒 Profit lock: once P&amp;L reaches ₹</label><input id="rdLkA" type="number" step="100" value="2000" style="${inp};width:100px">
+                <span>exit if it falls back to ₹</span><input id="rdLkF" type="number" step="100" value="1000" style="${inp};width:100px"></div>
             <div style="color:#94a3b8;font-size:12px;margin-top:4px">P&amp;L = total of the legs it filled (any value, negative or 0 too). No rule ticked = it just deploys.</div>
             <div id="rdMsg" style="font-size:12px;margin-top:8px"></div>
             <button id="rdGo" onclick="rdGo()" style="margin-top:12px;width:100%;background:#2563eb;color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Deploy now with these rules</button></div>`;
@@ -46,8 +48,12 @@
         }
         if ($('rdPHiOn').checked) ex.pnl_hi = +$('rdPHi').value;
         if ($('rdPLoOn').checked) ex.pnl_lo = +$('rdPLo').value;
+        if ($('rdLkOn').checked) {
+            if ($('rdLkA').value.trim() === '' || $('rdLkF').value.trim() === '' || +$('rdLkF').value >= +$('rdLkA').value) { $('rdMsg').innerHTML = '<span style="color:#f87171">Profit lock: fill both amounts, exit level below the arming level</span>'; return; }
+            ex.lock_arm = +$('rdLkA').value; ex.lock_floor = +$('rdLkF').value;
+        }
         const rules = [ex.at && `at ${ex.at}`, ex.range && (ex.range === 'points' ? `${ex.down ? '−' + ex.down : ''}/${ex.up ? '+' + ex.up : ''} pts` : ex.range === 'breakeven' ? 'outside the breakevens' : `outside ${ex.low || '—'}–${ex.high || '—'}`),
-            ex.pnl_hi != null && `P&L ≥ ₹${ex.pnl_hi}`, ex.pnl_lo != null && `P&L ≤ ₹${ex.pnl_lo}`].filter(Boolean).join(' or ');
+            ex.pnl_hi != null && `P&L ≥ ₹${ex.pnl_hi}`, ex.pnl_lo != null && `P&L ≤ ₹${ex.pnl_lo}`, ex.lock_arm != null && `🔒 back to ₹${ex.lock_floor} after ₹${ex.lock_arm}`].filter(Boolean).join(' or ');
         if (!confirm(`Place ${orders.length} leg(s) now with REAL MARKET orders?\n\nExit: ${rules || 'none — manual'}.`)) return;
         busy = true; $('rdMsg').textContent = 'Deploying…';
         try {

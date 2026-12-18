@@ -190,6 +190,8 @@
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExPHiOn"> If P&amp;L is at or above ₹</label><input id="scExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
                 <label class="sc-chk"><input type="checkbox" id="scExPLoOn"> at or below ₹</label><input id="scExPLo" type="number" step="100" value="-1000" style="width:100px" disabled>
                 <span class="text-xs text-gray-500">total P&amp;L of the legs it filled — any value, negative or 0 too</span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExLkOn"> 🔒 Profit lock: once P&amp;L reaches ₹</label><input id="scExLkA" type="number" step="100" value="2000" style="width:100px" disabled>
+                <label>exit if it falls back to ₹</label><input id="scExLkF" type="number" step="100" value="1000" style="width:100px" disabled></div>
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
@@ -201,7 +203,8 @@
                 <label>Step %</label><input id="scTs" type="number" min="10" max="200" value="50" style="width:64px">
                 <label>SL</label><select id="scSl"><option value="SL-M">SL-M</option><option value="SL">SL-L</option></select></span>
                 ${seg('scPaper', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
-                <button id="scGo" class="sc-go">🗓️ Schedule</button></div>
+                <button id="scGo" class="sc-go">🗓️ Schedule</button>
+                <button id="scNow" class="sc-go" style="background:#b45309" title="enter right now (market hours) with the same strategy, lots, Paper/Live and exit rules">⚡ Deploy now</button></div>
             <div id="scMsg" class="text-xs"></div>
         </div>
         <div class="sc-card sc-mt scStratBox" style="display:none">
@@ -216,7 +219,12 @@
                 <span id="sbMsg" class="text-xs text-gray-400">weekdays up to the expiry · each run exits on the first rule hit or at 15:29 (watches last one day)</span></div>
             <div id="sbOut"></div>
         </div>
-        <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>`;
+        <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>
+        <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📝 Paper results</summary>
+            <div class="sc-row"><label>Strategy</label><select id="prName" onchange="prDraw()"><option value="">All</option></select>
+                <label>From</label><input id="prFrom" type="date" onchange="prDraw()"><label>To</label><input id="prTo" type="date" onchange="prDraw()">
+                <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button><button type="button" class="sc-sim" onclick="prCsv()">⬇ CSV</button></div>
+            <div id="prOut" class="text-sm text-gray-400">Loading…</div></details></div>`;
 
         const segClick = (id, fn) => { $(id)._fn = fn; $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
@@ -234,7 +242,9 @@
         const trailUi = () => { const on = $('scTrail').checked; $('scTrailRow').classList.toggle('sc-dim', !on); $('scTrailHedge').disabled = !on; };
         $('scTrail').onchange = trailUi;
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
-        $('scGo').onclick = submit;
+        $('scGo').onclick = () => submit(false);
+        $('scNow').onclick = () => submit(true);
+        $('scExLkOn').onchange = () => { $('scExLkA').disabled = $('scExLkF').disabled = !$('scExLkOn').checked; };
         segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', !/strangle/.test(v)); H.adj = { CE: 0, PE: 0 }; hvSUi(); hvPreview(); });
         segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = H.kind === 'short' ? DEFP[v].wing : v === 'BANKNIFTY' ? 200 : v === 'SENSEX' ? 300 : 100;
             if (H.kind === 'short') $('hvSHedge').value = v === 'NIFTY' ? 700 : DEFP[v].hedge; hvExpiries(); });
@@ -323,6 +333,7 @@
             if (x.range === 'points') { x.down = +$('scExDn').value || null; x.up = +$('scExUp').value || null; } }
         if ($('scExPHiOn').checked && $('scExPHi').value !== '') x.pnl_hi = +$('scExPHi').value;
         if ($('scExPLoOn').checked && $('scExPLo').value !== '') x.pnl_lo = +$('scExPLo').value;
+        if ($('scExLkOn').checked && $('scExLkA').value !== '' && $('scExLkF').value !== '') { x.lock_arm = +$('scExLkA').value; x.lock_floor = +$('scExLkF').value; }
         return x;
     }
     // one run = the backend replay (📦 archive for expired contracts, else Kite) with mode 'rules'
@@ -903,13 +914,14 @@
         }, 250);
     }
 
-    async function submit() {
+    async function submit(now) {
         const body = form();
-        const kind = segVal('scTrig');
-        if (kind === 'time') body.trigger = { kind, at: $('scAt').value };
+        const kind = now ? 'time' : segVal('scTrig');
+        if (now) body.trigger = { kind, at: 'now' };
+        else if (kind === 'time') body.trigger = { kind, at: $('scAt').value };
         else if ($('scOp').value === 'between') body.trigger = { kind, op: 'between', low: +$('scLevel').value, high: +$('scHigh').value };
         else body.trigger = { kind, op: $('scOp').value, level: +$('scLevel').value };
-        body.repeat = kind === 'time' ? repGet('sc') : null;
+        body.repeat = !now && kind === 'time' ? repGet('sc') : null;
         body.exit = {};
         if ($('scExAtOn').checked) body.exit.at = $('scExAt').value;
         if ($('scExRngOn').checked) {
@@ -920,16 +932,23 @@
         if (['scExPHi', 'scExPLo'].some(k => $(k + 'On').checked && $(k).value.trim() === '')) { $('scMsg').innerHTML = '<span class="text-red-400">Fill in the P&L amount you ticked (0 is allowed)</span>'; return; }
         if ($('scExPHiOn').checked) body.exit.pnl_hi = +$('scExPHi').value;
         if ($('scExPLoOn').checked) body.exit.pnl_lo = +$('scExPLo').value;
+        if ($('scExLkOn').checked) {
+            if ($('scExLkA').value.trim() === '' || $('scExLkF').value.trim() === '') { $('scMsg').innerHTML = '<span class="text-red-400">Fill in both profit-lock amounts</span>'; return; }
+            if (+$('scExLkF').value >= +$('scExLkA').value) { $('scMsg').innerHTML = '<span class="text-red-400">Profit lock: the exit level must be below the level that arms it</span>'; return; }
+            body.exit.lock_arm = +$('scExLkA').value; body.exit.lock_floor = +$('scExLkF').value;
+        }
         body.trail = $('scTrail').checked ? { on: true, hedges: $('scTrailHedge').checked, trail_points: +$('scTp').value,
             trail_step_percent: +$('scTs').value, sl_order_type: $('scSl').value, buffer_percent: 0.005, market_protection: -1 } : { on: false };
         const t = body.trigger;
-        const when = body.repeat ? repTxt(body.repeat) : t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
+        const when = now ? 'NOW' : body.repeat ? repTxt(body.repeat) : t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
             : `when ${S.index} is ${t.op === 'gte' ? 'at or above' : 'at or below'} ${t.level}`;
         body.paper = segVal('scPaper') === 'paper';
         if (body.paper) body.trail = { on: false };
         const x = body.exit;
         const ex = [x.at && `at ${x.at}`, x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${S.index} −${x.down || '—'} / +${x.up || '—'} pts from the entry` : `outside ${x.low || '—'}–${x.high || '—'}`),
-            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`].filter(Boolean).join(' or ');
+            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
+            x.lock_arm != null && `🔒 back to ₹${x.lock_floor} after reaching ₹${x.lock_arm}`].filter(Boolean).join(' or ');
+        if (now && S.editId) { $('scMsg').innerHTML = '<span class="text-red-400">Finish or cancel the edit first — Deploy now makes a new run</span>'; return; }
         if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
             `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n\n${body.paper ? '📝 PAPER — nothing is sent to Kite; fills and exits at LTP.' : '⚡ LIVE — orders are placed automatically at MARKET.'}`)) return;
         try {
@@ -941,6 +960,52 @@
             list(d.schedules);
         } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
+
+    // ── 📝 Paper results: every finished paper run (from the server's audit trail) ──
+    let PR = [];
+    window.prLoad = async () => {
+        const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
+        try { const d = await call('schedules/paper-history'); if (!d.success) throw new Error(d.error);
+            PR = d.runs || [];
+            const sel = $('prName'), cur = sel.value, names = [...new Set(PR.map(r => r.name))].sort();
+            sel.innerHTML = '<option value="">All</option>' + names.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+            prDraw();
+        } catch (e) { o.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+    };
+    const prRows = () => { const n = $('prName').value, f = $('prFrom').value, t = $('prTo').value;
+        return PR.filter(r => (!n || r.name === n) && (!f || r.day >= f) && (!t || r.day <= t)); };
+    window.prDraw = () => {
+        const o = $('prOut'), R = prRows();
+        if (!R.length) { o.innerHTML = 'No finished paper runs yet.'; return; }
+        const rs = v => `<span style="color:${v >= 0 ? '#4ade80' : '#f87171'}">₹${Math.round(v).toLocaleString('en-IN')}</span>`;
+        let eq = 0, pk = 0, dd = 0; const curve = R.map(r => { eq += r.pnl; pk = Math.max(pk, eq); dd = Math.min(dd, eq - pk); return eq; });
+        const win = R.filter(r => r.pnl > 0), loss = R.filter(r => r.pnl < 0), sum = a => a.reduce((x, r) => x + r.pnl, 0);
+        const W = 640, H = 120, mn = Math.min(0, ...curve), mx = Math.max(0, ...curve), sy = v => H - 6 - (v - mn) / ((mx - mn) || 1) * (H - 12);
+        const pts = curve.map((v, i) => `${(R.length < 2 ? W / 2 : i / (R.length - 1) * W).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
+        const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], by = {};
+        R.forEach(r => { const k = WD[new Date(r.day + 'T12:00:00').getDay()]; (by[k] = by[k] || []).push(r.pnl); });
+        const bn = {}; R.forEach(r => { (bn[r.name] = bn[r.name] || []).push(r.pnl); });
+        const grp = g => Object.entries(g).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.length}</td><td>${Math.round(v.filter(x => x > 0).length / v.length * 100)}%</td><td>${rs(v.reduce((a, b) => a + b, 0))}</td><td>${rs(v.reduce((a, b) => a + b, 0) / v.length)}</td></tr>`).join('');
+        const th = 'style="text-align:left;padding:3px 8px;color:#94a3b8"';
+        o.innerHTML = `<div class="sc-row" style="gap:16px">
+                <span>Runs <b>${R.length}</b></span><span>Total ${rs(sum(R))}</span><span>Win rate <b>${Math.round(win.length / R.length * 100)}%</b></span>
+                <span>Avg ${rs(sum(R) / R.length)}</span><span>Avg win ${win.length ? rs(sum(win) / win.length) : '—'}</span><span>Avg loss ${loss.length ? rs(sum(loss) / loss.length) : '—'}</span>
+                <span>Best ${rs(Math.max(...R.map(r => r.pnl)))}</span><span>Worst ${rs(Math.min(...R.map(r => r.pnl)))}</span><span>Max drawdown ${rs(dd)}</span></div>
+            <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:120px;background:#0b1424;border-radius:8px;margin-top:8px">
+                <line x1="0" x2="${W}" y1="${sy(0)}" y2="${sy(0)}" stroke="#334155" stroke-dasharray="4 4"/>
+                <polyline points="${pts}" fill="none" stroke="#38bdf8" stroke-width="2"/></svg>
+            <div class="sc-row" style="align-items:flex-start;gap:24px">
+                <table style="font-size:12px"><tr><th ${th}>Strategy</th><th ${th}>Runs</th><th ${th}>Win</th><th ${th}>Total</th><th ${th}>Avg</th></tr>${grp(bn)}</table>
+                <table style="font-size:12px"><tr><th ${th}>Weekday</th><th ${th}>Runs</th><th ${th}>Win</th><th ${th}>Total</th><th ${th}>Avg</th></tr>${grp(by)}</table></div>
+            <div style="max-height:320px;overflow:auto;margin-top:8px"><table style="font-size:12px;width:100%">
+                <tr><th ${th}>Day</th><th ${th}>Exit</th><th ${th}>Strategy</th><th ${th}>Why it closed</th><th ${th}>P&amp;L</th><th ${th}>Running</th></tr>
+                ${R.map((r, i) => `<tr><td>${r.day}</td><td>${r.time}</td><td>${esc(r.name)}</td><td class="text-gray-400">${esc(r.why || '—')}</td><td>${rs(r.pnl)}</td><td>${rs(curve[i])}</td></tr>`).reverse().join('')}</table></div>`;
+    };
+    window.prCsv = () => {
+        const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const txt = ['day,exit,strategy,why,pnl'].concat(prRows().map(r => [r.day, r.time, q(r.name), q(r.why), r.pnl].join(','))).join('\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })); a.download = 'paper_results.csv'; a.click();
+    };
 
     const OPEN_TL = new Set();
     window.scTl = d => { if (d.open) OPEN_TL.add(d.dataset.tl); else OPEN_TL.delete(d.dataset.tl); };
@@ -960,7 +1025,8 @@
         const trig = t => t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
         const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
             x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`, x.range === 'points' && `entry −${x.down ?? '—'} / +${x.up ?? '—'} pts`,
-            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`].filter(Boolean).join(' · ');
+            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
+            x.lock_arm != null && `🔒 ₹${x.lock_arm}→₹${x.lock_floor}`].filter(Boolean).join(' · ');
         const badge = { pending: 'sc-b-p', firing: 'sc-b-f', open: 'sc-b-o', closing: 'sc-b-f', closed: 'sc-b-d', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
@@ -1106,6 +1172,7 @@
             if (x.range === 'custom') { $('scExLo').value = x.low ?? ''; $('scExHi').value = x.high ?? ''; }
             if (x.range === 'points') { $('scExDn').value = x.down ?? ''; $('scExUp').value = x.up ?? ''; }
             [['scExPHi', x.pnl_hi], ['scExPLo', x.pnl_lo]].forEach(([k, v]) => { $(k + 'On').checked = v != null; $(k).disabled = v == null; if (v != null) $(k).value = v; });
+            $('scExLkOn').checked = x.lock_arm != null; $('scExLkOn').onchange(); if (x.lock_arm != null) { $('scExLkA').value = x.lock_arm; $('scExLkF').value = x.lock_floor; }
             $('scExRng').onchange();
             const tr = s.trail || {};
             clickSeg('scPaper', s.paper ? 'paper' : 'live');

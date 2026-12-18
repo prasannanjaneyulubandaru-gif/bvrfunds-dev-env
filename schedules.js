@@ -966,7 +966,8 @@
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
         try { const d = await call('schedules/paper-history'); if (!d.success) throw new Error(d.error);
-            PR = d.runs || [];
+            // the engine logs "done (kill switch…)" and the app later logs "closed (time…)" for the same run → keep the first
+            const seen = new Set(); PR = (d.runs || []).filter(r => { const k = `${r.day}|${r.name}|${r.pnl}`; if (seen.has(k)) return false; seen.add(k); return true; });
             const sel = $('prName'), cur = sel.value, names = [...new Set(PR.map(r => r.name))].sort();
             sel.innerHTML = '<option value="">All</option>' + names.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
             prDraw();

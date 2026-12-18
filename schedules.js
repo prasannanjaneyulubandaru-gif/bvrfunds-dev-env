@@ -221,8 +221,7 @@
         </div>
         <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>
         <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📝 Paper results</summary>
-            <div class="sc-row"><label>Strategy</label><select id="prName" onchange="prDraw()"><option value="">All</option></select>
-                <label>From</label><input id="prFrom" type="date" onchange="prDraw()"><label>To</label><input id="prTo" type="date" onchange="prDraw()">
+            <div class="sc-row"><span class="text-xs text-gray-400" id="prSum"></span><span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button><button type="button" class="sc-sim" onclick="prCsv()">⬇ CSV</button></div>
             <div id="prOut" class="text-sm text-gray-400">Loading…</div></details></div>`;
 
@@ -961,51 +960,51 @@
         } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
 
-    // ── 📝 Paper results: every finished paper run (from the server's audit trail) ──
-    let PR = [];
+    // ── 📝 Paper results: day → instrument; click an instrument for its leg cards ──
+    let PR = []; const PR_OPEN = new Set();
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
         try { const d = await call('schedules/paper-history'); if (!d.success) throw new Error(d.error);
-            // the engine logs "done (kill switch…)" and the app later logs "closed (time…)" for the same run → keep the first
-            const seen = new Set(); PR = (d.runs || []).filter(r => { const k = `${r.day}|${r.name}|${r.pnl}`; if (seen.has(k)) return false; seen.add(k); return true; });
-            const sel = $('prName'), cur = sel.value, names = [...new Set(PR.map(r => r.name))].sort();
-            sel.innerHTML = '<option value="">All</option>' + names.map(n => `<option ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
-            prDraw();
+            PR = d.runs || []; prDraw(d.from);
         } catch (e) { o.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
-    const prRows = () => { const n = $('prName').value, f = $('prFrom').value, t = $('prTo').value;
-        return PR.filter(r => (!n || r.name === n) && (!f || r.day >= f) && (!t || r.day <= t)); };
-    window.prDraw = () => {
-        const o = $('prOut'), R = prRows();
-        if (!R.length) { o.innerHTML = 'No finished paper runs yet.'; return; }
-        const rs = v => `<span style="color:${v >= 0 ? '#4ade80' : '#f87171'}">₹${Math.round(v).toLocaleString('en-IN')}</span>`;
-        let eq = 0, pk = 0, dd = 0; const curve = R.map(r => { eq += r.pnl; pk = Math.max(pk, eq); dd = Math.min(dd, eq - pk); return eq; });
-        const win = R.filter(r => r.pnl > 0), loss = R.filter(r => r.pnl < 0), sum = a => a.reduce((x, r) => x + r.pnl, 0);
-        const W = 640, H = 120, mn = Math.min(0, ...curve), mx = Math.max(0, ...curve), sy = v => H - 6 - (v - mn) / ((mx - mn) || 1) * (H - 12);
-        const pts = curve.map((v, i) => `${(R.length < 2 ? W / 2 : i / (R.length - 1) * W).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
-        const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], by = {};
-        R.forEach(r => { const k = WD[new Date(r.day + 'T12:00:00').getDay()]; (by[k] = by[k] || []).push(r.pnl); });
-        const bn = {}; R.forEach(r => { (bn[r.name] = bn[r.name] || []).push(r.pnl); });
-        const grp = g => Object.entries(g).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.length}</td><td>${Math.round(v.filter(x => x > 0).length / v.length * 100)}%</td><td>${rs(v.reduce((a, b) => a + b, 0))}</td><td>${rs(v.reduce((a, b) => a + b, 0) / v.length)}</td></tr>`).join('');
-        const th = 'style="text-align:left;padding:3px 8px;color:#94a3b8"';
-        o.innerHTML = `<div class="sc-row" style="gap:16px">
-                <span>Runs <b>${R.length}</b></span><span>Total ${rs(sum(R))}</span><span>Win rate <b>${Math.round(win.length / R.length * 100)}%</b></span>
-                <span>Avg ${rs(sum(R) / R.length)}</span><span>Avg win ${win.length ? rs(sum(win) / win.length) : '—'}</span><span>Avg loss ${loss.length ? rs(sum(loss) / loss.length) : '—'}</span>
-                <span>Best ${rs(Math.max(...R.map(r => r.pnl)))}</span><span>Worst ${rs(Math.min(...R.map(r => r.pnl)))}</span><span>Max drawdown ${rs(dd)}</span></div>
-            <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:120px;background:#0b1424;border-radius:8px;margin-top:8px">
-                <line x1="0" x2="${W}" y1="${sy(0)}" y2="${sy(0)}" stroke="#334155" stroke-dasharray="4 4"/>
-                <polyline points="${pts}" fill="none" stroke="#38bdf8" stroke-width="2"/></svg>
-            <div class="sc-row" style="align-items:flex-start;gap:24px">
-                <table style="font-size:12px"><tr><th ${th}>Strategy</th><th ${th}>Runs</th><th ${th}>Win</th><th ${th}>Total</th><th ${th}>Avg</th></tr>${grp(bn)}</table>
-                <table style="font-size:12px"><tr><th ${th}>Weekday</th><th ${th}>Runs</th><th ${th}>Win</th><th ${th}>Total</th><th ${th}>Avg</th></tr>${grp(by)}</table></div>
-            <div style="max-height:320px;overflow:auto;margin-top:8px"><table style="font-size:12px;width:100%">
-                <tr><th ${th}>Day</th><th ${th}>Exit</th><th ${th}>Strategy</th><th ${th}>Why it closed</th><th ${th}>P&amp;L</th><th ${th}>Running</th></tr>
-                ${R.map((r, i) => `<tr><td>${r.day}</td><td>${r.time}</td><td>${esc(r.name)}</td><td class="text-gray-400">${esc(r.why || '—')}</td><td>${rs(r.pnl)}</td><td>${rs(curve[i])}</td></tr>`).reverse().join('')}</table></div>`;
+    const prRs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
+    const prKey = (r, i) => r.id || `${r.day}|${r.name}|${i}`;
+    window.prTog = k => { if (PR_OPEN.has(k)) PR_OPEN.delete(k); else PR_OPEN.add(k); prDraw(); };
+    function prCards(r) {
+        if (!r.legs || !r.legs.length) return `<div class="text-xs text-gray-500" style="margin:6px 0 10px">No leg detail for this day (recorded before cards existed) — P&amp;L ${prRs(r.pnl)}${r.why ? ' · ' + esc(r.why) : ''}</div>`;
+        const sg = l => l.side === 'SELL' ? -1 : 1;
+        return `<div class="text-xs text-gray-400" style="margin:6px 0">${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}</div>
+            <div class="hv-cards" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
+            const pm = l.exit != null && l.entry ? sg(l) * (l.exit - l.entry) / l.entry * 100 : null;
+            const sym = esc(l.symbol.replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
+            return `<div class="hv-card hv-done${l.pnl == null ? '' : l.pnl >= 0 ? ' hv-up' : ' hv-dn'}">
+                <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span></div>
+                <div class="hv-c2">${(+l.entry).toFixed(2)} → <b>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</b></div>
+                <div class="hv-c3">${l.pnl == null ? '—' : prRs(l.pnl)}</div>
+                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('')}</div>`;
+    }
+    window.prDraw = from => {
+        const o = $('prOut'); if (!o) return;
+        if (from) PR.from = from;
+        if (!PR.length) { o.innerHTML = 'No finished paper runs yet.'; $('prSum').textContent = ''; return; }
+        const tot = PR.reduce((a, r) => a + r.pnl, 0), w = PR.filter(r => r.pnl > 0).length;
+        $('prSum').innerHTML = `From ${PR.from || ''} · ${PR.length} run${PR.length > 1 ? 's' : ''} · ${w} won · total ${prRs(tot)}`;
+        const days = {}; PR.forEach((r, i) => (days[r.day] = days[r.day] || []).push([r, i]));
+        o.innerHTML = Object.keys(days).sort().reverse().map(day => {
+            const rows = days[day], dt = rows.reduce((a, [r]) => a + r.pnl, 0);
+            return `<div style="border-top:1px solid #1f3a4d;padding:10px 0">
+                <div class="sc-row" style="margin:0"><b>${dayTxt(day)}</b><span style="flex:1"></span>${prRs(dt)}</div>
+                ${rows.map(([r, i]) => { const k = prKey(r, i), on = PR_OPEN.has(k);
+                    return `<div onclick="prTog('${esc(k).replace(/'/g, '')}')" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:7px 10px;margin-top:6px;border-radius:8px;background:${on ? '#13213a' : '#0f1b2d'};border:1px solid #1f3a4d">
+                        <span>${on ? '▾' : '▸'}</span><b>${esc(r.index || '')}</b><span class="text-gray-300">${esc(r.name || '')}</span><span style="flex:1"></span>${prRs(r.pnl)}</div>
+                        ${on ? prCards(r) : ''}`; }).join('')}</div>`; }).join('');
     };
     window.prCsv = () => {
         const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-        const txt = ['day,exit,strategy,why,pnl'].concat(prRows().map(r => [r.day, r.time, q(r.name), q(r.why), r.pnl].join(','))).join('\n');
-        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv' })); a.download = 'paper_results.csv'; a.click();
+        const lines = ['day,closed,instrument,strategy,why,leg,side,qty,entry,exit,leg_pnl,run_pnl'];
+        PR.forEach(r => (r.legs.length ? r.legs : [{}]).forEach(l => lines.push([r.day, r.time, r.index, q(r.name), q(r.why), l.symbol || '', l.side || '', l.qty ?? '', l.entry ?? '', l.exit ?? '', l.pnl ?? '', r.pnl].join(','))));
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' })); a.download = 'paper_results.csv'; a.click();
     };
 
     const OPEN_TL = new Set();

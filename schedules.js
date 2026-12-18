@@ -262,8 +262,9 @@
         fetch(`${API}/api/schedules/archive`).then(r => r.json()).then(d => { const ds = (d.days || []).map(x => x.day);
             $('hvArchTxt').textContent = ds.length ? `📦 archived: ${ds.length} day(s), ${dayTxt(ds[0])} → ${dayTxt(ds[ds.length - 1])} · archived days replay from the saved candles (expired contracts too); other days from Kite (live contracts only)`
                 : 'no days archived yet — saved every weekday after 15:40';
-            const sd = Object.entries(d.stocks || {}).filter(([, n]) => n);
-            if (sd.length) $('hvArchTxt').textContent += ` · 📦 stocks: ${sd.length} day(s), ${dayTxt(sd[0][0])} → ${dayTxt(sd[sd.length - 1][0])} (${sd[sd.length - 1][1]} stocks on the latest)`; }).catch(() => {});
+            const sv = Object.entries(d.saved || {});
+            if (sv.length) $('hvArchTxt').textContent += ` · 📦 downloaded: ${sv.map(([k, v]) => `${k} ${v.length}d`).join(', ')}`;
+            $('hvArchTxt').textContent += ' · the daily 15:40 download is off — a range backtest offers to download what it needs'; }).catch(() => {});
         H.defMsg = { hvBtMsg: $('hvBtMsg').innerHTML, hvBrMsg: $('hvBrMsg').innerHTML };
         segClick('hvKind', v => hvKind(v)); clickSeg('hvKind', 'candle');
         segClick('scMode', v => scMode(v)); scMode('strategy');
@@ -349,6 +350,25 @@
         return { date, at, d, why: e ? e.msg.replace(/^🏁\s*/, '').replace(/ · P&L.*$/, '') : (x.at ? `time ${x.at}` : 'day end (15:29)') };
     }
     const SB = { on: false, stop: false };
+    // 📦 before a range backtest: offer to download the candles it would otherwise fetch from Kite run by run
+    async function dlAsk(index, days, expiry, rule, msg) {
+        const body = { index, days, expiry, exp_rule: rule === 'pick' ? null : rule };
+        let c; try { c = await call('schedules/archive-check', 'POST', body); } catch (e) { return; }
+        if (!c || !c.success || !c.missing.length) return;
+        const n = c.missing.length;
+        if (!confirm(`${n} of ${c.total} day(s) of ${index} candles are not downloaded — each of those runs fetches them from Kite (slow).\n\n` +
+            `OK = download them first (about ${Math.max(1, Math.round(n * 20 / 60))} min), then run fast. Saved for every later backtest too.\nCancel = run now from Kite.`)) return;
+        const d = await call('schedules/archive-download', 'POST', body);
+        if (!d.success) { msg(`<span class="text-red-400">${esc(d.error)}</span>`); return; }
+        for (;;) {
+            await new Promise(r => setTimeout(r, 2000));
+            const j = ((await call('schedules/archive-download')) || {}).job || {};
+            msg(`📦 downloading ${j.done || 0} / ${j.total || n} · ${esc(j.msg || '')} <button type="button" class="sc-x" onclick="dlStop()">■ Stop</button>`);
+            if (!j.running) { if ((j.skipped || []).length) alert('Not downloaded:\n' + j.skipped.join('\n')); return; }
+        }
+    }
+    window.dlStop = () => call('schedules/archive-download', 'DELETE');
+
     async function sbRun(range) {
         if (SB.on) { SB.stop = true; return; }
         const f = form(), x = sbExit(), today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10), rule = $('sbExpRule').value;
@@ -365,6 +385,7 @@
             }
         }
         if (!runs.length) { $('sbMsg').textContent = range && !$('sbTimes').value.trim() ? 'Add at least one time, e.g. 09:20' : 'No weekdays in that range (on or before today / the expiry), or no valid times (HH:MM or HH:MM:SS)'; return; }
+        if (range) await dlAsk(f.index, [...new Set(runs.map(r => r[0]))], f.expiry, rule, h => { $('sbMsg').innerHTML = h; });
         const rows = [];
         SB.on = true; SB.stop = false; $('sbRGo').textContent = '■ Stop';
         for (const [k, [date, at]] of runs.entries()) {
@@ -637,6 +658,7 @@
         }
         if (isCandle() && cBad(times)) { $('hvBrMsg').innerHTML = `<span class="text-red-400">${esc(cBad(times))}</span>`; return; }
         if (!days.length || !times.length) { $('hvBrMsg').innerHTML = '<span class="text-red-400">No weekdays (on or before the expiry) or no times</span>'; return; }
+        await dlAsk(H.index, days, exp, xr, h => { $('hvBrMsg').innerHTML = h; });
         const after = +$('hvExAfter').value || 30, rules = Object.assign({ on: true }, hvRules()), base = hvBody();
         const rows = [], total = days.length * times.length, kind = H.kind;
         B_RUN.on = true; B_RUN.stop = false; B_RUN.kind = kind; $('hvBrGo').textContent = '■ Stop';

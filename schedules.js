@@ -127,7 +127,7 @@
                 <b id="hvCapTxt" class="text-yellow-300"></b></span>
                 <span class="text-xs text-gray-400">every % rule (arm, step, trail, stop-loss, target) is measured on this · unticked = today's Kite opening balance</span></div>
             <div id="hvPv" class="sc-pv">…</div>
-<div class="sc-row sc-actbtns"><button id="hvNowBtn" class="sc-go sc-half" onclick="hvAct('now')">⚡ Deploy now</button><button id="hvSchedBtn" class="sc-go sc-half sc-go2" onclick="hvAct('sched')">🗓 Schedule</button></div>
+<div class="sc-row sc-actbtns" id="hvActBtns"><button id="hvNowBtn" class="sc-go sc-half" onclick="hvAct('now')">⚡ Deploy now</button><button id="hvSchedBtn" class="sc-go sc-half sc-go2" onclick="hvAct('sched')">🗓 Schedule</button></div>
             <div id="hvActW" class="hidden"><div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="hvRep" checked onchange="repUi('hv')"> 🔁 Repeat on</label>
                 <span id="hvRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="hvDay" value="${i}" checked> ${d}</label>`).join('')}
                 <label>at times</label><input id="hvTimes" type="text" value="09:15:30, 10:15, 14:15" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
@@ -136,11 +136,13 @@
             <div class="sc-row">${seg('hvMode', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'live')}
                 <span id="hvMsg" class="text-xs"></span>
                 <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div></div>
+        </div>
+        <div class="sc-card sc-mt" id="hvBtBox"><div class="sc-title">🧪 Backtest</div>
             <div class="sc-row"><span class="sc-sec0 m-0">📦 Backtest expiry</span>
                 <select id="hvBtExp"><option value="pick">the expiry picked above</option><option value="nearx" selected>nearest weekly — next weekly on expiry day</option><option value="near">nearest weekly each day</option><option value="next">next weekly each day</option></select>
                 <span id="hvArchTxt" class="text-xs text-gray-400"></span>
                 <button class="sc-sim" type="button" style="margin-left:auto" onclick="hvNotifyTest(this)">🔔 Test Telegram alert</button></div>
-            <div class="sc-row hv-btrow"><span class="sc-sec0 m-0">🧪 Backtest these settings on</span>
+            <div class="sc-row hv-btrow"><span class="sc-sec0 m-0">One day</span>
                 <input id="hvBtDay" type="date" max="${new Date().toISOString().slice(0, 10)}" value="${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}">
                 <label>deploy at</label><span class="hv-tw"><input id="hvBtAt" type="text" inputmode="numeric" maxlength="8" min="09:15" max="15:29" value="09:16" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtAt\',-15)">▾</button></span></span><label>exit at</label><span class="hv-tw"><input id="hvBtEx" readonly title="deploy + Exit after (from the card)" type="text" inputmode="numeric" maxlength="8" min="09:16" max="15:29" value="15:15" onkeydown="hvTKey(event)" onblur="hvTFix(this)"><span class="hv-tsp"><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',15)">▴</button><button type="button" tabindex="-1" onclick="hvT(\'hvBtEx\',-15)">▾</button></span></span>
                 <button id="hvBtGo" class="sc-sim" type="button">Run backtest</button><span id="hvBtMsg" class="text-xs text-gray-400">past day only — uses the strategy, expiry, lots and every rule above, minute by minute; nothing is placed</span></div>
@@ -190,25 +192,25 @@
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExPHiOn"> If P&amp;L is at or above ₹</label><input id="scExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
                 <label class="sc-chk"><input type="checkbox" id="scExPLoOn"> at or below ₹</label><input id="scExPLo" type="number" step="100" value="-1000" style="width:100px" disabled>
                 <span class="text-xs text-gray-500">total P&amp;L of the legs it filled — any value, negative or 0 too</span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExLkOn"> 🔒 Profit lock: once P&amp;L reaches ₹</label><input id="scExLkA" type="number" step="100" value="2000" style="width:100px" disabled>
-                <label>exit if it falls back to ₹</label><input id="scExLkF" type="number" step="100" value="1000" style="width:100px" disabled></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExLkOn"> 🔒 Profit lock: once P&amp;L reaches</label><input id="scExLkA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
+                <label>exit if it falls back to</label><input id="scExLkF" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
+                <span id="scExLkRs" class="text-xs text-gray-500"></span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExTlOn"> 📈 Trailing lock: once P&amp;L reaches</label><input id="scExTlA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
+                <label>lock</label><input id="scExTlL" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
+                <label>· every further</label><input id="scExTlS" type="number" step="0.25" min="0.05" value="0.5" style="width:80px" disabled><span>% raises the lock by that much</span>
+                <span id="scExTlRs" class="text-xs text-gray-500"></span></div>
+            <div class="text-xs text-gray-500">% of capital = the margin <b>Required</b> shown above (<span id="scExCap">—</span>)</div>
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
         <div class="sc-card sc-mt scStratBox" style="display:none">
-            <div class="sc-row"><span class="sc-sec0 m-0">Trailing</span>
-                <label class="sc-chk"><input type="checkbox" id="scTrail"> Auto Trail every leg after it fills</label>
-                <label class="sc-chk"><input type="checkbox" id="scTrailHedge"> include hedges</label>
-                <span id="scTrailRow" class="sc-inline"><label>Points</label><input id="scTp" type="number" min="1" value="40" style="width:72px">
-                <label>Step %</label><input id="scTs" type="number" min="10" max="200" value="50" style="width:64px">
-                <label>SL</label><select id="scSl"><option value="SL-M">SL-M</option><option value="SL">SL-L</option></select></span>
-                ${seg('scPaper', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}
-                <button id="scGo" class="sc-go">🗓️ Schedule</button>
-                <button id="scNow" class="sc-go" style="background:#b45309" title="enter right now (market hours) with the same strategy, lots, Paper/Live and exit rules">⚡ Deploy now</button></div>
+            <div class="sc-row">${seg('scPaper', [['paper', '📝 Paper'], ['live', '⚡ Live']], 'paper')}</div>
+            <div class="sc-row sc-actbtns"><button id="scNow" class="sc-go sc-half" title="enter right now (market hours) with the same strategy, lots, Paper/Live and exit rules">⚡ Deploy now</button><button id="scGo" class="sc-go sc-half sc-go2">🗓 Schedule</button></div>
             <div id="scMsg" class="text-xs"></div>
         </div>
         <div class="sc-card sc-mt scStratBox" style="display:none">
-            <div class="sc-row"><span class="sc-sec0 m-0">🧪 Backtest this strategy on</span><input id="sbDate" type="date">
+            <div class="sc-title">🧪 Backtest</div>
+            <div class="sc-row"><span class="sc-sec0 m-0">One day</span><input id="sbDate" type="date">
                 <label>enter at</label><input id="sbAt" type="time" min="09:15" max="15:29" value="09:20">
                 <label>expiry</label><select id="sbExpRule"><option value="nearx">nearest weekly — next weekly on expiry day</option><option value="near">nearest weekly</option><option value="next">next weekly</option><option value="pick">the expiry picked above</option></select>
                 <button id="sbGo" class="sc-sim" type="button">Run backtest</button>
@@ -222,8 +224,9 @@
         <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>
         <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📊 Results</summary>
             <div class="sc-row" id="prTabs"></div>
-            <div class="sc-row"><label>From</label><input id="prFrom" type="date" onchange="prDate('f')"><label>To</label><input id="prTo" type="date" onchange="prDate('t')">
-                <button type="button" class="sc-sim" onclick="prAll()">All dates</button><span style="flex:1"></span>
+            <div class="sc-row"><input id="prFrom" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
+                <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Today</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
+                <span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>
             <div class="text-xs text-gray-400" id="prSum"></div>
             <div id="prOut" class="text-sm text-gray-400">Loading…</div></details></div>`;
@@ -241,12 +244,12 @@
             if (on && v === 'custom' && S.spot && !$('scExLo').value && !$('scExHi').value) { const r = Math.round(S.spot / 5) * 5; $('scExLo').value = r - 100; $('scExHi').value = r + 100; } };
         ['scExPHi', 'scExPLo'].forEach(k => { $(k + 'On').onchange = () => { $(k).disabled = !$(k + 'On').checked; }; });
         $('scExRng').onchange = custom;
-        const trailUi = () => { const on = $('scTrail').checked; $('scTrailRow').classList.toggle('sc-dim', !on); $('scTrailHedge').disabled = !on; };
-        $('scTrail').onchange = trailUi;
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = () => submit(false);
         $('scNow').onclick = () => submit(true);
-        $('scExLkOn').onchange = () => { $('scExLkA').disabled = $('scExLkF').disabled = !$('scExLkOn').checked; };
+        $('scExLkOn').onchange = () => { $('scExLkA').disabled = $('scExLkF').disabled = !$('scExLkOn').checked; lockRs(); };
+        $('scExTlOn').onchange = () => { $('scExTlA').disabled = $('scExTlL').disabled = $('scExTlS').disabled = !$('scExTlOn').checked; lockRs(); };
+        ['scExLkA', 'scExLkF', 'scExTlA', 'scExTlL', 'scExTlS'].forEach(k => { $(k).oninput = lockRs; });
         segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', !/strangle/.test(v)); H.adj = { CE: 0, PE: 0 }; hvSUi(); hvPreview(); });
         segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = H.kind === 'short' ? DEFP[v].wing : v === 'BANKNIFTY' ? 200 : v === 'SENSEX' ? 300 : 100;
             if (H.kind === 'short') $('hvSHedge').value = v === 'NIFTY' ? 700 : DEFP[v].hedge; hvExpiries(); });
@@ -282,7 +285,7 @@
             $('hvEntryW').style.display = pos ? 'none' : ''; $('hvExChkW').style.display = pos ? '' : 'none';
             $('hvPosBox').classList.toggle('hidden', !pos); if (pos) hvPositions();
             // my positions start now: no Deploy now / Schedule choice, no repeat — one Start button
-            document.querySelector('.sc-actbtns').style.display = pos ? 'none' : '';
+            $('hvActBtns').style.display = pos ? 'none' : '';
             if (pos) { $('hvActW').classList.remove('hidden'); $('hvActW').querySelector('.sc-rep').style.display = 'none'; $('hvGo').textContent = '🌾 Start on my positions'; hvPosCap(); }
             else if (H.act) hvAct(H.act); else $('hvActW').classList.add('hidden'); });
         // capital follows the ticked positions: lots × ₹50,000 (lots from their quantity)
@@ -338,7 +341,7 @@
             if (x.range === 'points') { x.down = +$('scExDn').value || null; x.up = +$('scExUp').value || null; } }
         if ($('scExPHiOn').checked && $('scExPHi').value !== '') x.pnl_hi = +$('scExPHi').value;
         if ($('scExPLoOn').checked && $('scExPLo').value !== '') x.pnl_lo = +$('scExPLo').value;
-        if ($('scExLkOn').checked && $('scExLkA').value !== '' && $('scExLkF').value !== '') { x.lock_arm = +$('scExLkA').value; x.lock_floor = +$('scExLkF').value; }
+        if (!lockGet(x, m => { throw new Error(m); })) return x;
         return x;
     }
     // one run = the backend replay (📦 archive for expired contracts, else Kite) with mode 'rules'
@@ -371,7 +374,8 @@
 
     async function sbRun(range) {
         if (SB.on) { SB.stop = true; return; }
-        const f = form(), x = sbExit(), today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10), rule = $('sbExpRule').value;
+        let x; try { x = sbExit(); } catch (e) { $('sbMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; return; }
+        const f = form(), today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10), rule = $('sbExpRule').value;
         if (!f.legs.length) { $('sbMsg').textContent = 'Pick a strategy first'; return; }
         let runs = [];
         if (!range) runs = [[$('sbDate').value, $('sbAt').value]];
@@ -487,7 +491,7 @@
     window.scMode = v => {
         const st = v === 'strategy';
         document.querySelectorAll('#scMode button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-        $('hvCardBox').style.display = st ? 'none' : '';
+        $('hvCardBox').style.display = $('hvBtBox').style.display = st ? 'none' : '';
         document.querySelectorAll('.scStratBox').forEach(e => { e.style.display = st ? '' : 'none'; });
         if (!st) clickSeg('hvKind', v);
     };
@@ -923,7 +927,7 @@
                 const f = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
                 const be = d.breakevens || [];
                 const r = v => v == null ? '—' : Math.round(v);
-                S.lastOrders = d.orders;
+                S.lastOrders = d.orders; S.req = d.required || null; lockRs();
                 $('scPreview').innerHTML = `
                     <div class="bt-legs">${d.orders.map((o, i) => { const k = (relLegs()[i] || [])[2], sell = o.transaction_type === 'SELL';
                         return `<div class="bt-leg ${sell ? 'bk-sell' : 'bk-buy'}"><span class="bk-side">${sell ? 'S' : 'B'}</span>
@@ -940,6 +944,33 @@
         }, 250);
     }
 
+    // % locks: values are % of the margin Required in the preview (S.req)
+    function lockGet(x, msg) {
+        if ($('scExLkOn').checked) {
+            if ($('scExLkA').value.trim() === '' || $('scExLkF').value.trim() === '') return msg('Fill in both profit-lock %');
+            if (+$('scExLkF').value >= +$('scExLkA').value) return msg('Profit lock: the exit % must be below the % that arms it');
+            x.lock_pct_arm = +$('scExLkA').value; x.lock_pct_floor = +$('scExLkF').value;
+        }
+        if ($('scExTlOn').checked) {
+            if (['scExTlA', 'scExTlL', 'scExTlS'].some(k => $(k).value.trim() === '')) return msg('Fill in all three trailing-lock %');
+            if (+$('scExTlL').value >= +$('scExTlA').value) return msg('Trailing lock: the lock % must be below the % that arms it');
+            if (+$('scExTlS').value <= 0) return msg('Trailing lock: the step must be above 0');
+            x.tl_arm = +$('scExTlA').value; x.tl_lock = +$('scExTlL').value; x.tl_step = +$('scExTlS').value;
+        }
+        if (x.lock_pct_arm != null || x.tl_arm != null) { if (!S.req) return msg('Wait for the Required margin to load — the % locks are measured on it'); x.cap = Math.round(S.req); }
+        return true;
+    }
+    const rsTxt = v => '₹' + Math.round(v).toLocaleString('en-IN');
+    function lockRs() {
+        const c = S.req, ok = v => c && $(v).value !== '';
+        $('scExCap').textContent = c ? rsTxt(c) : '—';
+        $('scExLkRs').textContent = $('scExLkOn').checked && ok('scExLkA') && ok('scExLkF') ? `≈ ${rsTxt(c * $('scExLkA').value / 100)} → ${rsTxt(c * $('scExLkF').value / 100)}` : '';
+        $('scExTlRs').textContent = $('scExTlOn').checked && ok('scExTlA') && ok('scExTlL') && ok('scExTlS') ? `≈ arms ${rsTxt(c * $('scExTlA').value / 100)}, locks ${rsTxt(c * $('scExTlL').value / 100)}, +${rsTxt(c * $('scExTlS').value / 100)} steps` : '';
+    }
+    const lockTxt = x => [x.lock_arm != null && `🔒 back to ₹${x.lock_floor} after reaching ₹${x.lock_arm}`,
+        x.lock_pct_arm != null && `🔒 back to ${x.lock_pct_floor}% after reaching ${x.lock_pct_arm}% of ₹${Math.round(x.cap).toLocaleString('en-IN')}`,
+        x.tl_arm != null && `📈 trailing lock ${x.tl_lock}% from ${x.tl_arm}%, +${x.tl_step}% steps`].filter(Boolean);
+    window.scLockTxt = lockTxt;
     async function submit(now) {
         const body = form();
         const kind = now ? 'time' : segVal('scTrig');
@@ -958,13 +989,8 @@
         if (['scExPHi', 'scExPLo'].some(k => $(k + 'On').checked && $(k).value.trim() === '')) { $('scMsg').innerHTML = '<span class="text-red-400">Fill in the P&L amount you ticked (0 is allowed)</span>'; return; }
         if ($('scExPHiOn').checked) body.exit.pnl_hi = +$('scExPHi').value;
         if ($('scExPLoOn').checked) body.exit.pnl_lo = +$('scExPLo').value;
-        if ($('scExLkOn').checked) {
-            if ($('scExLkA').value.trim() === '' || $('scExLkF').value.trim() === '') { $('scMsg').innerHTML = '<span class="text-red-400">Fill in both profit-lock amounts</span>'; return; }
-            if (+$('scExLkF').value >= +$('scExLkA').value) { $('scMsg').innerHTML = '<span class="text-red-400">Profit lock: the exit level must be below the level that arms it</span>'; return; }
-            body.exit.lock_arm = +$('scExLkA').value; body.exit.lock_floor = +$('scExLkF').value;
-        }
-        body.trail = $('scTrail').checked ? { on: true, hedges: $('scTrailHedge').checked, trail_points: +$('scTp').value,
-            trail_step_percent: +$('scTs').value, sl_order_type: $('scSl').value, buffer_percent: 0.005, market_protection: -1 } : { on: false };
+        if (!lockGet(body.exit, m => { $('scMsg').innerHTML = `<span class="text-red-400">${esc(m)}</span>`; return false; })) return;
+        body.trail = { on: false };
         const t = body.trigger;
         const when = now ? 'NOW' : body.repeat ? repTxt(body.repeat) : t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
             : `when ${S.index} is ${t.op === 'gte' ? 'at or above' : 'at or below'} ${t.level}`;
@@ -973,16 +999,16 @@
         const x = body.exit;
         const ex = [x.at && `at ${x.at}`, x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${S.index} −${x.down || '—'} / +${x.up || '—'} pts from the entry` : `outside ${x.low || '—'}–${x.high || '—'}`),
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
-            x.lock_arm != null && `🔒 back to ₹${x.lock_floor} after reaching ₹${x.lock_arm}`].filter(Boolean).join(' or ');
+            ...lockTxt(x)].filter(Boolean).join(' or ');
         if (now && S.editId) { $('scMsg').innerHTML = '<span class="text-red-400">Finish or cancel the edit first — Deploy now makes a new run</span>'; return; }
         if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
-            `Exit: ${ex || 'manual'}.\nTrailing: ${body.trail.on ? `${body.trail.trail_points} pts ${body.trail.sl_order_type}${body.trail.hedges ? ' incl. hedges' : ', hedges excluded'}` : 'off'}.\n\n${body.paper ? '📝 PAPER — nothing is sent to Kite; fills and exits at LTP.' : '⚡ LIVE — orders are placed automatically at MARKET.'}`)) return;
+            `Exit: ${ex || 'manual'}.\n\n${body.paper ? '📝 PAPER — nothing is sent to Kite; fills and exits at LTP.' : '⚡ LIVE — orders are placed automatically at MARKET.'}`)) return;
         try {
             if (S.editId) body.replace_id = S.editId;
             const d = await call('schedules', 'POST', body);
             if (!d.success) throw new Error(d.error);
             $('scMsg').innerHTML = `<span class="text-green-400">✓ ${S.editId ? 'Saved changes — ' : ''}Scheduled ${esc(body.name)} ${esc(when)}${ex ? ' · exit ' + esc(ex) : ''}</span>`;
-            S.editId = null; $('scGo').textContent = '🗓️ Schedule';
+            S.editId = null; $('scGo').textContent = '🗓 Schedule';
             list(d.schedules);
         } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     }
@@ -1000,7 +1026,48 @@
     // From after To (or To before From) moves the other one along, so the range never goes empty
     window.prDate = w => { const f = $('prFrom'), t = $('prTo');
         if (f.value && t.value && f.value > t.value) { if (w === 'f') t.value = f.value; else f.value = t.value; } prDraw(); };
-    window.prAll = () => { $('prFrom').value = ''; $('prTo').value = ''; prDraw(); };
+    window.prAll = () => { rpSet('', ''); };
+    // ── single range picker: presets + a two-month calendar (click start, then end) ──
+    const RP = { a: null, view: null };
+    const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    const pd = s => new Date(s + 'T00:00:00');
+    const nice = s => pd(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    function rpSet(f, t) {
+        $('prFrom').value = f; $('prTo').value = t; RP.a = null;
+        $('prRangeTxt').textContent = !f && !t ? 'All dates' : f === t ? pd(f).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+            : `${nice(f)} – ${nice(t)} ${t.slice(0, 4)}`;
+        $('rpPop').classList.add('hidden'); prDraw();
+    }
+    window.rpSet = rpSet;
+    window.rpPreset = k => { const t = new Date(), d = new Date(t);
+        if (k === 'today') return rpSet(iso(t), iso(t));
+        if (k === 'yday') { d.setDate(d.getDate() - (d.getDay() === 1 ? 3 : d.getDay() === 0 ? 2 : 1)); return rpSet(iso(d), iso(d)); }
+        if (k === 'week') { d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return rpSet(iso(d), iso(t)); }
+        if (k === 'month') { d.setDate(1); return rpSet(iso(d), iso(t)); }
+        if (k === 'last30') { d.setDate(d.getDate() - 29); return rpSet(iso(d), iso(t)); }
+        rpSet('', ''); };
+    window.rpOpen = () => { const p = $('rpPop'); if (!p.classList.contains('hidden')) { p.classList.add('hidden'); return; }
+        const f = $('prTo').value || iso(new Date()); RP.view = pd(f.slice(0, 7) + '-01'); RP.view.setMonth(RP.view.getMonth() - 1); RP.a = null; rpDraw(); p.classList.remove('hidden'); };
+    window.rpNav = n => { RP.view.setMonth(RP.view.getMonth() + n); rpDraw(); };
+    window.rpDay = s => { if (!RP.a) { RP.a = s; rpDraw(); return; } const [f, t] = [RP.a, s].sort(); rpSet(f, t); };
+    function rpMonth(m0) {
+        const y = m0.getFullYear(), m = m0.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
+        const f = RP.a || $('prFrom').value, t = RP.a ? RP.a : $('prTo').value, today = iso(new Date());
+        let h = `<div class="rp-m"><div class="rp-mh">${m0.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</div><div class="rp-g">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(d => `<i>${d}</i>`).join('')}`;
+        for (let i = 0; i < first; i++) h += '<span></span>';
+        for (let d = 1; d <= n; d++) { const s = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, wk = [5, 6].includes((first + d - 1) % 7);
+            const cls = [s === f || s === t ? 'rp-end' : f && t && s > f && s < t ? 'rp-in' : '', s === today ? 'rp-today' : '', wk ? 'rp-wk' : '', s > today ? 'rp-fut' : ''].join(' ');
+            h += s > today ? `<span class="${cls}">${d}</span>` : `<button type="button" class="${cls}" onclick="rpDay('${s}')">${d}</button>`; }
+        return h + '</div></div>';
+    }
+    function rpDraw() {
+        const v2 = new Date(RP.view); v2.setMonth(v2.getMonth() + 1);
+        $('rpPop').innerHTML = `<div class="rp-pre">${[['today', 'Today'], ['yday', 'Last trading day'], ['week', 'This week'], ['month', 'This month'], ['last30', 'Last 30 days'], ['all', 'All dates']]
+            .map(([k, l]) => `<button type="button" onclick="rpPreset('${k}')">${l}</button>`).join('')}</div>
+            <div class="rp-cal"><div class="rp-nav"><button type="button" onclick="rpNav(-1)">◂</button><span class="text-xs text-gray-400">${RP.a ? 'now pick the end date' : 'pick the start date'}</span><button type="button" onclick="rpNav(1)">▸</button></div>
+            <div class="rp-ms">${rpMonth(RP.view)}${rpMonth(v2)}</div></div>`;
+    }
+    document.addEventListener('mousedown', e => { const p = $('rpPop'); if (p && !p.classList.contains('hidden') && !e.target.closest('.rp-wrap')) p.classList.add('hidden'); });
     const prRs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
     const prKey = (r, i) => (r.id || `${r.day}|${r.name}|${i}`).replace(/['"\\]/g, '');
     window.prTog = k => { if (PR_SHUT.has(k)) PR_SHUT.delete(k); else PR_SHUT.add(k); prDraw(); };
@@ -1056,7 +1123,8 @@
         const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
             x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`, x.range === 'points' && `entry −${x.down ?? '—'} / +${x.up ?? '—'} pts`,
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
-            x.lock_arm != null && `🔒 ₹${x.lock_arm}→₹${x.lock_floor}`].filter(Boolean).join(' · ');
+            x.lock_arm != null && `🔒 ₹${x.lock_arm}→₹${x.lock_floor}`, x.lock_pct_arm != null && `🔒 ${x.lock_pct_arm}%→${x.lock_pct_floor}%`,
+            x.tl_arm != null && `📈 ${x.tl_arm}%/${x.tl_lock}% +${x.tl_step}%`].filter(Boolean).join(' · ');
         const badge = { pending: 'sc-b-p', firing: 'sc-b-f', open: 'sc-b-o', closing: 'sc-b-f', closed: 'sc-b-d', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
@@ -1202,12 +1270,13 @@
             if (x.range === 'custom') { $('scExLo').value = x.low ?? ''; $('scExHi').value = x.high ?? ''; }
             if (x.range === 'points') { $('scExDn').value = x.down ?? ''; $('scExUp').value = x.up ?? ''; }
             [['scExPHi', x.pnl_hi], ['scExPLo', x.pnl_lo]].forEach(([k, v]) => { $(k + 'On').checked = v != null; $(k).disabled = v == null; if (v != null) $(k).value = v; });
-            $('scExLkOn').checked = x.lock_arm != null; $('scExLkOn').onchange(); if (x.lock_arm != null) { $('scExLkA').value = x.lock_arm; $('scExLkF').value = x.lock_floor; }
+            // ₹ locks of older schedules show as % of today's Required (saving keeps them as %)
+            const lp = x.lock_pct_arm != null ? [x.lock_pct_arm, x.lock_pct_floor] : x.lock_arm != null && S.req ? [x.lock_arm, x.lock_floor].map(v => +(v / S.req * 100).toFixed(2)) : null;
+            $('scExLkOn').checked = !!lp; if (lp) { $('scExLkA').value = lp[0]; $('scExLkF').value = lp[1]; } $('scExLkOn').onchange();
+            $('scExTlOn').checked = x.tl_arm != null; if (x.tl_arm != null) { $('scExTlA').value = x.tl_arm; $('scExTlL').value = x.tl_lock; $('scExTlS').value = x.tl_step; } $('scExTlOn').onchange();
             $('scExRng').onchange();
             const tr = s.trail || {};
             clickSeg('scPaper', s.paper ? 'paper' : 'live');
-            $('scTrail').checked = !!tr.on; $('scTrail').onchange();
-            if (tr.on) { $('scTrailHedge').checked = !!tr.hedges; $('scTp').value = tr.trail_points; $('scTs').value = tr.trail_step_percent; $('scSl').value = tr.sl_order_type; }
             S.editId = id; $('scGo').textContent = '💾 Save changes';
             $('scMsg').innerHTML = `<span class="text-yellow-400">Editing ${esc(s.name)} — change anything, then Save</span>`;
             $('scGo').scrollIntoView({ behavior: 'smooth', block: 'center' });

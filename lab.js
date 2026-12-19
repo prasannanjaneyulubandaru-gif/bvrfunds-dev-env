@@ -19,8 +19,6 @@
             <div class="sc-seg" id="olTabs"><button class="on" data-t="str">Straddle Lab</button><button data-t="bt">Backtest</button></div></div>
         <div id="olBt" class="hidden"></div>
         <div id="olStr">
-        <div class="sc-head"><h3 class="font-bold">Straddle Lab</h3>
-            <div class="text-xs text-gray-400">How the ATM straddle (CE + PE) decays minute by minute, overnight, and by time of day — and whether NIFTY is moving enough to pay for it. Rolling ATM, Black-Scholes IV.</div></div>
         <div class="sc-card sc-mt"><div class="sc-row">
             <div class="sc-seg" id="lbIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
             <label>Expiry</label><select id="lbExp"></select>

@@ -1268,38 +1268,93 @@
         if (!confirm('Remove this schedule from the list?')) return;
         const d = await call('schedules', 'DELETE', { id, remove: true }); if (d.success) list(d.schedules);
     };
-    // ⚡ Deploy now (repeating): a LIVE strategy schedule opens in the Option chain basket — today's legs at the
-    // current ATM — to adjust strikes / lots, then 🎯 Deploy with rules (this schedule's exits pre-filled).
-    // Paper and option-selling (harvest) schedules deploy at once as before: the basket is live-only and
-    // cannot carry the harvest engine's rules.
+    // ⚡ Deploy now (repeating): a LIVE strategy schedule opens a basket right here — today's legs at the current
+    // ATM (expiry by its rule) to adjust strikes / lots / product, live margin, the shared Exit panel pre-filled
+    // with its exits — then deploys through the same backend as the basket's 🎯 Deploy with rules.
+    // Paper and option-selling (harvest) schedules deploy at once as before.
     window.scNow = async id => {
         const s = (S.items || []).find(x => x.id === id);
         const paper = s && (s.paper || (s.harvest && s.harvest.on && s.harvest.paper));
-        if (s && !paper && !(s.harvest && s.harvest.on) && window.BasketManager) return scToBasket(s);
+        if (s && !paper && !(s.harvest && s.harvest.on)) return nbOpen(s);
         if (!confirm(`Deploy ${s ? s.name : 'this schedule'} once, right now?\n\nIt uses this schedule's expiry rule, lots, exits and settings — ${paper ? 'paper, nothing is sent to Kite' : 'REAL MARKET orders'}. The repeating schedule itself is unchanged.`)) return;
         const d = await call('schedules/now', 'POST', { id });
         if (d.success) { list(d.schedules); scTab(paper ? 'paper' : 'live'); } else alert(d.error);
     };
-    async function scToBasket(s) {
-        const BM = window.BasketManager;
+    const NB = { legs: [], busy: false, done: false };
+    async function nbOpen(s) {
         const d = await call('schedules/now-orders', 'POST', { id: s.id });
         if (!d.success) { alert(d.error); return; }
-        if (BM.getCount() && !confirm(`The basket already has ${BM.getCount()} leg(s). Replace them with ${s.name} (${d.index} ${d.expiry})?`)) return;
-        BM.clearBasket();
-        d.orders.forEach(o => BM.addOrder({ exchange: o.exchange, tradingsymbol: o.tradingsymbol, transaction_type: o.transaction_type, lots: o.lots,
-            product: o.product, order_type: 'MARKET', variety: 'regular', market_protection: -1, strike: o.strike ?? undefined, last_price: o.last_price }));
-        try { sessionStorage.setItem('bvr_basket_strategy', `${s.name} · ${d.index}`); } catch (e) { /* */ }
-        window.rdPrefill = { exit: d.exit, name: s.name, index: d.index };
-        if (typeof showPage === 'function') showPage('trading');
-        setTimeout(() => {      // same underlying on the chain page; the basket itself does not depend on it
-            const btn = document.querySelector(`[data-instrument="${d.index}"]`), sel = document.getElementById('tpStock');
-            if (btn) { if (!btn.classList.contains('tp-toggle-active')) btn.click(); }
-            else if (sel && sel.value !== d.index) { sel.value = d.index; if (sel.value === d.index) sel.dispatchEvent(new Event('change')); }
-            if (typeof renderBasket === 'function') renderBasket();
-            if (typeof updateBasketCountDisplay === 'function') updateBasketCountDisplay();
-            if (BM.showToast) BM.showToast(`${s.name}: ${d.orders.length} legs loaded — adjust, then 🎯 Deploy with rules (its exits are filled in)`, 'info');
-        }, 300);
+        Object.assign(NB, { s, d, legs: d.orders.map(o => ({ ...o })), product: d.orders[0] ? d.orders[0].product : 'NRML', busy: false, done: false });
+        $('nbModal')?.remove();
+        const m = document.createElement('div'); m.id = 'nbModal'; m.className = 'nb-wrap';
+        m.innerHTML = `<div class="nb-box">
+            <div class="nb-head"><b>⚡ Deploy now · ${esc(s.name)}</b> <span class="text-gray-400">${esc(d.index)} · ${esc(d.expiry)} · spot ${(+d.spot).toFixed(1)}</span>
+                <button class="nb-x" onclick="nbClose()">✕</button></div>
+            <div class="sc-row"><label>All legs · lots</label><span class="tp-stepper"><button type="button" onclick="nbLotsAll(-1)">−</button><button type="button" onclick="nbLotsAll(1)">+</button></span>
+                <label style="margin-left:auto">Product</label>${seg('nbProd', [['MIS', 'MIS'], ['NRML', 'NRML']], NB.product)}</div>
+            <div id="nbLegs"></div>
+            <div id="nbMargin" class="sc-pv-m"></div>
+            <div class="nb-sec">Exit <span class="text-gray-500 font-normal text-xs">from the schedule — change anything; whichever comes first</span></div>
+            <div data-exit>${ExitRules.html('nb', { und: d.index })}</div>
+            <div id="nbMsg" class="text-xs" style="margin-top:8px"></div>
+            <button id="nbGo" class="sc-go" type="button" onclick="nbGo()">⚡ Deploy now with these exits</button>
+            <div class="text-xs text-gray-500" style="margin-top:6px">REAL MARKET orders, buys first, margin checked · follow it under Schedules → ⚡ Live · the repeating schedule is unchanged</div></div>`;
+        m.onclick = e => { if (e.target === m) nbClose(); };
+        document.body.appendChild(m);
+        $('nbProd').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('nbProd').children].forEach(x => x.classList.toggle('on', x === b)); NB.product = b.dataset.v; nbMargin(); };
+        ExitRules.wire('nb'); ExitRules.set('nb', d.exit);
+        nbDraw(); nbMargin();
     }
+    window.nbClose = () => { $('nbModal')?.remove(); };
+    function nbDraw() {
+        $('nbLegs').innerHTML = `<div class="bt-legs">${NB.legs.map((l, i) => { const sell = l.transaction_type === 'SELL';
+            return `<div class="bt-leg ${sell ? 'bk-sell' : 'bk-buy'}"><span class="bk-side">${sell ? 'S' : 'B'}</span>
+                <b>${l.strike != null && !/FUT$/.test(l.tradingsymbol) ? l.strike + ' ' + l.tradingsymbol.slice(-2) : 'FUT'}</b><small>${esc(l.tradingsymbol)}</small>
+                <span class="bt-px">${l.last_price != null ? '@ ' + (+l.last_price).toFixed(2) : '—'}</span>
+                ${/FUT$/.test(l.tradingsymbol) ? '' : `<span class="tp-stepper"><button type="button" onclick="nbShift(${i},-1)">◂</button><button type="button" onclick="nbShift(${i},1)">▸</button></span>`}
+                <span class="tp-stepper"><button type="button" onclick="nbLots(${i},-1)">−</button></span><small>${l.lots} lot${l.lots > 1 ? 's' : ''}</small><span class="tp-stepper"><button type="button" onclick="nbLots(${i},1)">+</button></span></div>`; }).join('')}</div>`;
+    }
+    const nbOrders = () => NB.legs.map(l => ({ exchange: l.exchange, tradingsymbol: l.tradingsymbol, transaction_type: l.transaction_type, lots: l.lots, product: NB.product, order_type: 'MARKET' }));
+    let nbT = null;
+    function nbMargin() {
+        clearTimeout(nbT); $('nbMargin').textContent = 'Checking margin…'; ExitRules.setCap('nb', null);
+        nbT = setTimeout(async () => {
+            try { const m = await call('strategy/check-basket-margin', 'POST', { orders: nbOrders() }); if (!m.success) throw new Error(m.error);
+                const f = v => '₹' + Math.round(v).toLocaleString('en-IN');
+                $('nbMargin').innerHTML = `Required <b>${f(m.total_required)}</b> · Available <b>${f(m.available_balance)}</b> <span class="${m.sufficient ? 'text-green-400' : 'text-red-400'}">${m.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</span>`;
+                ExitRules.setCap('nb', m.total_required);
+            } catch (e) { $('nbMargin').innerHTML = `<span class="text-red-400">margin: ${esc(e.message)}</span>`; }
+        }, 250);
+    }
+    window.nbLots = (i, dl) => { const l = NB.legs[i]; l.lots = Math.max(1, l.lots + dl); nbDraw(); nbMargin(); };
+    window.nbLotsAll = dl => {       // sets keep the ratio (1:1:2 → 2:2:4)
+        const gcd = (x, y) => y ? gcd(y, x % y) : x, g = NB.legs.reduce((a, l) => gcd(a, l.lots), 0) || 1, next = Math.max(1, g + dl);
+        NB.legs.forEach(l => { l.lots = l.lots / g * next; }); nbDraw(); nbMargin();
+    };
+    window.nbShift = async (i, steps) => {
+        const l = NB.legs[i];
+        try { const r = await call('strategy/shift-strike', 'POST', { tradingsymbol: l.tradingsymbol, steps }); if (!r.success) throw new Error(r.error);
+            Object.assign(l, { tradingsymbol: r.tradingsymbol, strike: r.strike, last_price: r.last_price }); nbDraw(); nbMargin();
+        } catch (e) { $('nbMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+    };
+    window.nbGo = async () => {
+        if (NB.done) { nbClose(); return; }
+        if (NB.busy) return;
+        let ex; try { ex = ExitRules.get('nb'); } catch (e) { $('nbMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; return; }
+        const legs = NB.legs.map(l => `${l.transaction_type[0]} ${l.lots}L ${l.tradingsymbol}`).join('\n');
+        if (!confirm(`Place ${NB.legs.length} leg(s) now with REAL MARKET orders (${NB.product})?\n\n${legs}\n\nExit: ${ExitRules.text(ex, NB.d.index).join(' or ') || 'none — manual'}.`)) return;
+        NB.busy = true; $('nbMsg').textContent = 'Deploying…';
+        try {
+            const d = await call('schedules/basket-rules', 'POST', { product: NB.product, exit: ex, name: NB.s.name,
+                orders: NB.legs.map(l => ({ tradingsymbol: l.tradingsymbol, transaction_type: l.transaction_type, lots: l.lots, product: NB.product })) });
+            if (!d.success) throw new Error(d.error || 'failed');
+            NB.done = true;
+            $('nbMsg').innerHTML = '<span class="text-green-400">✓ Deploying in ~2 s — follow it under Schedules → ⚡ Live.</span>';
+            const b = $('nbGo'); b.textContent = '✓ Deployed — close'; b.style.background = '#15803d';
+            const l = await call('schedules'); if (l && l.schedules) { list(l.schedules); scTab('live'); }
+        } catch (e) { $('nbMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+        finally { NB.busy = false; }
+    };
     window.scPause = async (id, on) => {
         const d = await call('schedules/pause', 'POST', { id, paused: on });
         if (d.success) list(d.schedules); else alert(d.error);

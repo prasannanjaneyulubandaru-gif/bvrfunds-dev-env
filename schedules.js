@@ -1268,12 +1268,38 @@
         if (!confirm('Remove this schedule from the list?')) return;
         const d = await call('schedules', 'DELETE', { id, remove: true }); if (d.success) list(d.schedules);
     };
+    // ⚡ Deploy now (repeating): a LIVE strategy schedule opens in the Option chain basket — today's legs at the
+    // current ATM — to adjust strikes / lots, then 🎯 Deploy with rules (this schedule's exits pre-filled).
+    // Paper and option-selling (harvest) schedules deploy at once as before: the basket is live-only and
+    // cannot carry the harvest engine's rules.
     window.scNow = async id => {
         const s = (S.items || []).find(x => x.id === id);
-        if (!confirm(`Deploy ${s ? s.name : 'this schedule'} once, right now?\n\nIt uses this schedule's expiry rule, lots, exits and settings — ${s && s.harvest && s.harvest.on && s.harvest.paper ? 'paper, nothing is sent to Kite' : 'REAL MARKET orders'}. The repeating schedule itself is unchanged.`)) return;
+        const paper = s && (s.paper || (s.harvest && s.harvest.on && s.harvest.paper));
+        if (s && !paper && !(s.harvest && s.harvest.on) && window.BasketManager) return scToBasket(s);
+        if (!confirm(`Deploy ${s ? s.name : 'this schedule'} once, right now?\n\nIt uses this schedule's expiry rule, lots, exits and settings — ${paper ? 'paper, nothing is sent to Kite' : 'REAL MARKET orders'}. The repeating schedule itself is unchanged.`)) return;
         const d = await call('schedules/now', 'POST', { id });
-        if (d.success) { list(d.schedules); scTab(s && s.harvest && s.harvest.on && s.harvest.paper ? 'paper' : 'live'); } else alert(d.error);
+        if (d.success) { list(d.schedules); scTab(paper ? 'paper' : 'live'); } else alert(d.error);
     };
+    async function scToBasket(s) {
+        const BM = window.BasketManager;
+        const d = await call('schedules/now-orders', 'POST', { id: s.id });
+        if (!d.success) { alert(d.error); return; }
+        if (BM.getCount() && !confirm(`The basket already has ${BM.getCount()} leg(s). Replace them with ${s.name} (${d.index} ${d.expiry})?`)) return;
+        BM.clearBasket();
+        d.orders.forEach(o => BM.addOrder({ exchange: o.exchange, tradingsymbol: o.tradingsymbol, transaction_type: o.transaction_type, lots: o.lots,
+            product: o.product, order_type: 'MARKET', variety: 'regular', market_protection: -1, strike: o.strike ?? undefined, last_price: o.last_price }));
+        try { sessionStorage.setItem('bvr_basket_strategy', `${s.name} · ${d.index}`); } catch (e) { /* */ }
+        window.rdPrefill = { exit: d.exit, name: s.name, index: d.index };
+        if (typeof showPage === 'function') showPage('trading');
+        setTimeout(() => {      // same underlying on the chain page; the basket itself does not depend on it
+            const btn = document.querySelector(`[data-instrument="${d.index}"]`), sel = document.getElementById('tpStock');
+            if (btn) { if (!btn.classList.contains('tp-toggle-active')) btn.click(); }
+            else if (sel && sel.value !== d.index) { sel.value = d.index; if (sel.value === d.index) sel.dispatchEvent(new Event('change')); }
+            if (typeof renderBasket === 'function') renderBasket();
+            if (typeof updateBasketCountDisplay === 'function') updateBasketCountDisplay();
+            if (BM.showToast) BM.showToast(`${s.name}: ${d.orders.length} legs loaded — adjust, then 🎯 Deploy with rules (its exits are filled in)`, 'info');
+        }, 300);
+    }
     window.scPause = async (id, on) => {
         const d = await call('schedules/pause', 'POST', { id, paused: on });
         if (d.success) list(d.schedules); else alert(d.error);

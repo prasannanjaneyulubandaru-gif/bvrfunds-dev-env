@@ -19,12 +19,15 @@
                 <button onclick="document.getElementById('rdModal').remove()" style="background:none;border:0;color:#94a3b8;font-size:18px;cursor:pointer">✕</button></div>
             <div style="color:#94a3b8;font-size:12px;margin-top:4px;font-family:monospace">${orders.map(o => `${o.transaction_type === 'BUY' ? 'B' : 'S'} ${o.lots}L ${o.tradingsymbol}`).join(' · ')}</div>
             <div style="color:#94a3b8;font-size:12px;margin-top:6px">Places the basket now at MARKET (buys first, margin checked). Every exit rule is optional — whichever comes first closes what it placed (never more than you hold).</div>
+            <div id="rdFrom" style="color:#5eead4;font-size:12px;margin-top:6px"></div>
             <div data-exit style="margin-top:6px">${ExitRules.html('rd', { und })}</div>
             <div id="rdMsg" style="font-size:12px;margin-top:8px"></div>
             <button id="rdGo" onclick="rdGo()" style="margin-top:12px;width:100%;background:#2563eb;color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Deploy now with these rules</button></div>`;
         m.onclick = e => { if (e.target === m) m.remove(); };
         document.body.appendChild(m);
         ExitRules.wire('rd');
+        const pf = window.rdPrefill;      // opened from a schedule's ⚡ Deploy now: its exits, if the basket is still that underlying
+        if (pf && (pf.index === und || !und)) { ExitRules.set('rd', pf.exit); const h = $('rdFrom'); if (h) h.textContent = `Exits from the schedule: ${pf.name}`; }
         ExitRules.fetchCap('rd', orders.map(o => ({ symbol: o.tradingsymbol, side: o.transaction_type, lots: +o.lots, product: o.product })));
     };
     window.rdGo = async () => {
@@ -37,11 +40,11 @@
         busy = true; $('rdMsg').textContent = 'Deploying…';
         try {
             const r = await fetch(`${API}/api/schedules/basket-rules`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') },
-                body: JSON.stringify({ product: orders[0].product, exit: ex, orders: orders.map(o => ({ tradingsymbol: o.tradingsymbol, transaction_type: o.transaction_type, lots: +o.lots, product: o.product })) }) });
+                body: JSON.stringify({ product: orders[0].product, exit: ex, name: (pf => pf && orders[0].tradingsymbol.startsWith(pf.index) ? pf.name : undefined)(window.rdPrefill), orders: orders.map(o => ({ tradingsymbol: o.tradingsymbol, transaction_type: o.transaction_type, lots: +o.lots, product: o.product })) }) });
             const t = await r.text(); let d;
             try { d = JSON.parse(t); } catch (e) { throw new Error(r.status === 404 ? 'Server does not have Deploy with rules yet — pull the backend and restart bvrfunds' : `Server error ${r.status}`); }
             if (!d.success) throw new Error(d.error || 'failed');
-            done = true;
+            done = true; window.rdPrefill = null;
             $('rdMsg').innerHTML = '<span style="color:#4ade80">✓ Deploying in ~2 s — follow it under Schedules → ⚡ Live (🚪 Exit now / ⏹ Stop watching there).</span>';
             const b = $('rdGo'); b.textContent = '✓ Deployed — close'; b.style.background = '#15803d';
         } catch (e) { $('rdMsg').innerHTML = `<span style="color:#f87171">${e.message}</span>`; }

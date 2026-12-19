@@ -139,7 +139,7 @@
                 <span id="hvMsg" class="text-xs"></span>
                 <button id="hvGo" class="sc-go">🪽 Schedule harvest</button></div></div>
         </div>
-        <div class="sc-card sc-mt" id="hvBtBox"><div class="sc-title">🧪 Backtest</div>
+        <div class="sc-card sc-mt" id="hvBtBox"><div class="sc-title">Backtest</div>
             <div class="sc-row"><span class="sc-sec0 m-0">📦 Backtest expiry</span>
                 <select id="hvBtExp"><option value="pick">the expiry picked above</option><option value="nearx" selected>nearest weekly — next weekly on expiry day</option><option value="near">nearest weekly each day</option><option value="next">next weekly each day</option></select>
                 <span id="hvArchTxt" class="text-xs text-gray-400"></span>
@@ -211,7 +211,7 @@
             <div id="scMsg" class="text-xs"></div>
         </div>
         <div class="sc-card sc-mt scStratBox" style="display:none">
-            <div class="sc-title">🧪 Backtest</div>
+            <div class="sc-title">Backtest</div>
             <div class="sc-row"><span class="sc-sec0 m-0">One day</span><input id="sbDate" type="date">
                 <label>enter at</label><input id="sbAt" type="time" min="09:15" max="15:29" value="09:20">
                 <label>expiry</label><select id="sbExpRule"><option value="nearx">nearest weekly — next weekly on expiry day</option><option value="near">nearest weekly</option><option value="next">next weekly</option><option value="pick">the expiry picked above</option></select>
@@ -226,8 +226,8 @@
         <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>
         <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📊 Results</summary>
             <div class="sc-row" id="prTabs"></div>
-            <div class="sc-row"><input id="prFrom" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
-                <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Today</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
+            <div class="sc-row"><input id="prFrom" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 8)}01"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
+                <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Trading month</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
                 <span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>
             <div class="text-xs text-gray-400" id="prSum"></div>
@@ -1036,22 +1036,21 @@
     const nice = s => pd(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
     function rpSet(f, t) {
         $('prFrom').value = f; $('prTo').value = t; RP.a = null;
-        $('prRangeTxt').textContent = !f && !t ? 'All dates' : f === t ? pd(f).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+        const nm = { week: 'Current trading week', lweek: 'Last trading week', month: 'Trading month' }[RP.k];
+        $('prRangeTxt').textContent = nm ? nm : !f && !t ? 'All dates' : f === t ? pd(f).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
             : `${nice(f)} – ${nice(t)} ${t.slice(0, 4)}`;
         $('rpPop').classList.add('hidden'); prDraw();
     }
     window.rpSet = rpSet;
-    window.rpPreset = k => { const t = new Date(), d = new Date(t);
-        if (k === 'today') return rpSet(iso(t), iso(t));
-        if (k === 'yday') { d.setDate(d.getDate() - (d.getDay() === 1 ? 3 : d.getDay() === 0 ? 2 : 1)); return rpSet(iso(d), iso(d)); }
-        if (k === 'week') { d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return rpSet(iso(d), iso(t)); }
+    window.rpPreset = k => { RP.k = k; const t = new Date(), d = new Date(t), mon = x => { x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+        if (k === 'week') return rpSet(iso(mon(d)), iso(t));
+        if (k === 'lweek') { mon(d); d.setDate(d.getDate() - 7); const e = new Date(d); e.setDate(e.getDate() + 4); return rpSet(iso(d), iso(e)); }
         if (k === 'month') { d.setDate(1); return rpSet(iso(d), iso(t)); }
-        if (k === 'last30') { d.setDate(d.getDate() - 29); return rpSet(iso(d), iso(t)); }
-        rpSet('', ''); };
+        RP.cal = true; RP.a = null; rpDraw(); };
     window.rpOpen = () => { const p = $('rpPop'); if (!p.classList.contains('hidden')) { p.classList.add('hidden'); return; }
-        const f = $('prTo').value || iso(new Date()); RP.view = pd(f.slice(0, 7) + '-01'); RP.view.setMonth(RP.view.getMonth() - 1); RP.a = null; rpDraw(); p.classList.remove('hidden'); };
+        const f = $('prTo').value || iso(new Date()); RP.view = pd(f.slice(0, 7) + '-01'); RP.view.setMonth(RP.view.getMonth() - 1); RP.a = null; RP.cal = false; rpDraw(); p.classList.remove('hidden'); };
     window.rpNav = n => { RP.view.setMonth(RP.view.getMonth() + n); rpDraw(); };
-    window.rpDay = s => { if (!RP.a) { RP.a = s; rpDraw(); return; } const [f, t] = [RP.a, s].sort(); rpSet(f, t); };
+    window.rpDay = s => { RP.k = null; if (!RP.a) { RP.a = s; rpDraw(); return; } const [f, t] = [RP.a, s].sort(); rpSet(f, t); };
     function rpMonth(m0) {
         const y = m0.getFullYear(), m = m0.getMonth(), first = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
         const f = RP.a || $('prFrom').value, t = RP.a ? RP.a : $('prTo').value, today = iso(new Date());
@@ -1064,10 +1063,10 @@
     }
     function rpDraw() {
         const v2 = new Date(RP.view); v2.setMonth(v2.getMonth() + 1);
-        $('rpPop').innerHTML = `<div class="rp-pre">${[['today', 'Today'], ['yday', 'Last trading day'], ['week', 'This week'], ['month', 'This month'], ['last30', 'Last 30 days'], ['all', 'All dates']]
-            .map(([k, l]) => `<button type="button" onclick="rpPreset('${k}')">${l}</button>`).join('')}</div>
-            <div class="rp-cal"><div class="rp-nav"><button type="button" onclick="rpNav(-1)">◂</button><span class="text-xs text-gray-400">${RP.a ? 'now pick the end date' : 'pick the start date'}</span><button type="button" onclick="rpNav(1)">▸</button></div>
-            <div class="rp-ms">${rpMonth(RP.view)}${rpMonth(v2)}</div></div>`;
+        $('rpPop').innerHTML = `<div class="rp-pre">${[['week', 'Current trading week'], ['lweek', 'Last trading week'], ['month', 'Trading month'], ['custom', 'Custom range…']]
+            .map(([k, l]) => `<button type="button" class="${k === 'custom' && RP.cal ? 'on' : ''}" onclick="rpPreset('${k}')">${l}</button>`).join('')}</div>
+            ${!RP.cal ? '' : `<div class="rp-cal"><div class="rp-nav"><button type="button" onclick="rpNav(-1)">◂</button><span class="text-xs text-gray-400">${RP.a ? 'now pick the end date' : 'pick the start date'}</span><button type="button" onclick="rpNav(1)">▸</button></div>
+            <div class="rp-ms">${rpMonth(RP.view)}${rpMonth(v2)}</div></div>`}`;
     }
     document.addEventListener('mousedown', e => { const p = $('rpPop'); if (p && !p.classList.contains('hidden') && !e.target.closest('.rp-wrap')) p.classList.add('hidden'); });
     const prRs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;

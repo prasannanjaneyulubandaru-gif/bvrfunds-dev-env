@@ -8,6 +8,8 @@
     const call = (path, method, body) => fetch(`${API}/api/${path}`, { method: method || 'GET',
         headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
     const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
+    // strategy distances are kept per underlying, so one underlying's values never carry over to another
+    const P = () => ((S.pmap = S.pmap || {})[S.index] = S.pmap[S.index] || {});
     const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 1500, in: 100, out: 300 } };
     Object.values(DEFP).forEach(d => { d.rbuy = 0; d.rsell = d.in * 4; });   // rockets: buy at ATM, sell 4 ITM steps
     const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM', rbuy: 'Buy OTM', rsell: 'Sell ITM' };
@@ -22,14 +24,14 @@
     function relLegs() {
         const st = pool()[S.key];
         if (!st) return [];
-        const p = Object.assign({}, DEFP[S.index], S.params, { sk: 'R500' });
+        const p = Object.assign({}, DEFP[S.index], P(), { sk: 'R500' });
         if (S.adjKey !== S.key + S.index) { S.adj = []; S.adjKey = S.key + S.index; }
         return st.legs(0, p).map(([side, type, k, mult, tag], i) => [side, type, k == null ? null : typeof k === 'number' ? k + (S.adj[i] || 0) * STEP[S.index] : k, mult || 1, tag || '']);
     }
     window.scShift = (i, dir) => { S.adj[i] = (S.adj[i] || 0) + dir; preview(); };
     function form() {
         return { index: S.index, expiry: $('scExp').value, lots: +$('scLots').value || 1, product: $('scProd').value,
-                 name: (pool()[S.key] || {}).name, legs: relLegs(), params: S.params };
+                 name: (pool()[S.key] || {}).name, legs: relLegs(), params: P() };
     }
 
     function render() {
@@ -234,7 +236,7 @@
         const segClick = (id, fn) => { $(id)._fn = fn; $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
         $('scStrat').onclick = picker;
-        segClick('scIdx', v => { S.index = v; document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); S.params = {}; paramsUi(); loadExpiries(); });
+        segClick('scIdx', v => { S.index = v; document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price'); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
         $('scExAtOn').onchange = () => { $('scExAt').disabled = !$('scExAtOn').checked; };
@@ -898,8 +900,8 @@
         $('scDesc').textContent = st.sub || '';
         const uses = (st.uses || []).filter(f => f !== 'sk');
         $('scParams').innerHTML = uses.length ? uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[S.index]}" ${['rbuy', 'rsell'].includes(f) ? '' : `min="${STEP[S.index]}"`}
-            value="${S.params[f] ?? DEFP[S.index][f]}" data-f="${f}" style="width:90px">`).join('') : '';
-        $('scParams').querySelectorAll('input').forEach(i => i.onchange = () => { S.params[i.dataset.f] = Math.round(+i.value / STEP[S.index]) * STEP[S.index]; preview(); });
+            value="${P()[f] ?? DEFP[S.index][f]}" data-f="${f}" style="width:90px">`).join('') : '';
+        $('scParams').querySelectorAll('input').forEach(i => i.onchange = () => { P()[i.dataset.f] = Math.round(+i.value / STEP[S.index]) * STEP[S.index]; preview(); });
         preview();
     }
 
@@ -1218,7 +1220,7 @@
     const rulesOf = h => ({ candle: C_RULES, hybrid: H_RULES, trend: T_RULES, quick: Q_RULES })[h && h.mode] || RULES;
     const RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wloss', 'trail other leg %'], ['wsl', 'stop-loss %'], ['lock_on', '🔒 protect profit'], ['repl_on', '♻️ replacement'], ['wait', 'wait min'],
                    ['tparm', 'lock arm %'], ['tpstep', 'lock step %'], ['dist', 'replace pts OTM'], ['maxr', 'max rolls']];
-    window.scEdit = id => {
+    window.scEdit = async id => {
         const s = (S.items || []).find(x => x.id === id); if (!s) return;
         if (!['pending', 'repeat'].includes(s.status) || s.attach) return scEditInline(s);
         const L = s.legs.map(l => (l.concat([0, 0, 0, 1, ''])).slice(0, 5));
@@ -1230,14 +1232,17 @@
             if (s.harvest.mode === 'short') { const h = s.harvest; $('hvSSlOn').checked = h.sl_on ?? true; $('hvSSl').value = String(h.sl || 30); $('hvSKill').value = h.kill;
                 $('hvSRTrig').value = h.rtrig; $('hvSRTo').value = h.rto; $('hvSRMax').value = h.rmax; $('hvSRatio').value = h.ratio;
                 $('hvSSL').value = h.wsl; $('hvSStpOn').checked = !!h.cstp_on; $('hvSStp').value = h.cstp; $('hvSGiveOn').checked = !!h.cgive_on; $('hvSTgt').value = h.ctgt; $('hvSGive').value = h.cgive;
-                const sc = L.find(l => l[1] === 'CE' && l[0] === 'SELL'), bc = L.find(l => l[1] === 'CE' && l[0] === 'BUY'); if (sc && bc) $('hvSHedge').value = (+bc[2] || 0) - (+sc[2] || 0); }
+            }
             [['T', 'trend'], ['O', 'quick']].forEach(([X, md]) => { if (s.harvest.mode !== md) return; const h = s.harvest;
                 $(`hv${X}SL`).value = h.wsl; $(`hv${X}StpOn`).checked = !!h.cstp_on; $(`hv${X}Stp`).value = h.cstp; $(`hv${X}GiveOn`).checked = !!h.cgive_on; $(`hv${X}Tgt`).value = h.ctgt; $(`hv${X}Give`).value = h.cgive; });
             if (s.harvest.mode === 'trend') { const h = s.harvest; $('hvTPick').value = h.tpick; $('hvTTsl').value = h.tsl; $('hvTAddOn').checked = !!h.padd_on; $('hvTAdd').value = h.padd; $('hvTAddMax').value = h.pmax; }
             if (s.harvest.mode === 'quick') { $('hvQTgtOn').checked = s.harvest.qtgt_on ?? true; $('hvQTgt').value = s.harvest.qtgt ?? 1; }
             $('hvTick').value = String(s.harvest.tick || 30); $('hvBalOn').checked = !!s.harvest.bal_on; $('hvBalPts').value = s.harvest.bal_pts ?? 10; $('hvBalWait').value = s.harvest.bal_wait ?? 2; H.editId = id; $('hvCapOn').checked = !!s.harvest.cap; if (s.harvest.cap) $('hvCap').value = s.harvest.cap; hvCapUi();
             if (s.harvest.mode === 'candle') { $('hvCFrame').value = s.harvest.cframe || 15; $('hvCWin').value = s.harvest.cwin || 5; }
-            clickSeg('hvSrc', 'new'); H.wantExp = s.expiry; clickSeg('hvIdx', s.index);
+            clickSeg('hvSrc', 'new'); H.wantExp = s.expiry;
+            if (!await window.bvrPickUnder('hvIdx', s.index)) { $('hvMsg').innerHTML = `<span class="text-red-400">${esc(s.index)} is not in the list any more — can't edit this one</span>`; return; }
+            if (s.harvest.mode === 'short') { const sc = L.find(l => l[1] === 'CE' && l[0] === 'SELL'), bc = L.find(l => l[1] === 'CE' && l[0] === 'BUY');
+                if (sc && bc) $('hvSHedge').value = (+bc[2] || 0) - (+sc[2] || 0); }
             clickSeg('hvStrat', (short ? 's' : '') + (strangle ? 'strangle' : 'straddle'));
             if (strangle) $('hvWidth').value = kc; else H.adj = { CE: kc, PE: kp };
             $('hvLots').value = s.lots; $('hvProd').value = s.product;
@@ -1253,8 +1258,9 @@
         } else {
             const key = Object.keys(pool()).find(k => pool()[k].name === s.name);
             if (key) S.key = key;
-            S.params = s.params || {}; S.wantExp = s.expiry;
-            clickSeg('scIdx', s.index); S.adj = []; S.adjKey = S.key + S.index;
+            S.wantExp = s.expiry;
+            if (!await window.bvrPickUnder('scIdx', s.index)) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(s.index)} is not in the list any more — can't edit this one</span>`; return; }
+            S.pmap = { [s.index]: Object.assign({}, s.params || {}) }; S.adj = []; S.adjKey = S.key + S.index;
             const base = relLegs();
             S.adj = (s.legs || []).map((l, i) => typeof l[2] === 'number' && base[i] && typeof base[i][2] === 'number' ? Math.round((l[2] - base[i][2]) / STEP[S.index]) : 0);
             paramsUi();
@@ -1440,7 +1446,7 @@
             const b = e.target.closest('button');
             if (e.target === pop || (b && b.dataset.x)) return pop.remove();
             const row = e.target.closest('.sc-prow');
-            if (row) { S.key = row.dataset.k; S.params = {}; pop.remove(); paramsUi(); }
+            if (row) { S.key = row.dataset.k; S.pmap = {}; pop.remove(); paramsUi(); }
         });
         document.addEventListener('keydown', function esc_(e) { if (e.key === 'Escape') { pop.remove(); document.removeEventListener('keydown', esc_); } });
         document.body.appendChild(pop);

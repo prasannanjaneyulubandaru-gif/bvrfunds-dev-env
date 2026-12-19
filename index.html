@@ -27,6 +27,15 @@
             const x = (sel._list || []).find(y => y.symbol === sel.value) || {}; onPick(sel.value, x.gap || 1, x); });
         seg.addEventListener('click', e => { if (e.target.closest('button')) { sel.value = ''; sel.classList.remove('on'); } }, true);
     };
+    // Select an underlying on a seg + its Stocks dropdown, index or stock alike (used when editing a saved schedule)
+    window.bvrPickUnder = async (segId, v) => {
+        const seg = document.getElementById(segId); if (!seg) return false;
+        const b = seg.querySelector(`[data-v="${v}"]`); if (b) { b.click(); return true; }
+        const sel = seg.nextElementSibling; if (!sel || !sel.classList.contains('bvr-stock')) return false;
+        if (!sel._list) { await window.bvrStocks(); await new Promise(r => setTimeout(r, 0)); }
+        sel.value = v; if (sel.value !== v) return false;
+        sel.dispatchEvent(new Event('change')); return true;
+    };
     </script>
     <style>.bvr-stock { padding: 4px 8px; border: 1px solid var(--border, #1f3a4d); border-radius: 8px; background: transparent; color: inherit; font-weight: 600; font-size: 12px; } #positionsList.pos-only-open .position-closed { display: none; } .bvr-stock.on { background: #14b8a6; color: #042f2e; }</style>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1872,9 +1881,9 @@
     <script src="lock.js?v=20261201q"></script>
     <script src="insights.js?v=20261209a"></script>
     <script src="simulate.js?v=20261216d"></script>
-    <script src="schedules.js?v=20261219b"></script>
+    <script src="schedules.js?v=20261219c"></script>
     <script src="lab.js?v=20261219b"></script>
-    <script src="backtest.js?v=20261217b"></script>
+    <script src="backtest.js?v=20261219c"></script>
     <script src="strategies.js?v=20261217h"></script>
     <script src="engine_deploy.js?v=20261210b"></script>
     <script src="rules_deploy.js?v=20261218a"></script>

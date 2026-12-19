@@ -6,6 +6,8 @@
     const call = (path, body) => fetch(`${API}/api/${path}`, { method: body ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
     const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
+    // distances kept per underlying (never carried from one underlying to another)
+    const BP = () => ((B.pmap = B.pmap || {})[B.index] = B.pmap[B.index] || {});
     const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 1500, in: 100, out: 300 } };
     Object.values(DEFP).forEach(d => { d.rbuy = 0; d.rsell = d.in * 4; });   // rockets: buy at ATM, sell 4 ITM steps
     const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM', rbuy: 'Buy OTM', rsell: 'Sell ITM' };
@@ -53,9 +55,9 @@
         </div>
         <div id="btOut"></div>`;
         $('btIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
-            [...$('btIdx').children].forEach(x => x.classList.toggle('on', x === b)); B.index = b.dataset.v; B.params = {}; params(); expiries(); };
+            [...$('btIdx').children].forEach(x => x.classList.toggle('on', x === b)); B.index = b.dataset.v; params(); expiries(); };
         window.bvrStockSel && window.bvrStockSel('btIdx', (v, g) => { STEP[v] = g; DEFP[v] = { in: g, out: 2 * g, wing: 4 * g, hedge: 8 * g, rbuy: 0, rsell: 4 * g };
-            B.index = v; B.params = {}; params(); expiries(); });
+            B.index = v; params(); expiries(); });
         $('btStrat').onclick = picker;
         $('btResolve').onclick = resolve;
         expiries();
@@ -69,12 +71,12 @@
         if (!st) return;
         $('btStrat').innerHTML = `<b>${esc(st.name)}</b> <span class="st-dir st-dir-${st.dir}">${DIR[st.dir]}</span><span class="sc-pick-ch">Change ▾</span>`;
         const uses = (st.uses || []).filter(f => f !== 'sk');
-        $('btParams').innerHTML = uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[B.index]}" value="${B.params[f] ?? DEFP[B.index][f]}" data-f="${f}" style="width:80px">`).join('');
-        $('btParams').querySelectorAll('input').forEach(i => i.onchange = () => { B.params[i.dataset.f] = +i.value; });
+        $('btParams').innerHTML = uses.map(f => `<label>${LBL[f]}</label><input type="number" step="${STEP[B.index]}" value="${BP()[f] ?? DEFP[B.index][f]}" data-f="${f}" style="width:80px">`).join('');
+        $('btParams').querySelectorAll('input').forEach(i => i.onchange = () => { BP()[i.dataset.f] = Math.round(+i.value / STEP[B.index]) * STEP[B.index] || +i.value; });
     }
     function relLegs() {
         const st = pool()[B.key];
-        const p = Object.assign({}, DEFP[B.index], B.params, { sk: 'R500' });
+        const p = Object.assign({}, DEFP[B.index], BP(), { sk: 'R500' });
         return st.legs(0, p).map(([side, type, k, mult, tag]) => [side, type, k == null ? null : k, (mult || 1) * (+$('btLots').value || 1), tag || '']);
     }
     async function resolve() {
@@ -324,7 +326,7 @@
         pop.addEventListener('click', e => {
             const h = e.target.closest('.st-pcol-h'); if (h) { tab = h.dataset.tab; draw(); return; }
             const b = e.target.closest('button'); if (e.target === pop || (b && b.dataset.x)) return pop.remove();
-            const row = e.target.closest('.sc-prow'); if (row) { B.key = row.dataset.k; B.params = {}; pop.remove(); params(); }
+            const row = e.target.closest('.sc-prow'); if (row) { B.key = row.dataset.k; B.pmap = {}; pop.remove(); params(); }
         });
         document.body.appendChild(pop);
     }

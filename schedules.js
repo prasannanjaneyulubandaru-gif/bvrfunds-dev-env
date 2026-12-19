@@ -9,8 +9,16 @@
         headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
     const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
     // strategy distances are kept per underlying, so one underlying's values never carry over to another
+    // stocks list monthly contracts only — their expiry rule is locked to Monthly
+    const IDXS = ['NIFTY', 'BANKNIFTY', 'SENSEX'];
+    function expRuleUi(v, ids) {
+        ids.forEach(id => { const el = $(id); if (!el) return;
+            if (el.dataset.orig == null) el.dataset.orig = el.innerHTML;
+            if (IDXS.includes(v)) { if (el.disabled) { el.innerHTML = el.dataset.orig; el.disabled = false; } }
+            else { el.innerHTML = '<option value="month">Monthly — next month on expiry day</option>'; el.disabled = true; } });
+    }
     const P = () => ((S.pmap = S.pmap || {})[S.index] = S.pmap[S.index] || {});
-    const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 1500, in: 100, out: 300 } };
+    const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 2500, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 2500, in: 100, out: 300 } };
     Object.values(DEFP).forEach(d => { d.rbuy = 0; d.rsell = d.in * 4; });   // rockets: buy at ATM, sell 4 ITM steps
     const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM', rbuy: 'Buy OTM', rsell: 'Sell ITM' };
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
@@ -219,7 +227,7 @@
         const segClick = (id, fn) => { $(id)._fn = fn; $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
         $('scStrat').onclick = picker;
-        segClick('scIdx', v => { S.index = v; document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
+        segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price'); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
         ExitRules.wire('sc');
@@ -228,7 +236,7 @@
         $('scGo').onclick = () => submit(false);
         $('scNow').onclick = () => submit(true);
         segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', !/strangle/.test(v)); H.adj = { CE: 0, PE: 0 }; hvSUi(); hvPreview(); });
-        segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = H.kind === 'short' ? DEFP[v].wing : v === 'BANKNIFTY' ? 200 : v === 'SENSEX' ? 300 : 100;
+        segClick('hvIdx', v => { H.index = v; expRuleUi(v, ['hvExpRule', 'hvBtExp']); H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = H.kind === 'short' ? DEFP[v].wing : v === 'BANKNIFTY' ? 200 : v === 'SENSEX' ? 300 : 100;
             if (H.kind === 'short') $('hvSHedge').value = v === 'NIFTY' ? 700 : DEFP[v].hedge; hvExpiries(); });
         $('hvWidth').addEventListener('change', () => { H.adj = { CE: 0, PE: 0 }; });
         hvEntryMin();
@@ -1079,7 +1087,7 @@
         const bulk = `<div class="sc-row" style="justify-content:flex-end;gap:6px">${exw.length > 1 ? `<button class="sc-x" onclick="scStopExitWatches()">⏹ Stop all ${exw.length} exit-rule watches</button>` : ''}
             ${bb('pause', '⏸️ Pause all', B.pause.length)}${bb('resume', '▶️ Resume all', B.resume.length)}${bb('stop', '⏹ Stop all', B.stop.length, '')}${bb('del', '🗑 Delete all finished', B.del.length, 'sc-del')}</div>`;
         el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
-            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule] || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
+            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 <span class="sc-acts">${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>` : ''}
                 ${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}

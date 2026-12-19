@@ -165,8 +165,8 @@
             <div id="scDesc" class="sc-desc"></div>
             <div id="scPreview" class="sc-pv">…</div>
         </div>
-        <div class="sc-two scStratBox" style="display:none">
-          <div class="sc-card">
+        <div class="scStratBox" style="display:none">
+          <div class="sc-card sc-mt">
             <div class="sc-sec0">Entry</div>
             <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price']], 'time')}</div>
             <div class="sc-row" id="scTimeRow"><label>Time</label><input id="scAt" type="time" min="09:15" max="15:29" step="1" value="09:20"><span class="text-xs text-gray-500">seconds allowed, e.g. 09:15:30</span></div>
@@ -182,26 +182,9 @@
                 <span class="scNow text-xs text-gray-400"></span>
                 <span class="sc-inline"><button type="button" class="sc-pm" onclick="scSpotPm(-1)" title="spot − points">−</button><input id="scPts" type="number" min="5" step="5" value="100" style="width:72px"><button type="button" class="sc-pm" onclick="scSpotPm(1)" title="spot + points">+</button><span class="text-xs text-gray-500">sets the level to spot ∓ points (between: spot − / spot +)</span></span></div>
           </div>
-          <div class="sc-card">
+          <div class="sc-card sc-mt" data-exit>
             <div class="sc-sec0">Exit <span class="text-gray-500 font-normal text-xs">optional — whichever comes first</span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExAtOn"> At time</label>
-                <input id="scExAt" type="time" min="09:15" max="15:29" step="1" value="15:15" disabled></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExRngOn"> If <span class="scIdxName">NIFTY</span> goes outside</label>
-                <select id="scExRng" disabled><option value="points">± points from the entry</option><option value="breakeven">the breakevens (from actual fills)</option><option value="custom">my own range</option></select>
-                <span id="scExPts" class="hidden"><label>−</label><input id="scExDn" type="number" min="5" step="5" value="100" style="width:80px"><label>/ +</label><input id="scExUp" type="number" min="5" step="5" value="100" style="width:80px"><span class="text-xs text-gray-500">points from <span class="scIdxName">NIFTY</span> at the entry fill</span></span>
-                <span id="scExCustom" class="hidden"><input id="scExLo" type="number" step="5" placeholder="low" style="width:90px"> –
-                    <input id="scExHi" type="number" step="5" placeholder="high" style="width:90px"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExPHiOn"> If P&amp;L is at or above ₹</label><input id="scExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
-                <label class="sc-chk"><input type="checkbox" id="scExPLoOn"> at or below ₹</label><input id="scExPLo" type="number" step="100" value="-1000" style="width:100px" disabled>
-                <span class="text-xs text-gray-500">total P&amp;L of the legs it filled — any value, negative or 0 too</span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExLkOn"> 🔒 Profit lock: once P&amp;L reaches</label><input id="scExLkA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
-                <label>exit if it falls back to</label><input id="scExLkF" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
-                <span id="scExLkRs" class="text-xs text-gray-500"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="scExTlOn"> 📈 Trailing lock: once P&amp;L reaches</label><input id="scExTlA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
-                <label>lock</label><input id="scExTlL" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
-                <label>· every further</label><input id="scExTlS" type="number" step="0.25" min="0.05" value="0.5" style="width:80px" disabled><span>% raises the lock by that much</span>
-                <span id="scExTlRs" class="text-xs text-gray-500"></span></div>
-            <div class="text-xs text-gray-500">% of capital = the margin <b>Required</b> shown above (<span id="scExCap">—</span>)</div>
+            ${ExitRules.html('sc', { und: 'NIFTY' })}
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
         </div>
@@ -239,19 +222,11 @@
         segClick('scIdx', v => { S.index = v; document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price'); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
-        $('scExAtOn').onchange = () => { $('scExAt').disabled = !$('scExAtOn').checked; };
-        $('scExRngOn').onchange = () => { $('scExRng').disabled = !$('scExRngOn').checked; custom(); };
-        const custom = () => { const on = $('scExRngOn').checked, v = $('scExRng').value;
-            $('scExCustom').classList.toggle('hidden', !(on && v === 'custom')); $('scExPts').classList.toggle('hidden', !(on && v === 'points'));
-            if (on && v === 'custom' && S.spot && !$('scExLo').value && !$('scExHi').value) { const r = Math.round(S.spot / 5) * 5; $('scExLo').value = r - 100; $('scExHi').value = r + 100; } };
-        ['scExPHi', 'scExPLo'].forEach(k => { $(k + 'On').onchange = () => { $(k).disabled = !$(k + 'On').checked; }; });
-        $('scExRng').onchange = custom;
+        ExitRules.wire('sc');
+        $('scExRng').addEventListener('change', () => { if ($('scExRng').value === 'custom' && S.spot && !$('scExLo').value && !$('scExHi').value) { const r = Math.round(S.spot / 5) * 5; $('scExLo').value = r - 100; $('scExHi').value = r + 100; } });
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = () => submit(false);
         $('scNow').onclick = () => submit(true);
-        $('scExLkOn').onchange = () => { $('scExLkA').disabled = $('scExLkF').disabled = !$('scExLkOn').checked; lockRs(); };
-        $('scExTlOn').onchange = () => { $('scExTlA').disabled = $('scExTlL').disabled = $('scExTlS').disabled = !$('scExTlOn').checked; lockRs(); };
-        ['scExLkA', 'scExLkF', 'scExTlA', 'scExTlL', 'scExTlS'].forEach(k => { $(k).oninput = lockRs; });
         segClick('hvStrat', v => { $('hvWidthW').classList.toggle('hidden', !/strangle/.test(v)); H.adj = { CE: 0, PE: 0 }; hvSUi(); hvPreview(); });
         segClick('hvIdx', v => { H.index = v; H.adj = { CE: 0, PE: 0 }; $('hvWidth').step = STEP[v]; $('hvWidth').value = H.kind === 'short' ? DEFP[v].wing : v === 'BANKNIFTY' ? 200 : v === 'SENSEX' ? 300 : 100;
             if (H.kind === 'short') $('hvSHedge').value = v === 'NIFTY' ? 700 : DEFP[v].hedge; hvExpiries(); });
@@ -335,17 +310,7 @@
         else $('scLevel').value = r + dir * p;
     };
     // ── 🧪 Strategy backtest: Option Lab replay data (lab/bt/resolve + lab/bt/data) + this card's exit rules ──
-    function sbExit() {
-        const x = {};
-        if ($('scExAtOn').checked) x.at = $('scExAt').value.slice(0, 5);
-        if ($('scExRngOn').checked) { x.range = $('scExRng').value;
-            if (x.range === 'custom') { x.low = +$('scExLo').value || null; x.high = +$('scExHi').value || null; }
-            if (x.range === 'points') { x.down = +$('scExDn').value || null; x.up = +$('scExUp').value || null; } }
-        if ($('scExPHiOn').checked && $('scExPHi').value !== '') x.pnl_hi = +$('scExPHi').value;
-        if ($('scExPLoOn').checked && $('scExPLo').value !== '') x.pnl_lo = +$('scExPLo').value;
-        if (!lockGet(x, m => { throw new Error(m); })) return x;
-        return x;
-    }
+    function sbExit() { const x = ExitRules.get('sc'); if (x.at) x.at = x.at.slice(0, 5); return x; }
     // one run = the backend replay (📦 archive for expired contracts, else Kite) with mode 'rules'
     async function sbOne(f, x, date, at) {
         const d = await call('schedules/wing-backtest', 'POST', { index: f.index, expiry: f.expiry, lots: f.lots, legs: f.legs, day: date, at,
@@ -929,7 +894,7 @@
                 const f = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
                 const be = d.breakevens || [];
                 const r = v => v == null ? '—' : Math.round(v);
-                S.lastOrders = d.orders; S.req = d.required || null; lockRs();
+                S.lastOrders = d.orders; S.req = d.required || null; ExitRules.setCap('sc', S.req);
                 $('scPreview').innerHTML = `
                     <div class="bt-legs">${d.orders.map((o, i) => { const k = (relLegs()[i] || [])[2], sell = o.transaction_type === 'SELL';
                         return `<div class="bt-leg ${sell ? 'bk-sell' : 'bk-buy'}"><span class="bk-side">${sell ? 'S' : 'B'}</span>
@@ -946,33 +911,6 @@
         }, 250);
     }
 
-    // % locks: values are % of the margin Required in the preview (S.req)
-    function lockGet(x, msg) {
-        if ($('scExLkOn').checked) {
-            if ($('scExLkA').value.trim() === '' || $('scExLkF').value.trim() === '') return msg('Fill in both profit-lock %');
-            if (+$('scExLkF').value >= +$('scExLkA').value) return msg('Profit lock: the exit % must be below the % that arms it');
-            x.lock_pct_arm = +$('scExLkA').value; x.lock_pct_floor = +$('scExLkF').value;
-        }
-        if ($('scExTlOn').checked) {
-            if (['scExTlA', 'scExTlL', 'scExTlS'].some(k => $(k).value.trim() === '')) return msg('Fill in all three trailing-lock %');
-            if (+$('scExTlL').value >= +$('scExTlA').value) return msg('Trailing lock: the lock % must be below the % that arms it');
-            if (+$('scExTlS').value <= 0) return msg('Trailing lock: the step must be above 0');
-            x.tl_arm = +$('scExTlA').value; x.tl_lock = +$('scExTlL').value; x.tl_step = +$('scExTlS').value;
-        }
-        if (x.lock_pct_arm != null || x.tl_arm != null) { if (!S.req) return msg('Wait for the Required margin to load — the % locks are measured on it'); x.cap = Math.round(S.req); }
-        return true;
-    }
-    const rsTxt = v => '₹' + Math.round(v).toLocaleString('en-IN');
-    function lockRs() {
-        const c = S.req, ok = v => c && $(v).value !== '';
-        $('scExCap').textContent = c ? rsTxt(c) : '—';
-        $('scExLkRs').textContent = $('scExLkOn').checked && ok('scExLkA') && ok('scExLkF') ? `≈ ${rsTxt(c * $('scExLkA').value / 100)} → ${rsTxt(c * $('scExLkF').value / 100)}` : '';
-        $('scExTlRs').textContent = $('scExTlOn').checked && ok('scExTlA') && ok('scExTlL') && ok('scExTlS') ? `≈ arms ${rsTxt(c * $('scExTlA').value / 100)}, locks ${rsTxt(c * $('scExTlL').value / 100)}, +${rsTxt(c * $('scExTlS').value / 100)} steps` : '';
-    }
-    const lockTxt = x => [x.lock_arm != null && `🔒 back to ₹${x.lock_floor} after reaching ₹${x.lock_arm}`,
-        x.lock_pct_arm != null && `🔒 back to ${x.lock_pct_floor}% after reaching ${x.lock_pct_arm}% of ₹${Math.round(x.cap).toLocaleString('en-IN')}`,
-        x.tl_arm != null && `📈 trailing lock ${x.tl_lock}% from ${x.tl_arm}%, +${x.tl_step}% steps`].filter(Boolean);
-    window.scLockTxt = lockTxt;
     async function submit(now) {
         const body = form();
         const kind = now ? 'time' : segVal('scTrig');
@@ -981,17 +919,7 @@
         else if ($('scOp').value === 'between') body.trigger = { kind, op: 'between', low: +$('scLevel').value, high: +$('scHigh').value };
         else body.trigger = { kind, op: $('scOp').value, level: +$('scLevel').value };
         body.repeat = !now && kind === 'time' ? repGet('sc') : null;
-        body.exit = {};
-        if ($('scExAtOn').checked) body.exit.at = $('scExAt').value;
-        if ($('scExRngOn').checked) {
-            body.exit.range = $('scExRng').value;
-            if (body.exit.range === 'custom') { body.exit.low = $('scExLo').value || null; body.exit.high = $('scExHi').value || null; }
-            if (body.exit.range === 'points') { body.exit.down = $('scExDn').value || null; body.exit.up = $('scExUp').value || null; }
-        }
-        if (['scExPHi', 'scExPLo'].some(k => $(k + 'On').checked && $(k).value.trim() === '')) { $('scMsg').innerHTML = '<span class="text-red-400">Fill in the P&L amount you ticked (0 is allowed)</span>'; return; }
-        if ($('scExPHiOn').checked) body.exit.pnl_hi = +$('scExPHi').value;
-        if ($('scExPLoOn').checked) body.exit.pnl_lo = +$('scExPLo').value;
-        if (!lockGet(body.exit, m => { $('scMsg').innerHTML = `<span class="text-red-400">${esc(m)}</span>`; return false; })) return;
+        try { body.exit = ExitRules.get('sc'); } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; return; }
         body.trail = { on: false };
         const t = body.trigger;
         const when = now ? 'NOW' : body.repeat ? repTxt(body.repeat) : t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
@@ -999,9 +927,7 @@
         body.paper = segVal('scPaper') === 'paper';
         if (body.paper) body.trail = { on: false };
         const x = body.exit;
-        const ex = [x.at && `at ${x.at}`, x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${S.index} −${x.down || '—'} / +${x.up || '—'} pts from the entry` : `outside ${x.low || '—'}–${x.high || '—'}`),
-            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
-            ...lockTxt(x)].filter(Boolean).join(' or ');
+        const ex = ExitRules.text(x, S.index).join(' or ');
         if (now && S.editId) { $('scMsg').innerHTML = '<span class="text-red-400">Finish or cancel the edit first — Deploy now makes a new run</span>'; return; }
         if (!confirm(`Enter ${body.name} (${S.index} ${body.expiry}, ${body.lots} lot, ${body.product}) ${when}.\n` +
             `Exit: ${ex || 'manual'}.\n\n${body.paper ? '📝 PAPER — nothing is sent to Kite; fills and exits at LTP.' : '⚡ LIVE — orders are placed automatically at MARKET.'}`)) return;
@@ -1124,7 +1050,7 @@
         const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
             x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`, x.range === 'points' && `entry −${x.down ?? '—'} / +${x.up ?? '—'} pts`,
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
-            x.lock_arm != null && `🔒 ₹${x.lock_arm}→₹${x.lock_floor}`, x.lock_pct_arm != null && `🔒 ${x.lock_pct_arm}%→${x.lock_pct_floor}%`,
+            x.lock_arm != null && `🔒 ₹${x.lock_arm}→₹${x.lock_floor}`, x.lock_pct_arm != null && `🔒 ${x.lock_pct_arm}%→${x.lock_pct_floor}%`, x.kill_pct != null && `🛑 −${x.kill_pct}%`,
             x.tl_arm != null && `📈 ${x.tl_arm}%/${x.tl_lock}% +${x.tl_step}%`].filter(Boolean).join(' · ');
         const badge = { pending: 'sc-b-p', firing: 'sc-b-f', open: 'sc-b-o', closing: 'sc-b-f', closed: 'sc-b-d', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
@@ -1270,16 +1196,7 @@
             else { $('scOp').value = t.op; $('scOp').onchange(); $('scLevel').value = t.op === 'between' ? t.low : t.level; if (t.op === 'between') $('scHigh').value = t.high; }
             repSet('sc', s.repeat, t.at);
             const x = s.exit || {};
-            $('scExAtOn').checked = !!x.at; $('scExAt').disabled = !x.at; if (x.at) $('scExAt').value = x.at;
-            $('scExRngOn').checked = !!x.range; $('scExRng').disabled = !x.range; if (x.range) $('scExRng').value = x.range;
-            if (x.range === 'custom') { $('scExLo').value = x.low ?? ''; $('scExHi').value = x.high ?? ''; }
-            if (x.range === 'points') { $('scExDn').value = x.down ?? ''; $('scExUp').value = x.up ?? ''; }
-            [['scExPHi', x.pnl_hi], ['scExPLo', x.pnl_lo]].forEach(([k, v]) => { $(k + 'On').checked = v != null; $(k).disabled = v == null; if (v != null) $(k).value = v; });
-            // ₹ locks of older schedules show as % of today's Required (saving keeps them as %)
-            const lp = x.lock_pct_arm != null ? [x.lock_pct_arm, x.lock_pct_floor] : x.lock_arm != null && S.req ? [x.lock_arm, x.lock_floor].map(v => +(v / S.req * 100).toFixed(2)) : null;
-            $('scExLkOn').checked = !!lp; if (lp) { $('scExLkA').value = lp[0]; $('scExLkF').value = lp[1]; } $('scExLkOn').onchange();
-            $('scExTlOn').checked = x.tl_arm != null; if (x.tl_arm != null) { $('scExTlA').value = x.tl_arm; $('scExTlL').value = x.tl_lock; $('scExTlS').value = x.tl_step; } $('scExTlOn').onchange();
-            $('scExRng').onchange();
+            ExitRules.set('sc', x);
             const tr = s.trail || {};
             clickSeg('scPaper', s.paper ? 'paper' : 'live');
             S.editId = id; $('scGo').textContent = '💾 Save changes';

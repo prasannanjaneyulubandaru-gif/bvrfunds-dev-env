@@ -14,8 +14,13 @@
     function expRuleUi(v, ids) {
         ids.forEach(id => { const el = $(id); if (!el) return;
             if (el.dataset.orig == null) el.dataset.orig = el.innerHTML;
-            if (IDXS.includes(v)) { if (el.disabled) { el.innerHTML = el.dataset.orig; el.disabled = false; } }
-            else { el.innerHTML = '<option value="month">Monthly — next month on expiry day</option>'; el.disabled = true; } });
+            if (IDXS.includes(v)) { if (el.dataset.stock) { el.innerHTML = el.dataset.orig; el.disabled = false; delete el.dataset.stock; } const w = $(id + 'Warn'); if (w) w.classList.add('hidden'); }
+            else {    // stocks: monthly contracts only · the Strategy selects also offer hedges this month + sells next month
+                const keep = el.value, mix = ['scExpRule', 'sbExpRule'].includes(id);
+                el.innerHTML = '<option value="month">Monthly — next month on expiry day</option><option value="nextm">Next monthly</option>' +
+                    (mix ? '<option value="mix">Hedges this month · sells next month</option>' : '');
+                el.value = [...el.options].some(o => o.value === keep) ? keep : 'month'; el.disabled = false; el.dataset.stock = '1';
+                const w = $(id + 'Warn'); if (w) w.classList.toggle('hidden', el.value !== 'mix'); } });
     }
     const P = () => ((S.pmap = S.pmap || {})[S.index] = S.pmap[S.index] || {});
     const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 2500, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 2500, in: 100, out: 300 } };
@@ -182,7 +187,8 @@
                 <span id="scRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="scDay" value="${i}" checked> ${d}</label>`).join('')}
                 <label>at times</label><input id="scTimes" type="text" placeholder="09:15:30, 11:00, 13:30" style="width:230px">
                 <label>expiry</label><select id="scExpRule"><option value="nearx">Nearest weekly — next weekly on expiry day</option><option value="near">Nearest weekly</option><option value="next">Next weekly</option><option value="month">Monthly</option><option value="date">The date picked above</option></select>
-                <span class="text-xs text-gray-500">each time is its own entry · the expiry rule is kept every day until you Edit it</span></span></div>
+                <span class="text-xs text-gray-500">each time is its own entry · the expiry rule is kept every day until you Edit it</span>
+                <span id="scExpRuleWarn" class="text-xs text-yellow-400 hidden">⚠️ the hedges expire a month before the sells — after this month's expiry the sells are unhedged (bigger margin, open risk) until you exit or roll · the breakeven exit is approximate across two expiries</span></span></div>
             <div class="sc-row hidden" id="scPriceRow"><label>When <span class="scIdxName">NIFTY</span></label>
                 <select id="scOp"><option value="gte">is at or above</option><option value="lte">is at or below</option><option value="between">is between</option></select>
                 <input id="scLevel" type="number" step="5" style="width:100px">
@@ -218,6 +224,7 @@
         <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📊 Results</summary>
             <div class="sc-row" id="prTabs"></div>
             <div class="sc-row"><input id="prFrom" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 8)}01"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
+                ${seg('prIdx', [['', 'All'], ['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], '')}
                 <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Trading month</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
                 <span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>
@@ -231,6 +238,9 @@
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price'); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
         ExitRules.wire('sc');
+        $('prIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('prIdx').children].forEach(x => x.classList.toggle('on', x === b)); PR_UND = b.dataset.v; prDraw(); };
+        window.bvrStockSel && window.bvrStockSel('prIdx', v => { PR_UND = v; prDraw(); });
+        $('scExpRule').addEventListener('change', () => $('scExpRuleWarn').classList.toggle('hidden', $('scExpRule').value !== 'mix'));
         $('scExRng').addEventListener('change', () => { if ($('scExRng').value === 'custom' && S.spot && !$('scExLo').value && !$('scExHi').value) { const r = Math.round(S.spot / 5) * 5; $('scExLo').value = r - 100; $('scExHi').value = r + 100; } });
         ['scExp', 'scLots', 'scProd'].forEach(id => $(id).addEventListener('change', preview));
         $('scGo').onclick = () => submit(false);
@@ -954,6 +964,7 @@
     // ── 📊 Results: ⚡ Live / 📝 Paper · day → instrument · leg cards (tap a row to fold) ──
     let PR = [], PR_MODE = (() => { try { return localStorage.getItem('pr_mode') || 'paper'; } catch (e) { return 'paper'; } })();
     const PR_SHUT = new Set();
+    let PR_UND = '';        // results: '' = every underlying, else NIFTY / BANKNIFTY / SENSEX / a stock
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
         try { const d = await call('schedules/paper-history'); if (!d.success) throw new Error(d.error);
@@ -1026,8 +1037,8 @@
         const f = $('prFrom').value, t = $('prTo').value, cnt = m => PR.filter(r => r.mode === m).length;
         $('prTabs').innerHTML = [['live', '⚡ Live'], ['paper', '📝 Paper']].map(([m, l]) =>
             `<button type="button" class="sc-x ${PR_MODE === m ? 'sc-ed' : ''}" style="flex:1;padding:8px;font-weight:700;${PR_MODE === m ? 'border-color:#14b8a6;background:#134e4a' : ''}" onclick="prMode('${m}')">${l} <small class="text-gray-400">${cnt(m)}</small></button>`).join('');
-        const R = PR.filter(r => r.mode === PR_MODE && (!f || r.day >= f) && (!t || r.day <= t));
-        if (!R.length) { o.innerHTML = `<div class="text-gray-400" style="padding:10px 0">No finished ${PR_MODE} runs${f || t ? ' in these dates' : ' yet'}.</div>`; $('prSum').textContent = ''; return; }
+        const R = PR.filter(r => r.mode === PR_MODE && (!f || r.day >= f) && (!t || r.day <= t) && (!PR_UND || r.index === PR_UND));
+        if (!R.length) { o.innerHTML = `<div class="text-gray-400" style="padding:10px 0">No finished ${PR_MODE} runs${PR_UND ? ' for ' + esc(PR_UND) : ''}${f || t ? ' in these dates' : ' yet'}.</div>`; $('prSum').textContent = ''; return; }
         const tot = R.reduce((a, r) => a + r.pnl, 0), w = R.filter(r => r.pnl > 0).length;
         $('prSum').innerHTML = `${f || t ? `${f || PR.from} → ${t || 'today'}` : 'From ' + (PR.from || '')} · ${R.length} run${R.length > 1 ? 's' : ''} · ${w} won · total ${prRs(tot)}`;
         const days = {}; R.forEach((r, i) => (days[r.day] = days[r.day] || []).push([r, i]));
@@ -1089,7 +1100,7 @@
         const bulk = `<div class="sc-row" style="justify-content:flex-end;gap:6px">${exw.length > 1 ? `<button class="sc-x" onclick="scStopExitWatches()">⏹ Stop all ${exw.length} exit-rule watches</button>` : ''}
             ${bb('pause', '⏸️ Pause all', B.pause.length)}${bb('resume', '▶️ Resume all', B.resume.length)}${bb('stop', '⏹ Stop all', B.stop.length, '')}${bb('del', '🗑 Delete all finished', B.del.length, 'sc-del')}</div>`;
         el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
-            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
+            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 <span class="sc-acts">${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>` : ''}
                 ${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}

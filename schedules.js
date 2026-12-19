@@ -329,12 +329,14 @@
     }
     const SB = { on: false, stop: false };
     // 📦 before a range backtest: offer to download the candles it would otherwise fetch from Kite run by run
-    async function dlAsk(index, days, expiry, rule, msg) {
-        const body = { index, days, expiry, exp_rule: rule === 'pick' ? null : rule };
+    // reach = how far from ATM the legs go (a ±2500 hedge → 2500): the download must cover it, not just the day's range
+    const legReach = legs => Math.max(0, ...(legs || []).map(l => typeof l[2] === 'number' ? Math.abs(l[2]) : 0));
+    async function dlAsk(index, days, expiry, rule, msg, reach) {
+        const body = { index, days, expiry, exp_rule: rule === 'pick' ? null : rule, reach: reach || 0 };
         let c; try { c = await call('schedules/archive-check', 'POST', body); } catch (e) { return; }
         if (!c || !c.success || !c.missing.length) return;
         const n = c.missing.length;
-        if (!confirm(`${n} of ${c.total} day(s) of ${index} candles are not downloaded — each of those runs fetches them from Kite (slow).\n\n` +
+        if (!confirm(`${n} of ${c.total} day(s) of ${index} candles are not downloaded${body.reach ? ` far enough (legs reach ±${body.reach} from ATM)` : ''} — each of those runs fetches them from Kite (slow).\n\n` +
             `OK = download them first (about ${Math.max(1, Math.round(n * 20 / 60))} min), then run fast. Saved for every later backtest too.\nCancel = run now from Kite.`)) return;
         const d = await call('schedules/archive-download', 'POST', body);
         if (!d.success) { msg(`<span class="text-red-400">${esc(d.error)}</span>`); return; }
@@ -364,7 +366,7 @@
             }
         }
         if (!runs.length) { $('sbMsg').textContent = range && !$('sbTimes').value.trim() ? 'Add at least one time, e.g. 09:20' : 'No weekdays in that range (on or before today / the expiry), or no valid times (HH:MM or HH:MM:SS)'; return; }
-        if (range) await dlAsk(f.index, [...new Set(runs.map(r => r[0]))], f.expiry, rule, h => { $('sbMsg').innerHTML = h; });
+        if (range) await dlAsk(f.index, [...new Set(runs.map(r => r[0]))], f.expiry, rule, h => { $('sbMsg').innerHTML = h; }, legReach(f.legs));
         const rows = [];
         SB.on = true; SB.stop = false; $('sbRGo').textContent = '■ Stop';
         for (const [k, [date, at]] of runs.entries()) {
@@ -637,7 +639,7 @@
         }
         if (isCandle() && cBad(times)) { $('hvBrMsg').innerHTML = `<span class="text-red-400">${esc(cBad(times))}</span>`; return; }
         if (!days.length || !times.length) { $('hvBrMsg').innerHTML = '<span class="text-red-400">No weekdays (on or before the expiry) or no times</span>'; return; }
-        await dlAsk(H.index, days, exp, xr, h => { $('hvBrMsg').innerHTML = h; });
+        await dlAsk(H.index, days, exp, xr, h => { $('hvBrMsg').innerHTML = h; }, (() => { try { return legReach(hvBody().legs); } catch (e) { return 0; } })());
         const after = +$('hvExAfter').value || 30, rules = Object.assign({ on: true }, hvRules()), base = hvBody();
         const rows = [], total = days.length * times.length, kind = H.kind;
         B_RUN.on = true; B_RUN.stop = false; B_RUN.kind = kind; $('hvBrGo').textContent = '■ Stop';

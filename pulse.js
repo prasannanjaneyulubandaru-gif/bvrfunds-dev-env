@@ -21,7 +21,7 @@
                     <label>Sort</label><select id="puSort"><option value="signal">Calmest first</option><option value="rich">Richest premium</option><option value="name">List order</option></select>
                     <span id="puVix" class="text-sm"></span><span style="flex:1"></span>
                     <span id="puAt" class="text-xs text-gray-400"></span><button type="button" class="sc-sim" onclick="pulseLoad()">↻ Refresh</button></div>
-                <style>.pu-h{text-align:center;font-size:11px}.pu-c{text-align:center;font-size:12px;font-weight:700;color:#f1f5f9;text-shadow:0 1px 2px rgba(0,0,0,.55);padding:6px 4px;min-width:46px;border-left:1px solid #13213a}.pu-ld{padding:3px 10px;border:1px solid #14b8a6;border-radius:6px;color:#5eead4;font-size:12px;font-weight:700}</style>
+                <style>.pu-h{text-align:center;font-size:11px}.pu-c{text-align:center;font-size:12px;font-weight:700;color:#f1f5f9;text-shadow:0 1px 2px rgba(0,0,0,.55);padding:6px 4px;min-width:46px;border-left:1px solid #13213a}.pu-ld{padding:1px 6px;border:1px solid #1f3a4d;border-radius:6px;font-size:13px;line-height:1.4;opacity:.8}.pu-ld:hover{opacity:1;border-color:#14b8a6}.pu-g{text-align:center;font-size:11px;color:#5eead4;border-bottom:1px solid #1f3a4d}</style>
                 <div class="text-xs text-gray-400">🟢 calm — good to sell a straddle · 🟡 slightly volatile · 🔴 volatile, stay out. Range is judged against what is normal <b>by this time of day</b>;
                     premium = what the ATM straddle prices in per day ÷ what it has actually moved (above 1 = rich for sellers).</div>
                 <div id="puOut" class="text-sm text-gray-400" style="margin-top:8px">Loading…</div></div>`;
@@ -54,20 +54,22 @@
     }
     function decay(r) {
         const d = r.decay;
-        if (!d) return `<td class="pu-c" colspan="${HRS.length + 2}">${r.index ? (P.data && P.data.loading ? '⏳' : '—')
-            : r.expiry ? `<button type="button" class="pu-ld" onclick="pulseDecay('${esc(r.sym)}', this)">⏬ Load hourly decay</button>` : '—'}</td>`;
+        if (!d) return `<td colspan="${HRS.length + 1}"></td><td class="pu-c">${r.index ? (P.data && P.data.loading ? '⏳' : '—')
+            : r.expiry ? `<button type="button" class="pu-ld" title="load ${esc(r.sym)}'s hourly decay" onclick="pulseDecay('${esc(r.sym)}', this)">⏬</button>` : '—'}</td>`;
         if (d.err) return `<td class="pu-c text-gray-500" colspan="${HRS.length + 2}" title="${esc(d.err)}">—</td>`;
         const h = Object.fromEntries(d.hours);
         return cell(d.over, d.open) + HRS.map(t => cell(h[t], d.open)).join('') +
             `<td class="pu-c ${d.total < 0 ? 'text-red-400' : 'text-green-400'}" title="straddle ${d.open} → ${d.close} on ${esc(d.day)}"><b>${d.total > 0 ? '+' : ''}${(+d.total).toFixed(1)}</b></td>`;
     }
+    const decDay = () => { const r = (P.data.rows || []).find(x => x.decay && x.decay.day);
+        return r ? new Date(r.decay.day + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'latest session'; };
     window.pulseDecay = async (sym, btn) => {
-        btn.disabled = true; btn.textContent = 'Loading…';
+        btn.disabled = true; btn.textContent = '⏳';
         try {
             const r = await fetch(`${API}/api/lab/pulse/decay`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify({ sym }) });
             const d = await r.json(); if (!d.success) throw new Error(d.error);
             const row = P.data.rows.find(x => x.sym === sym); if (row) row.decay = d.decay; draw();
-        } catch (e) { btn.disabled = false; btn.textContent = '⚠️ ' + e.message.slice(0, 40); }
+        } catch (e) { btn.disabled = false; btn.textContent = '⚠️'; btn.title = e.message; }
     };
     function draw() {
         const d = P.data; if (!d || !$('puOut')) return;
@@ -82,6 +84,7 @@
         const n = c => d.rows.filter(r => !r.index && r.signal === c).length;
         $('puOut').innerHTML = `<div class="text-xs text-gray-400" style="margin-bottom:6px">stocks: 🟢 ${n('green')} · 🟡 ${n('yellow')} · 🔴 ${n('red')}</div>
             <div style="overflow-x:auto"><table class="bt-mtable" style="width:100%;border-collapse:collapse">
+            <tr class="text-xs"><th colspan="7"></th><th class="pu-g" colspan="${HRS.length + 2}">Hourly ATM-straddle decay · ${decDay()} <span class="text-gray-500">(points · red = lost value)</span></th></tr>
             <tr class="text-gray-400 text-xs" style="text-align:left"><th></th><th>Underlying</th><th>Today</th><th>Range so far</th><th>Avg daily move</th><th>Implied move / day</th><th>Premium</th><th class="pu-h">Overnight</th>${HRS.map(h => `<th class="pu-h">${h}</th>`).join('')}<th class="pu-h">Day</th></tr>
             ${rows.map(r => `<tr style="border-top:1px solid #1f3a4d">
                 <td style="padding:6px 4px;cursor:help" title="${r.index ? '' : esc((r.why || []).join(' · '))}">${r.index ? '' : DOT[r.signal] || '⏳'}</td>

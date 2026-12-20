@@ -21,6 +21,7 @@
                     <label>Sort</label><select id="puSort"><option value="signal">Calmest first</option><option value="rich">Richest premium</option><option value="name">List order</option></select>
                     <span id="puVix" class="text-sm"></span><span style="flex:1"></span>
                     <span id="puAt" class="text-xs text-gray-400"></span><button type="button" class="sc-sim" onclick="pulseLoad()">↻ Refresh</button></div>
+                <style>.pu-h{text-align:center;font-size:11px}.pu-c{text-align:center;font-size:12px;padding:6px 4px;min-width:46px;border-left:1px solid #13213a}</style>
                 <div class="text-xs text-gray-400">🟢 calm — good to sell a straddle · 🟡 slightly volatile · 🔴 volatile, stay out. Range is judged against what is normal <b>by this time of day</b>;
                     premium = what the ATM straddle prices in per day ÷ what it has actually moved (above 1 = rich for sellers).</div>
                 <div id="puOut" class="text-sm text-gray-400" style="margin-top:8px">Loading…</div></div>`;
@@ -41,27 +42,44 @@
         } catch (e) { if ($('puOut')) $('puOut').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
 
+    // hourly ATM-straddle change (points) for the latest session — red = lost value, like Straddle Lab
+    const HRS = ['09:15', '10:15', '11:15', '12:15', '13:15', '14:15', '15:15'];
+    function cell(v, base) {
+        if (v == null) return '<td class="pu-c">—</td>';
+        const a = Math.min(0.85, 0.12 + Math.abs(v) / (base || 1) * 100 / 6);
+        return `<td class="pu-c" style="background:${v < 0 ? `rgba(220,80,90,${a})` : `rgba(34,170,110,${a})`}">${v > 0 ? '+' : ''}${(+v).toFixed(Math.abs(v) < 10 ? 1 : 0)}</td>`;
+    }
+    function decay(r) {
+        const d = r.decay;
+        if (!d) return `<td class="pu-c text-gray-500" colspan="${HRS.length + 2}">${P.data && P.data.loading ? '⏳' : '—'}</td>`;
+        if (d.err) return `<td class="pu-c text-gray-500" colspan="${HRS.length + 2}" title="${esc(d.err)}">—</td>`;
+        const h = Object.fromEntries(d.hours);
+        return cell(d.over, d.open) + HRS.map(t => cell(h[t], d.open)).join('') +
+            `<td class="pu-c ${d.total < 0 ? 'text-red-400' : 'text-green-400'}" title="straddle ${d.open} → ${d.close} on ${esc(d.day)}"><b>${d.total > 0 ? '+' : ''}${(+d.total).toFixed(1)}</b></td>`;
+    }
     function draw() {
         const d = P.data; if (!d || !$('puOut')) return;
         const v = d.vix || {};
         $('puVix').innerHTML = v.ltp ? `INDIA VIX <b>${(+v.ltp).toFixed(2)}</b> <span class="${col(v.chg)}">${pct(v.chg, true)}</span>` : '';
-        $('puAt').textContent = `${d.open ? 'live' : 'market closed — last session'} · ${d.at}${d.loading ? ` · history ${d.have}/${d.total}…` : ''}`;
+        $('puAt').textContent = `${d.open ? 'live' : 'market closed — last session'} · ${d.at}${d.loading ? ` · loading history ${d.have}/${d.total} · hourly ${d.dec_have || 0}/${d.dec_total || 0}…` : ''}`;
         let rows = d.rows.filter(r => P.filter === 'all' || (P.filter === 'idx' ? r.index : P.filter === 'stk' ? !r.index : r.signal === 'green'));
-        if (P.sort === 'signal') rows = [...rows].sort((a, b) => (RANK[a.signal] ?? 3) - (RANK[b.signal] ?? 3) || (a.range_x ?? 9) - (b.range_x ?? 9));
-        if (P.sort === 'rich') rows = [...rows].sort((a, b) => (b.rich ?? -1) - (a.rich ?? -1));
+        const by = P.sort === 'signal' ? (a, b) => (RANK[a.signal] ?? 3) - (RANK[b.signal] ?? 3) || (a.range_x ?? 9) - (b.range_x ?? 9)
+            : P.sort === 'rich' ? (a, b) => (b.rich ?? -1) - (a.rich ?? -1) : null;
+        if (by) rows = [...rows].sort(by);
+        rows = [...rows.filter(r => r.index), ...rows.filter(r => !r.index)];      // indices always on top
         const n = c => d.rows.filter(r => r.signal === c).length;
         $('puOut').innerHTML = `<div class="text-xs text-gray-400" style="margin-bottom:6px">🟢 ${n('green')} · 🟡 ${n('yellow')} · 🔴 ${n('red')}</div>
             <div style="overflow-x:auto"><table class="bt-mtable" style="width:100%;border-collapse:collapse">
-            <tr class="text-gray-400 text-xs" style="text-align:left"><th></th><th>Underlying</th><th>Today</th><th>Range so far</th><th>Avg daily move</th><th>Implied move / day</th><th>Premium</th><th>Why</th></tr>
+            <tr class="text-gray-400 text-xs" style="text-align:left"><th></th><th>Underlying</th><th>Today</th><th>Range so far</th><th>Avg daily move</th><th>Implied move / day</th><th>Premium</th><th class="pu-h">Overnight</th>${HRS.map(h => `<th class="pu-h">${h}</th>`).join('')}<th class="pu-h">Day</th></tr>
             ${rows.map(r => `<tr style="border-top:1px solid #1f3a4d">
-                <td style="padding:6px 4px">${DOT[r.signal] || '⏳'}</td>
+                <td style="padding:6px 4px;cursor:help" title="${esc((r.why || []).join(' · '))}">${DOT[r.signal] || '⏳'}</td>
                 <td><b>${esc(r.sym)}</b> <small class="text-gray-500">${r.ltp ? (+r.ltp).toFixed(r.ltp > 1000 ? 1 : 2) : ''}</small></td>
                 <td class="${col(r.today)}">${pct(r.today, true)}</td>
                 <td>${pct(r.range)}${r.range_x != null ? ` <small class="text-gray-400">${r.range_x.toFixed(1)}×</small>` : ''}</td>
                 <td>${pct(r.avg_move)} <small class="text-gray-500">range ${pct(r.avg_range)}</small></td>
                 <td>${pct(r.implied)}${r.expiry ? ` <small class="text-gray-500">${esc(r.expiry.slice(5))}</small>` : ''}</td>
                 <td class="${r.rich == null ? '' : r.rich >= 1 ? 'text-green-400' : 'text-yellow-400'}">${r.rich != null ? r.rich.toFixed(2) + '×' : '—'}</td>
-                <td class="text-xs text-gray-400">${esc((r.why || []).join(' · '))}</td></tr>`).join('')}</table></div>
-            <div class="text-xs text-gray-500" style="margin-top:6px">Averages = the last 20 sessions. Implied move = ATM straddle ÷ price ÷ √(trading days to expiry), nearest expiry (monthly for BANKNIFTY and stocks; the next one on expiry day). A signal, not advice — check the chart before entering.</div>`;
+                ${decay(r)}</tr>`).join('')}</table></div>
+            <div class="text-xs text-gray-500" style="margin-top:6px">Hours = the ATM straddle's change in points each hour of the latest session (red = lost value — good for a seller); Overnight = previous close → open; strike = the ATM now. Hover 🟢🟡🔴 for the reasons. Averages = the last 20 sessions. Implied move = ATM straddle ÷ price ÷ √(trading days to expiry), nearest expiry (monthly for BANKNIFTY and stocks; the next one on expiry day). A signal, not advice — check the chart before entering.</div>`;
     }
 })();

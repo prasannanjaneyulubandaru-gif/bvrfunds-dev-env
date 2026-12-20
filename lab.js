@@ -16,8 +16,8 @@
         box.dataset.built = '1';
         box.innerHTML = `
         <div class="sc-head ol-head"><h2 class="text-lg font-bold">Option Lab</h2>
-            <div class="sc-seg" id="olTabs"><button class="on" data-t="str">Straddle Lab</button><button data-t="bt">Backtest</button></div></div>
-        <div id="olBt" class="hidden"></div>
+            <div class="sc-seg" id="olTabs"><button class="on" data-t="str">Straddle Lab</button><button data-t="pl">📡 Pulse</button><button data-t="bt">Backtest</button></div></div>
+        <div id="olPl" class="hidden"></div><div id="olBt" class="hidden"></div>
         <div id="olStr">
         <div class="sc-card sc-mt"><div class="sc-row">
             <div class="sc-seg" id="lbIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
@@ -27,7 +27,8 @@
         <div id="lbOut"></div></div>`;
         $('olTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$('olTabs').children].forEach(x => x.classList.toggle('on', x === b));
-            $('olStr').classList.toggle('hidden', b.dataset.t !== 'str'); $('olBt').classList.toggle('hidden', b.dataset.t !== 'bt');
+            $('olStr').classList.toggle('hidden', b.dataset.t !== 'str'); $('olBt').classList.toggle('hidden', b.dataset.t !== 'bt'); $('olPl').classList.toggle('hidden', b.dataset.t !== 'pl');
+            if (b.dataset.t === 'pl' && window.initPulse) window.initPulse($('olPl'));
             if (b.dataset.t === 'bt' && window.initBacktest) window.initBacktest($('olBt')); };
         $('lbIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return;
             [...$('lbIdx').children].forEach(x => x.classList.toggle('on', x === b)); S.index = b.dataset.v; expiries(); };

@@ -21,7 +21,7 @@
                     <label>Sort</label><select id="puSort"><option value="signal">Calmest first</option><option value="rich">Richest premium</option><option value="name">List order</option></select>
                     <span id="puVix" class="text-sm"></span><span style="flex:1"></span>
                     <span id="puAt" class="text-xs text-gray-400"></span><button type="button" class="sc-sim" onclick="pulseLoad()">↻ Refresh</button></div>
-                <style>.pu-h{text-align:center;font-size:11px}.pu-c{text-align:center;font-size:12px;padding:6px 4px;min-width:46px;border-left:1px solid #13213a}</style>
+                <style>.pu-h{text-align:center;font-size:11px}.pu-c{text-align:center;font-size:12px;font-weight:700;color:#f1f5f9;text-shadow:0 1px 2px rgba(0,0,0,.55);padding:6px 4px;min-width:46px;border-left:1px solid #13213a}.pu-ld{padding:3px 10px;border:1px solid #14b8a6;border-radius:6px;color:#5eead4;font-size:12px;font-weight:700}</style>
                 <div class="text-xs text-gray-400">🟢 calm — good to sell a straddle · 🟡 slightly volatile · 🔴 volatile, stay out. Range is judged against what is normal <b>by this time of day</b>;
                     premium = what the ATM straddle prices in per day ÷ what it has actually moved (above 1 = rich for sellers).</div>
                 <div id="puOut" class="text-sm text-gray-400" style="margin-top:8px">Loading…</div></div>`;
@@ -37,6 +37,9 @@
         try {
             const r = await fetch(`${API}/api/lab/pulse`, { headers: { 'X-User-ID': sessionStorage.getItem('user_id') } });
             const d = await r.json(); if (!d.success) throw new Error(d.error);
+            // keep any stock decay loaded on request across refreshes
+            (P.prev || []).forEach(o => { const r = d.rows.find(x => x.sym === o.sym); if (r && !r.decay && o.decay) r.decay = o.decay; });
+            P.prev = d.rows;
             P.data = d; draw();
             if (d.loading) setTimeout(pulseLoad, 4000);      // first load of the day: 20-session history still coming in
         } catch (e) { if ($('puOut')) $('puOut').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
@@ -46,33 +49,42 @@
     const HRS = ['09:15', '10:15', '11:15', '12:15', '13:15', '14:15', '15:15'];
     function cell(v, base) {
         if (v == null) return '<td class="pu-c">—</td>';
-        const a = Math.min(0.85, 0.12 + Math.abs(v) / (base || 1) * 100 / 6);
-        return `<td class="pu-c" style="background:${v < 0 ? `rgba(220,80,90,${a})` : `rgba(34,170,110,${a})`}">${v > 0 ? '+' : ''}${(+v).toFixed(Math.abs(v) < 10 ? 1 : 0)}</td>`;
+        const a = Math.min(0.55, 0.1 + Math.abs(v) / (base || 1) * 100 / 8);
+        return `<td class="pu-c" style="background:${v < 0 ? `rgba(220,70,85,${a})` : `rgba(30,160,100,${a})`}">${v > 0 ? '+' : ''}${(+v).toFixed(Math.abs(v) < 10 ? 1 : 0)}</td>`;
     }
     function decay(r) {
         const d = r.decay;
-        if (!d) return `<td class="pu-c text-gray-500" colspan="${HRS.length + 2}">${P.data && P.data.loading ? '⏳' : '—'}</td>`;
+        if (!d) return `<td class="pu-c" colspan="${HRS.length + 2}">${r.index ? (P.data && P.data.loading ? '⏳' : '—')
+            : r.expiry ? `<button type="button" class="pu-ld" onclick="pulseDecay('${esc(r.sym)}', this)">⏬ Load hourly decay</button>` : '—'}</td>`;
         if (d.err) return `<td class="pu-c text-gray-500" colspan="${HRS.length + 2}" title="${esc(d.err)}">—</td>`;
         const h = Object.fromEntries(d.hours);
         return cell(d.over, d.open) + HRS.map(t => cell(h[t], d.open)).join('') +
             `<td class="pu-c ${d.total < 0 ? 'text-red-400' : 'text-green-400'}" title="straddle ${d.open} → ${d.close} on ${esc(d.day)}"><b>${d.total > 0 ? '+' : ''}${(+d.total).toFixed(1)}</b></td>`;
     }
+    window.pulseDecay = async (sym, btn) => {
+        btn.disabled = true; btn.textContent = 'Loading…';
+        try {
+            const r = await fetch(`${API}/api/lab/pulse/decay`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify({ sym }) });
+            const d = await r.json(); if (!d.success) throw new Error(d.error);
+            const row = P.data.rows.find(x => x.sym === sym); if (row) row.decay = d.decay; draw();
+        } catch (e) { btn.disabled = false; btn.textContent = '⚠️ ' + e.message.slice(0, 40); }
+    };
     function draw() {
         const d = P.data; if (!d || !$('puOut')) return;
         const v = d.vix || {};
         $('puVix').innerHTML = v.ltp ? `INDIA VIX <b>${(+v.ltp).toFixed(2)}</b> <span class="${col(v.chg)}">${pct(v.chg, true)}</span>` : '';
         $('puAt').textContent = `${d.open ? 'live' : 'market closed — last session'} · ${d.at}${d.loading ? ` · loading history ${d.have}/${d.total} · hourly ${d.dec_have || 0}/${d.dec_total || 0}…` : ''}`;
-        let rows = d.rows.filter(r => P.filter === 'all' || (P.filter === 'idx' ? r.index : P.filter === 'stk' ? !r.index : r.signal === 'green'));
+        let rows = d.rows.filter(r => P.filter === 'all' || (P.filter === 'idx' ? r.index : P.filter === 'stk' ? !r.index : !r.index && r.signal === 'green'));
         const by = P.sort === 'signal' ? (a, b) => (RANK[a.signal] ?? 3) - (RANK[b.signal] ?? 3) || (a.range_x ?? 9) - (b.range_x ?? 9)
             : P.sort === 'rich' ? (a, b) => (b.rich ?? -1) - (a.rich ?? -1) : null;
         if (by) rows = [...rows].sort(by);
         rows = [...rows.filter(r => r.index), ...rows.filter(r => !r.index)];      // indices always on top
-        const n = c => d.rows.filter(r => r.signal === c).length;
-        $('puOut').innerHTML = `<div class="text-xs text-gray-400" style="margin-bottom:6px">🟢 ${n('green')} · 🟡 ${n('yellow')} · 🔴 ${n('red')}</div>
+        const n = c => d.rows.filter(r => !r.index && r.signal === c).length;
+        $('puOut').innerHTML = `<div class="text-xs text-gray-400" style="margin-bottom:6px">stocks: 🟢 ${n('green')} · 🟡 ${n('yellow')} · 🔴 ${n('red')}</div>
             <div style="overflow-x:auto"><table class="bt-mtable" style="width:100%;border-collapse:collapse">
             <tr class="text-gray-400 text-xs" style="text-align:left"><th></th><th>Underlying</th><th>Today</th><th>Range so far</th><th>Avg daily move</th><th>Implied move / day</th><th>Premium</th><th class="pu-h">Overnight</th>${HRS.map(h => `<th class="pu-h">${h}</th>`).join('')}<th class="pu-h">Day</th></tr>
             ${rows.map(r => `<tr style="border-top:1px solid #1f3a4d">
-                <td style="padding:6px 4px;cursor:help" title="${esc((r.why || []).join(' · '))}">${DOT[r.signal] || '⏳'}</td>
+                <td style="padding:6px 4px;cursor:help" title="${r.index ? '' : esc((r.why || []).join(' · '))}">${r.index ? '' : DOT[r.signal] || '⏳'}</td>
                 <td><b>${esc(r.sym)}</b> <small class="text-gray-500">${r.ltp ? (+r.ltp).toFixed(r.ltp > 1000 ? 1 : 2) : ''}</small></td>
                 <td class="${col(r.today)}">${pct(r.today, true)}</td>
                 <td>${pct(r.range)}${r.range_x != null ? ` <small class="text-gray-400">${r.range_x.toFixed(1)}×</small>` : ''}</td>

@@ -1115,11 +1115,47 @@
                 `Entered at ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}<br>` +
                 (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · ')}</div>` : ''}
             ${s.lock && !s.basket && s.status === 'pending' ? `<div class="sc-res">⚖️ since ${esc(s.lock.since)} watching ${(s.lock.strikes || [s.lock.atm]).join(' · ')} · enters the first within ${s.harvest.bal_pts} pts${s.lock.px ? ` · closest now ${s.lock.best || s.lock.atm}: ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · enters anyway at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
-            ${s.harvest && s.harvest.on ? hvBlock(s) : ''}
+            ${s.harvest && s.harvest.on ? hvBlock(s) : stBlock(s)}
             ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}${s.exit_result.paper_pnl != null ? ` · 📝 paper P&L ₹${(+s.exit_result.paper_pnl).toLocaleString('en-IN')}` : ''}</div>` : ''}
             ${s.note ? `<div class="sc-res">${esc(s.note)}</div>` : ''}
             <div id="sced_${s.id}" class="sc-res sc-edbox hidden"></div>
         </div>`).join('');
+    }
+    // Strategy / basket / position runs: the same leg cards as Option selling — entry → live price, P&L, % of capital.
+    // Prices: the LTP of each held leg, fetched every 5 s while a run is open (paper and live alike).
+    const LTP = {}, LTP_AT = {};
+    async function ltpFetch(syms) {
+        const now = Date.now();
+        for (const sym of syms) {
+            if (LTP_AT[sym] && now - LTP_AT[sym] < 5000) continue;
+            LTP_AT[sym] = now;
+            try {
+                const r = await fetch(`${API}/api/strategy/get-ltp`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() },
+                    body: JSON.stringify({ exchange: window.segOf ? window.segOf(sym) : 'NFO', tradingsymbol: sym }) });
+                const d = await r.json(); if (d.success && d.last_price) LTP[sym] = +d.last_price;
+            } catch (e) { /* next round */ }
+        }
+    }
+    function stBlock(s) {
+        const L = (s.result || {}).filled || [];
+        if (!L.length || !['open', 'closing'].includes(s.status)) return '';
+        ltpFetch(L.map(l => l.symbol));
+        const sg = l => l.side === 'SELL' ? -1 : 1, capv = (s.exit || {}).cap || 0;
+        const rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
+        let tot = 0, have = 0;
+        const legs = L.map(l => {
+            const p = LTP[l.symbol], avg = +l.avg;
+            const pnl = p != null ? sg(l) * (p - avg) * l.qty : null, pm = p != null && avg ? sg(l) * (p - avg) / avg * 100 : null;
+            if (pnl != null) { tot += pnl; have++; }
+            const sym = esc(String(l.symbol).replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
+            return `<div class="hv-card${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
+                <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span></div>
+                <div class="hv-c2">${avg.toFixed(2)} → <b>${p != null ? p.toFixed(2) : '—'}</b></div>
+                <div class="hv-c3">${pnl == null ? '—' : rs(pnl)}${capv && pnl != null ? ` <small>${(pnl / capv * 100 >= 0 ? '+' : '') + (pnl / capv * 100).toFixed(2)}% of capital</small>` : ''}</div>
+                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('');
+        return `<div class="sc-res sc-hv">
+            <div class="sc-hv-pnl">P&amp;L ${have === L.length ? rs(tot) : '…'}${capv && have === L.length ? ` <small class="text-gray-400">${(tot / capv * 100 >= 0 ? '+' : '') + (tot / capv * 100).toFixed(2)}%</small>` : ''} <span class="text-gray-500">open · live prices every 5 s</span></div>
+            <div class="sc-hv-legs">${legs}</div></div>`;
     }
     function hvBlock(s) {
         const h = s.harvest, st = (s.result || {}).hv;

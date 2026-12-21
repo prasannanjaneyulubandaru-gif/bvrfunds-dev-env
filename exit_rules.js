@@ -1,6 +1,6 @@
 // 🚪 One Exit panel for every place that watches legs: Schedules → Strategy, Basket → 🎯 Deploy with rules,
 // Manage Positions → 🎯 Exit rules. Same rules, same defaults, same backend (schedules _exit_rules):
-//   at time · index outside a range · P&L ≥ / ≤ ₹ · 🔒 profit lock % · 📈 trailing lock % · 🛑 kill switch %
+//   at time · index outside a range · P&L ≥ / ≤ ₹ · 🔒 profit lock % · 📈 trailing lock % · 🛑 kill switch % · ✂️ sold-leg stop %
 // % rules are measured on the capital = the margin Required for those legs (set with ExitRules.setCap).
 (function () {
     const $ = id => document.getElementById(id);
@@ -21,6 +21,8 @@
                     <input id="${p}ExHi" type="number" step="5" placeholder="high" style="width:90px"></span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExKlOn" checked> 🛑 Kill switch: exit everything if P&amp;L falls to −</label><input id="${p}ExKl" type="number" step="0.25" min="0.05" value="${DEF.kill}" style="width:80px"><span>% of capital</span>
                 <span id="${p}ExKlRs" class="text-xs text-gray-500"></span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLsOn"> ✂️ Leg stop: exit a sold leg when its price reaches its fill +</label><input id="${p}ExLs" type="number" step="5" min="5" max="300" value="30" style="width:80px" disabled><span>%</span>
+                <span class="text-xs text-gray-500">only that leg closes (its hedge stays) · the rest keep every other rule</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExPHiOn"> If P&amp;L is at or above ₹</label><input id="${p}ExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
                 <label class="sc-chk"><input type="checkbox" id="${p}ExPLoOn"> at or below ₹</label><input id="${p}ExPLo" type="number" step="100" value="-1000" style="width:100px" disabled></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> 🔒 Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
@@ -41,6 +43,7 @@
         $(p + 'ExPts').classList.toggle('hidden', !(on('ExRngOn') && v === 'points'));
         $(p + 'ExCustom').classList.toggle('hidden', !(on('ExRngOn') && v === 'custom'));
         $(p + 'ExKl').disabled = !on('ExKlOn');
+        if ($(p + 'ExLs')) $(p + 'ExLs').disabled = !on('ExLsOn');
         $(p + 'ExPHi').disabled = !on('ExPHiOn'); $(p + 'ExPLo').disabled = !on('ExPLoOn');
         $(p + 'ExLkA').disabled = $(p + 'ExLkF').disabled = !on('ExLkOn');
         ['ExTlA', 'ExTlL', 'ExTlS'].forEach(k => { $(p + k).disabled = !on('ExTlOn'); });
@@ -57,7 +60,7 @@
     }
     function wire(p) {
         const box = $(p + 'ExAtOn').closest('.sc-card, [data-exit]') || document;
-        ['ExAtOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExTlOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
+        ['ExAtOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExLsOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExTlOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
         ['ExKl', 'ExLkA', 'ExLkF', 'ExTlA', 'ExTlL', 'ExTlS'].forEach(k => { $(p + k).oninput = () => hints(p); });
         ui(p); return box;
     }
@@ -77,6 +80,7 @@
         if (on('ExPLoOn')) x.pnl_lo = +v('ExPLo');
         if (x.pnl_hi != null && x.pnl_lo != null && x.pnl_hi <= x.pnl_lo) throw new Error('P&L target must be above the P&L stop');
         if (on('ExKlOn')) { if (!(+v('ExKl') > 0)) throw new Error('Kill switch: give a % above 0'); x.kill_pct = +v('ExKl'); }
+        if (on('ExLsOn')) { const l = +v('ExLs'); if (!(l >= 5 && l <= 300)) throw new Error('Leg stop: give 5–300 %'); x.leg_sl = l; }
         if (on('ExLkOn')) {
             if (v('ExLkA') === '' || v('ExLkF') === '') throw new Error('Fill in both profit-lock %');
             if (+v('ExLkF') >= +v('ExLkA')) throw new Error('Profit lock: the exit % must be below the % that arms it');
@@ -108,6 +112,7 @@
         chk('ExKlOn', x.kill_pct != null); if (x.kill_pct != null) $(p + 'ExKl').value = x.kill_pct;
         const c = CAP[p], lp = x.lock_pct_arm != null ? [x.lock_pct_arm, x.lock_pct_floor] : x.lock_arm != null && c ? [x.lock_arm, x.lock_floor].map(v => +(v / c * 100).toFixed(2)) : null;
         chk('ExLkOn', lp); if (lp) { $(p + 'ExLkA').value = lp[0]; $(p + 'ExLkF').value = lp[1]; }
+        chk('ExLsOn', x.leg_sl != null); if (x.leg_sl != null) $(p + 'ExLs').value = x.leg_sl;
         chk('ExTlOn', x.tl_arm != null); if (x.tl_arm != null) { $(p + 'ExTlA').value = x.tl_arm; $(p + 'ExTlL').value = x.tl_lock; $(p + 'ExTlS').value = x.tl_step; }
         ui(p);
     }
@@ -119,6 +124,7 @@
         return [x.at && `at ${x.at}`,
             x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${und} −${r(x.down, '—')} / +${r(x.up, '—')} pts` : `outside ${r(x.low, '—')}–${r(x.high, '—')}`),
             x.kill_pct != null && `🛑 P&L −${x.kill_pct}%`,
+            x.leg_sl != null && `✂️ sold leg +${x.leg_sl}%`,
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
             x.lock_arm != null && `🔒 back to ₹${x.lock_floor} after ₹${x.lock_arm}`,
             x.lock_pct_arm != null && `🔒 back to ${x.lock_pct_floor}% after ${x.lock_pct_arm}%`,

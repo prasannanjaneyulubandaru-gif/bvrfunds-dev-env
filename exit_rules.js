@@ -123,12 +123,12 @@
         const r = (v, d) => v == null ? d : v;
         return [x.at && `at ${x.at}`,
             x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${und} −${r(x.down, '—')} / +${r(x.up, '—')} pts` : `outside ${r(x.low, '—')}–${r(x.high, '—')}`),
-            x.kill_pct != null && `🛑 P&L −${x.kill_pct}%`,
-            x.leg_sl != null && `✂️ sold leg +${x.leg_sl}%`,
+            x.kill_pct != null && `kill at P&L −${x.kill_pct}%`,
+            x.leg_sl != null && `leg stop +${x.leg_sl}%`,
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
-            x.lock_arm != null && `🔒 back to ₹${x.lock_floor} after ₹${x.lock_arm}`,
-            x.lock_pct_arm != null && `🔒 back to ${x.lock_pct_floor}% after ${x.lock_pct_arm}%`,
-            x.tl_arm != null && `📈 trailing lock ${x.tl_lock}% from ${x.tl_arm}% +${x.tl_step}% steps`].filter(Boolean);
+            x.lock_arm != null && `lock back to ₹${x.lock_floor} after ₹${x.lock_arm}`,
+            x.lock_pct_arm != null && `lock back to ${x.lock_pct_floor}% after ${x.lock_pct_arm}%`,
+            x.tl_arm != null && `trailing lock ${x.tl_lock}% from ${x.tl_arm}% +${x.tl_step}% steps`].filter(Boolean);
     }
 
     // capital for legs that are not in a strategy preview (basket / held positions): Kite margin for them, fresh

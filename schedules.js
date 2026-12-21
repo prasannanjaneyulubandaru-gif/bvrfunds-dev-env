@@ -1022,7 +1022,7 @@
     function prCards(r) {
         if (!r.legs || !r.legs.length) return `<div class="text-xs text-gray-500" style="margin:6px 0 10px">No leg detail saved for this day — only the total${r.why ? ' · ' + esc(r.why) : ''}</div>`;
         const sg = l => l.side === 'SELL' ? -1 : 1;
-        return `<div class="text-xs text-gray-400" style="margin:6px 0">${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}${r.mode === 'live' ? ' · exit prices are the LTP at the exit (your Kite fills may differ slightly)' : ''}</div>
+        return `<div class="text-xs text-gray-400" style="margin:6px 0">${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}${r.entered ? 'entered ' + esc(r.entered) + ' → ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}${r.mode === 'live' ? ' · exit prices are the LTP at the exit (your Kite fills may differ slightly)' : ''}</div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
             const pm = l.exit != null && l.entry ? sg(l) * (l.exit - l.entry) / l.entry * 100 : null;
             const sym = esc(l.symbol.replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));

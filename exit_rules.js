@@ -19,16 +19,16 @@
                 <span id="${p}ExPts" class="hidden"><label>−</label><input id="${p}ExDn" type="number" min="5" step="5" value="100" style="width:80px"><label>/ +</label><input id="${p}ExUp" type="number" min="5" step="5" value="100" style="width:80px"></span>
                 <span id="${p}ExCustom" class="hidden"><input id="${p}ExLo" type="number" step="5" placeholder="low" style="width:90px"> –
                     <input id="${p}ExHi" type="number" step="5" placeholder="high" style="width:90px"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExKlOn" checked> 🛑 Kill switch: exit everything if P&amp;L falls to −</label><input id="${p}ExKl" type="number" step="0.25" min="0.05" value="${DEF.kill}" style="width:80px"><span>% of capital</span>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExKlOn" checked> Kill switch: exit everything if P&amp;L falls to −</label><input id="${p}ExKl" type="number" step="0.25" min="0.05" value="${DEF.kill}" style="width:80px"><span>% of capital</span>
                 <span id="${p}ExKlRs" class="text-xs text-gray-500"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLsOn"> ✂️ Leg stop: exit a sold leg when its price reaches its fill +</label><input id="${p}ExLs" type="number" step="5" min="5" max="300" value="30" style="width:80px" disabled><span>%</span>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLsOn"> Leg stop: exit a sold leg when its price reaches its fill +</label><input id="${p}ExLs" type="number" step="5" min="5" max="300" value="50" style="width:80px" disabled><span>%</span>
                 <span class="text-xs text-gray-500">only that leg closes (its hedge stays) · the rest keep every other rule</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExPHiOn"> If P&amp;L is at or above ₹</label><input id="${p}ExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
                 <label class="sc-chk"><input type="checkbox" id="${p}ExPLoOn"> at or below ₹</label><input id="${p}ExPLo" type="number" step="100" value="-1000" style="width:100px" disabled></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> 🔒 Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
                 <label>exit if it falls back to</label><input id="${p}ExLkF" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
                 <span id="${p}ExLkRs" class="text-xs text-gray-500"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExTlOn"> 📈 Trailing lock: once P&amp;L reaches</label><input id="${p}ExTlA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExTlOn"> Trailing lock: once P&amp;L reaches</label><input id="${p}ExTlA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
                 <label>lock</label><input id="${p}ExTlL" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
                 <label>· every further</label><input id="${p}ExTlS" type="number" step="0.25" min="0.05" value="0.5" style="width:80px" disabled><span>% raises the lock by that much</span>
                 <span id="${p}ExTlRs" class="text-xs text-gray-500"></span></div>

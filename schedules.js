@@ -52,7 +52,7 @@
         if (!box || box.dataset.built === '3') return;
         box.dataset.built = '3';
         box.innerHTML = `
-        <div class="sc-head"><h2 class="text-lg font-bold">Schedules</h2>
+        <div class="sc-head"><h2 class="text-lg font-bold">Schedules · Strategies</h2>
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-card sc-mt scStratBox">
             <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>

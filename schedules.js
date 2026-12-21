@@ -1112,8 +1112,9 @@
                 ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
                 s.result.atm == null ? `Watching from ${s.index} ${(+s.result.spot).toFixed(1)} · ` + (s.result.filled || []).map(l => `${l.side === 'BUY' ? 'L' : 'S'} ${l.qty} ${esc(l.symbol)} @ ${l.avg}`).join(' · ') :
-                `Entered at ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}<br>` +
-                (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · ')}</div>` : ''}
+                `Entered at ATM ${s.result.atm} · ${s.result.placed} placed${s.result.failed ? `, ${s.result.failed} failed` : ''}${s.result.trails != null ? ` · ${s.result.trails} trail(s)` : ''}` +
+                (!(s.harvest || {}).on && (s.result.filled || []).length && !(s.result.legs || []).some(l => l.error) ? '' :     // the cards show the fills
+                '<br>' + (s.result.legs || []).map(l => `${esc(l.symbol)} ${l.status}${l.avg ? ' @ ' + l.avg : ''}${l.error ? ' — ' + esc(l.error) : ''}`).join(' · '))}</div>` : ''}
             ${s.lock && !s.basket && s.status === 'pending' ? `<div class="sc-res">⚖️ since ${esc(s.lock.since)} watching ${(s.lock.strikes || [s.lock.atm]).join(' · ')} · enters the first within ${s.harvest.bal_pts} pts${s.lock.px ? ` · closest now ${s.lock.best || s.lock.atm}: ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · enters anyway at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
             ${s.harvest && s.harvest.on ? hvBlock(s) : stBlock(s)}
             ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}${s.exit_result.paper_pnl != null ? ` · 📝 paper P&L ₹${(+s.exit_result.paper_pnl).toLocaleString('en-IN')}` : ''}</div>` : ''}
@@ -1136,24 +1137,43 @@
             } catch (e) { /* next round */ }
         }
     }
+    // ✂️ exit one leg — the rest keep the same rules (time, the original breakevens, kill / locks on the total)
+    window.scExitLeg = async (id, sym) => {
+        const s = (S.items || []).find(x => x.id === id); if (!s) return;
+        const L = (s.result || {}).filled || [], l = L.find(x => x.symbol === sym);
+        const naked = l && l.side === 'BUY' && L.some(x => x !== l && !x.out && x.side === 'SELL' && x.symbol.slice(-2) === sym.slice(-2));
+        if (!confirm(`Exit ${sym} now${s.paper ? ' (paper, at its LTP)' : ' with a REAL MARKET order'}?\n\nThe other legs keep this run's exit rules: ${ExitRules.text(s.exit || {}, s.index).join(' · ') || 'manual'}.` +
+            (naked ? `\n\n⚠️ This is a hedge and its sold ${sym.slice(-2)} leg is still open — the sold leg becomes NAKED: margin jumps sharply, the order may be REJECTED for funds, and the risk on that side is unlimited.` : ''))) return;
+        try {
+            const d = await call('schedules/exit-leg', 'POST', { id, symbol: sym });
+            if (!d.success) throw new Error(d.error);
+            list(d.schedules);
+            const f = d.fill || {};
+            alert(f.status === 'COMPLETE' || f.status === 'PAPER' ? `✓ ${sym} exited @ ${(+f.price).toFixed(2)}${f.qty ? ' · qty ' + f.qty : ''}${f.order_id ? '\norder ' + f.order_id : ''}`
+                : `❌ ${sym} NOT filled — ${f.status}${f.reason ? ': ' + f.reason : ''}${f.order_id ? '\norder ' + f.order_id : ''}\nThe leg is still open. Check Kite.`);
+        } catch (e) { alert(e.message); }
+    };
     function stBlock(s) {
         const L = (s.result || {}).filled || [];
         const live = ['open', 'closing'].includes(s.status), done = ['closed', 'done'].includes(s.status);
         if (!L.length || !(live || done)) return '';
-        if (live) ltpFetch(L.map(l => l.symbol));
+        if (live) ltpFetch(L.filter(l => !l.out).map(l => l.symbol));
         const sg = l => l.side === 'SELL' ? -1 : 1, capv = (s.exit || {}).cap || 0;
         const rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
         let tot = 0, have = 0;
         const legs = L.map(l => {
-            const p = live ? LTP[l.symbol] : l.exit != null ? +l.exit : null, avg = +l.avg;
+            const gone = !live || l.out, p = gone ? (l.exit != null ? +l.exit : null) : LTP[l.symbol], avg = +l.avg;
             const pnl = p != null ? sg(l) * (p - avg) * l.qty : null, pm = p != null && avg ? sg(l) * (p - avg) / avg * 100 : null;
             if (pnl != null) { tot += pnl; have++; }
             const sym = esc(String(l.symbol).replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
-            return `<div class="hv-card${live ? '' : ' hv-done'}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
-                <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span></div>
+            const st = l.exit_status ? (l.out ? `<span class="hv-tag">✂️ ${esc(l.exit_t || '')} ${l.exit_status === 'PAPER' ? 'paper' : 'filled'}</span>`
+                : `<div class="text-xs text-red-400">❌ exit ${esc(l.exit_status)}</div>`) : '';
+            const btn = live && !l.out ? `<button class="sc-x sc-ed hv-book" onclick="scExitLeg('${s.id}', '${esc(l.symbol)}')">🚪 Exit</button>` : '';
+            return `<div class="hv-card${gone ? ' hv-done' : ''}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
+                <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span>${l.out ? ' ' + st : ''}</div>
                 <div class="hv-c2">${avg.toFixed(2)} → <b>${p != null ? p.toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${pnl == null ? '—' : rs(pnl)}${capv && pnl != null ? ` <small>${(pnl / capv * 100 >= 0 ? '+' : '') + (pnl / capv * 100).toFixed(2)}% of capital</small>` : ''}</div>
-                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('');
+                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div>${l.out ? '' : st}${btn}</div>`; }).join('');
         return `<div class="sc-res sc-hv">
             <div class="sc-hv-pnl">P&amp;L ${have === L.length ? rs(tot) : '…'}${capv && have === L.length ? ` <small class="text-gray-400">${(tot / capv * 100 >= 0 ? '+' : '') + (tot / capv * 100).toFixed(2)}%</small>` : ''} <span class="text-gray-500">${live ? 'open · live prices every 5 s' : 'closed · entry → exit'}</span></div>
             <div class="sc-hv-legs">${legs}</div></div>`;

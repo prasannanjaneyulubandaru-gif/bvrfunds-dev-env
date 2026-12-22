@@ -167,7 +167,7 @@
                 <div class="sc-card"><div class="lb-k">Average decay / day · ${av.days} day(s)</div><div class="lb-v">${sg(av.total)}</div>
                     <div class="lb-s">overnight ${sg(av.overnight)} · intraday ${sg(av.intraday)} · ${rs((av.total || 0) * d.lot)}/lot</div></div>
                 <div class="sc-card"><div class="lb-k">${td.live ? 'Today so far (open → now)' : 'Last session (open → close)'}</div><div class="lb-v">${sg(td.chg)}</div>
-                    <div class="lb-s">${f1(td.open)} → ${f1(td.now)} · overnight ${sg(td.overnight)} · ${rs((td.chg || 0) * d.lot)}/lot</div></div></div>`;
+                    <div class="lb-s"><span title="${td.note || 'open = day candle open'}">${f1(td.open)}</span> → ${f1(td.now)} · overnight ${sg(td.overnight)} · ${rs((td.chg || 0) * d.lot)}/lot</div></div></div>`;
         } catch (e) { el.innerHTML = `<div class="sc-card sc-mt text-xs text-red-400">Recency: ${e.message}</div>`; }
     }
     function dayChart(rows) {
@@ -229,14 +229,14 @@
         // best hour across the whole period = lowest average IV for that slot
         const weekBest = slots.map(sl => ({ sl, iv: ivavg(sl) })).filter(x => x.iv != null).sort((a, b) => a.iv - b.iv)[0];
         const oAvg = mean(d.overnight.map(o => o.total)), oTime = mean(d.overnight.map(o => o.time));
-        return `<table class="lb-t lb-heat"><tr><th>Day</th><th class="lb-on">Overnight</th>${slots.map(s => `<th>${s}</th>`).join('')}<th>Best entry</th><th>Day</th></tr>${
+        return `<table class="lb-t lb-heat"><tr><th>Day</th><th class="lb-on">Overnight</th>${slots.map(s => `<th>${s}</th>`).join('')}<th>Best entry</th><th title="sum of the hours (open → close)">Intraday</th><th title="overnight + intraday = change from the previous close">Total</th></tr>${
             days.map(day => { const tot = d.hourly.filter(h => h.day === day).reduce((a, h) => a + h.total, 0);
                 return `<tr><td>${new Date(day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</td>${ncell(night[day])}${
-                    slots.map(s => cell(by[day + s])).join('')}${bcell(bestOf(slots.map(s => by[day + s])))}<td>${sg(tot)}</td></tr>`; }).join('')}
+                    slots.map(s => cell(by[day + s])).join('')}${bcell(bestOf(slots.map(s => by[day + s])))}<td>${sg(tot)}</td><td><b>${night[day] ? sg(tot + night[day].total) : '—'}</b></td></tr>`; }).join('')}
             <tr class="lb-avg"><td>Average</td><td class="lb-on">${sg(oAvg)}</td>${slots.map(s => `<td>${sg(avg(s))}</td>`).join('')}
-                <td class="lb-best lb-wk" title="lowest average IV across the period">${weekBest ? `${weekBest.sl}<span>${weekBest.iv.toFixed(2)}%</span>` : '—'}</td><td></td></tr>
-            <tr class="lb-avg"><td>of which time</td><td class="lb-on">${sg(oTime)}</td>${slots.map(s => `<td>${sg(tavg(s))}</td>`).join('')}<td></td><td></td></tr>
-            <tr class="lb-avg lb-ivrow"><td>avg IV %</td><td class="lb-on"></td>${slots.map(s => `<td>${f2(ivavg(s))}</td>`).join('')}<td></td><td></td></tr></table>`;
+                <td class="lb-best lb-wk" title="lowest average IV across the period">${weekBest ? `${weekBest.sl}<span>${weekBest.iv.toFixed(2)}%</span>` : '—'}</td><td></td><td></td></tr>
+            <tr class="lb-avg"><td>of which time</td><td class="lb-on">${sg(oTime)}</td>${slots.map(s => `<td>${sg(tavg(s))}</td>`).join('')}<td></td><td></td><td></td></tr>
+            <tr class="lb-avg lb-ivrow"><td>avg IV %</td><td class="lb-on"></td>${slots.map(s => `<td>${f2(ivavg(s))}</td>`).join('')}<td></td><td></td><td></td></tr></table>`;
     }
     // Black-Scholes straddle for the "time decay only" line (same maths as the server)
     const N = x => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), d = 0.3989423 * Math.exp(-x * x / 2);

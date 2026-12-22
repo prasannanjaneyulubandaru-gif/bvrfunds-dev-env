@@ -1,0 +1,2357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BVR Funds</title>
+    <script>
+        // Apply saved theme before first paint (default: dark) to avoid a light flash
+        (function () {
+            var t = null;
+            try { t = localStorage.getItem('bvr_theme'); } catch (e) {}
+            if ((t || 'dark') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        })();
+    </script>
+    <script>window.segOf = s => /^(SENSEX|BANKEX)/.test(String(s || '')) ? 'BFO' : 'NFO';   // SENSEX F&O is on BFO</script>
+    <script>
+    // NIFTY 50 F&O stocks (liquidity order, lot, strike gap) — fetched once, shared by every page
+    window.bvrStocks = () => window._bvrStk || (window._bvrStk = fetch((['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : location.origin) + '/api/trading/stock-list',
+        { headers: { 'X-User-ID': sessionStorage.getItem('user_id') } }).then(r => r.json()).then(d => d.success ? d.stocks : []).catch(() => { window._bvrStk = null; return []; }));
+    // Stocks ▾ dropdown after an index button group: picking a stock clears the buttons, a button clears the dropdown
+    window.bvrStockSel = (segId, onPick) => {
+        const seg = document.getElementById(segId); if (!seg || seg.nextElementSibling?.classList.contains('bvr-stock')) return;
+        const sel = document.createElement('select'); sel.className = 'bvr-stock'; sel.title = 'NIFTY 50 stock F&O, most liquid first';
+        sel.innerHTML = '<option value="">Stocks ▾</option>'; seg.after(sel);
+        window.bvrStocks().then(list => { sel.innerHTML = '<option value="">Stocks ▾</option>' + list.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}</option>`).join(''); sel._list = list; });
+        sel.addEventListener('change', () => { if (!sel.value) return; [...seg.children].forEach(b => b.classList.remove('on')); sel.classList.add('on');
+            const x = (sel._list || []).find(y => y.symbol === sel.value) || {}; onPick(sel.value, x.gap || 1, x); });
+        seg.addEventListener('click', e => { if (e.target.closest('button')) { sel.value = ''; sel.classList.remove('on'); } }, true);
+    };
+    // Select an underlying on a seg + its Stocks dropdown, index or stock alike (used when editing a saved schedule)
+    window.bvrPickUnder = async (segId, v) => {
+        const seg = document.getElementById(segId); if (!seg) return false;
+        const b = seg.querySelector(`[data-v="${v}"]`); if (b) { b.click(); return true; }
+        const sel = seg.nextElementSibling; if (!sel || !sel.classList.contains('bvr-stock')) return false;
+        if (!sel._list) { await window.bvrStocks(); await new Promise(r => setTimeout(r, 0)); }
+        sel.value = v; if (sel.value !== v) return false;
+        sel.dispatchEvent(new Event('change')); return true;
+    };
+    </script>
+    <style>.bvr-stock { padding: 4px 8px; border: 1px solid var(--border, #1f3a4d); border-radius: 8px; background: transparent; color: inherit; font-weight: 600; font-size: 12px; } #positionsList.pos-only-open .position-closed { display: none; } .bvr-stock.on { background: #14b8a6; color: #042f2e; }</style>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* ── LIGHT THEME (base vars; dark is the default via data-theme) ── */
+        :root {
+            --primary:        #FE4A03;
+            --primary-hover:  #E54303;
+            --primary-muted:  rgba(254,74,3,0.1);
+
+            --app-bg:         #ffffff;
+            --sidebar-bg:     #ffffff;
+            --surface:        #ffffff;
+            --surface2:       #f9fafb;
+            --border:         #e5e7eb;
+            --border-strong:  #d1d5db;
+
+            --text-primary:   #111827;
+            --text-secondary: #4b5563;
+            --text-muted:     #9ca3af;
+            --text-label:     #6b7280;
+
+            --card-bg:        #ffffff;
+            --card-border:    #e5e7eb;
+
+            --input-bg:       #ffffff;
+            --input-border:   #d1d5db;
+            --input-text:     #111827;
+
+            --modal-bg:       #ffffff;
+            --modal-border:   #e5e7eb;
+            --modal-header:   #111827;
+
+            /* semantic — keep same in both themes */
+            --profit:         #16a34a;
+            --profit-bg:      #f0fdf4;
+            --profit-border:  #bbf7d0;
+            --loss:           #dc2626;
+            --loss-bg:        #fef2f2;
+            --loss-border:    #fecaca;
+            --warn:           #d97706;
+            --warn-bg:        #fffbeb;
+            --warn-border:    #fde68a;
+            --info:           #2563eb;
+            --info-bg:        #eff6ff;
+            --info-border:    #bfdbfe;
+
+            /* trading page */
+            --tp-bg:          #f5f5f5;
+            --tp-surface:     #ffffff;
+            --tp-surface2:    #f9f9f9;
+            --tp-border:      #e5e5e5;
+            --tp-border-strong: #d4d4d4;
+            --tp-accent:      #FE4A03;
+            --tp-accent-light: rgba(254,74,3,0.08);
+            --tp-accent-mid:  rgba(254,74,3,0.15);
+            --tp-buy:         #16a34a;
+            --tp-buy-bg:      #f0fdf4;
+            --tp-buy-border:  #bbf7d0;
+            --tp-sell:        #dc2626;
+            --tp-sell-bg:     #fff5f5;
+            --tp-sell-border: #fecaca;
+            --tp-atm:         #d97706;
+            --tp-atm-bg:      #fffbeb;
+            --tp-atm-border:  #fde68a;
+            --tp-itm:         rgba(254,74,3,0.035);
+            --tp-otm:         transparent;
+            --tp-text:        #171717;
+            --tp-text-2:      #404040;
+            --tp-muted:       #737373;
+            --tp-font: 'JetBrains Mono', 'Fira Mono', monospace;
+            --tp-ui-font: 'DM Sans', 'Inter', sans-serif;
+        }
+
+        /* ── DARK THEME ── */
+        [data-theme="dark"] {
+            --primary:        #00bfa5;
+            --primary-hover:  #00a896;
+            --primary-muted:  rgba(0,191,165,0.12);
+
+            --app-bg:         #0d1b2a;
+            --sidebar-bg:     #112031;
+            --surface:        #162840;
+            --surface2:       #1a3050;
+            --border:         #1e3a5a;
+            --border-strong:  #2a4a6a;
+
+            --text-primary:   #e2e8f0;
+            --text-secondary: #94a3b8;
+            --text-muted:     #64748b;
+            --text-label:     #7a9bb5;
+
+            --card-bg:        #162840;
+            --card-border:    #1e3a5a;
+
+            --input-bg:       #1a3050;
+            --input-border:   #2a4a6a;
+            --input-text:     #e2e8f0;
+
+            --modal-bg:       #162840;
+            --modal-border:   #1e3a5a;
+            --modal-header:   #e2e8f0;
+
+            /* semantic stay same */
+            --profit:         #22c55e;
+            --profit-bg:      rgba(34,197,94,0.12);
+            --profit-border:  rgba(34,197,94,0.3);
+            --loss:           #f87171;
+            --loss-bg:        rgba(248,113,113,0.12);
+            --loss-border:    rgba(248,113,113,0.3);
+            --warn:           #fbbf24;
+            --warn-bg:        rgba(251,191,36,0.12);
+            --warn-border:    rgba(251,191,36,0.3);
+            --info:           #60a5fa;
+            --info-bg:        rgba(96,165,250,0.12);
+            --info-border:    rgba(96,165,250,0.3);
+
+            /* trading page */
+            --tp-bg:          #0d1b2a;
+            --tp-surface:     #162840;
+            --tp-surface2:    #1a3050;
+            --tp-border:      #1e3a5a;
+            --tp-border-strong: #2a4a6a;
+            --tp-accent:      #00bfa5;
+            --tp-accent-light: rgba(0,191,165,0.1);
+            --tp-accent-mid:  rgba(0,191,165,0.2);
+            --tp-buy:         #22c55e;
+            --tp-buy-bg:      rgba(34,197,94,0.12);
+            --tp-buy-border:  rgba(34,197,94,0.3);
+            --tp-sell:        #f87171;
+            --tp-sell-bg:     rgba(248,113,113,0.12);
+            --tp-sell-border: rgba(248,113,113,0.3);
+            --tp-atm:         #fbbf24;
+            --tp-atm-bg:      rgba(251,191,36,0.1);
+            --tp-atm-border:  rgba(251,191,36,0.3);
+            --tp-itm:         rgba(0,191,165,0.06);
+            --tp-otm:         transparent;
+            --tp-text:        #e2e8f0;
+            --tp-text-2:      #94a3b8;
+            --tp-muted:       #64748b;
+        }
+
+        /* ── THEME-AWARE BASE STYLES ── */
+        body { background-color: var(--app-bg); color: var(--text-primary); transition: background-color 0.3s, color 0.3s; }
+        #sidebar { background-color: var(--sidebar-bg) !important; border-color: var(--border) !important; }
+        #profileSection { background-color: var(--surface) !important; border-color: var(--border) !important; }
+        #mainApp .flex-1 { background-color: var(--app-bg); }
+        .menu-item { color: var(--text-secondary); }
+        .menu-item:hover { background-color: var(--primary-muted); color: var(--primary); }
+        .menu-item.active { background-color: var(--primary-muted); border-left: 3px solid var(--primary); color: var(--primary); font-weight: 600; }
+        #menuUserName { color: var(--text-primary) !important; }
+        #menuUserId { color: var(--text-secondary) !important; }
+        .bg-gray-50 { background-color: var(--surface2) !important; }
+
+        /* pages */
+        #dashboardPage, #managePositionsPage { background-color: var(--app-bg); }
+        .bg-white { background-color: var(--card-bg) !important; }
+        .border-gray-200 { border-color: var(--card-border) !important; }
+        .text-gray-900 { color: var(--text-primary) !important; }
+        .text-gray-700 { color: var(--text-secondary) !important; }
+        .text-gray-600 { color: var(--text-secondary) !important; }
+        .text-gray-500 { color: var(--text-muted) !important; }
+        .text-gray-400 { color: var(--text-muted) !important; }
+
+        /* inputs */
+        input, select, textarea {
+            background-color: var(--input-bg) !important;
+            border-color: var(--input-border) !important;
+            color: var(--input-text) !important;
+            font-size: 16px !important; /* prevents iOS/Android auto-zoom on focus */
+        }
+        input:focus, select:focus { border-color: var(--primary) !important; }
+
+        /* modal */
+        .modal-content { background-color: var(--modal-bg) !important; }
+
+        /* buttons */
+        .btn-primary { background-color: var(--primary); transition: all 0.3s ease; }
+        .btn-primary:hover { background-color: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+        .btn-secondary { background-color: #DC2626; }
+        .btn-secondary:hover { background-color: #B91C1C; }
+        .btn-success { background-color: #10b981; transition: all 0.3s ease; }
+        .btn-success:hover { background-color: #059669; transform: translateY(-1px); }
+        .btn-danger { background-color: #DC2626; transition: all 0.3s ease; }
+        .btn-danger:hover { background-color: #B91C1C; transform: translateY(-1px); }
+        .btn-warning { background-color: #D97706; transition: all 0.3s ease; }
+        .btn-warning:hover { background-color: #B45309; transform: translateY(-1px); }
+        .input-focus:focus { border-color: var(--primary) !important; outline: none; box-shadow: 0 0 0 3px var(--primary-muted); }
+        .logo-text { color: var(--primary); font-weight: 800; }
+        #profileName { color: var(--text-primary) !important; }
+
+        /* dashboard P&L header title */
+        .text-gray-700 { color: var(--text-secondary) !important; }
+
+        /* cards */
+        .position-card, .position-card-active { padding: 0.4rem 0.6rem; border: 1px solid var(--card-border); border-radius: 0.4rem; cursor: pointer; transition: all 0.2s; margin-bottom: 0.3rem; background: var(--card-bg); }
+        .position-card:hover, .position-card-active:hover { transform: translateY(-2px); border-color: var(--info); background-color: var(--info-bg); }
+        .position-card.selected { border-color: var(--info); background-color: var(--info-bg); }
+        .position-card.position-closed { opacity: .6; cursor: default; }
+        .position-card.position-closed:hover { transform: none; border-color: var(--card-border); background: var(--card-bg); }
+        .tp-leg-no { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-right: 6px;
+            font-size: 11px; font-weight: 700; border-radius: 50%; background: #334155; color: #e2e8f0; }
+        .tp-leg-move { display: inline-flex; gap: 2px; margin: 0 6px; }
+        .tp-leg-move button { font-size: 10px; line-height: 1; padding: 3px 5px; border-radius: 4px; border: 1px solid #475569; background: transparent; color: #cbd5e1; cursor: pointer; }
+        .tp-leg-move button:disabled { opacity: .3; cursor: default; }
+        .tp-leg-menu { position: fixed; z-index: 10001; min-width: 180px; background: #1e293b; border: 1px solid #334155; border-radius: 8px;
+            box-shadow: 0 12px 30px rgba(0,0,0,.5); padding: 4px; font-size: 13px; }
+        .tp-leg-menu-h { font-size: 10px; color: #94a3b8; padding: 4px 8px 6px; font-family: ui-monospace, Menlo, monospace; }
+        .tp-leg-menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 5px; background: transparent; color: #e2e8f0; border: none; cursor: pointer; }
+        .tp-leg-menu button:hover:not(:disabled) { background: #334155; }
+        .tp-leg-menu button:disabled { opacity: .35; cursor: default; }
+        .sim-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 12px; }
+        .sim-btn { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-primary); font-weight: 600; cursor: pointer; font-size: 12px; }
+        .sim-btn:hover { background: var(--surface2, rgba(0,0,0,.04)); }
+        .sim-btn.active, .sim-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+        .sim-in { padding: 3px 6px; border-radius: 6px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--input-text); font-size: 12px; }
+        .sim-sep { width: 1px; height: 20px; background: var(--card-border); margin: 0 4px; }
+        .sim-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+        .sim-table th { text-align: left; font-weight: 600; color: var(--text-muted); padding: 5px 6px; border-bottom: 1px solid var(--card-border); white-space: nowrap; }
+        .sim-table td { padding: 4px 6px; border-bottom: 1px solid var(--card-border); white-space: nowrap; }
+        .sim-table .sim-qty { width: 48px; }
+        .sim-table input[type=number] { padding: 1px 4px; border-radius: 4px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--input-text); }
+        .sim-off { opacity: .4; }
+        .sim-sub { font-size: 10px; color: var(--text-muted); }
+        .sim-pos { color: var(--profit); } .sim-neg { color: var(--loss); }
+        .sim-x { border: none; background: transparent; color: var(--text-muted); cursor: pointer; }
+        .sim-empty { font-size: 12px; color: var(--text-muted); padding: 16px; text-align: center; }
+        .sim-sliders { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 16px; align-items: end; font-size: 12px; color: var(--text-secondary); }
+        .sim-sliders label { display: flex; flex-direction: column; gap: 4px; }
+        .sim-sliders b { color: var(--text-primary); font-weight: 600; }
+        .sim-sliders input[type=range] { width: 100%; accent-color: #2563eb; }
+        .sim-svg { width: 100%; height: auto; display: block; font-family: ui-monospace, Menlo, monospace; }
+        .sim-plot { fill: rgba(2,6,23,.35); }
+        html:not([data-theme="dark"]) .sim-plot { fill: #f8fafc; }
+        .sim-grid { stroke: var(--card-border); stroke-width: 1; stroke-dasharray: 2 4; }
+        .sim-ax { fill: var(--text-muted); font-size: 10px; }
+        .sim-zero { stroke: var(--text-muted); stroke-width: 1; opacity: .6; }
+        .sim-exp { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
+        .sim-tgt { fill: none; stroke: #60a5fa; stroke-width: 2; }
+        .sim-sdl { stroke: #94a3b8; stroke-width: 1; stroke-dasharray: 3 4; opacity: .45; }
+        .sim-sdt { fill: var(--text-muted); font-size: 9px; }
+        .sim-spot { stroke: var(--text-secondary); stroke-width: 1; }
+        .sim-sim { stroke: #f59e0b; stroke-width: 1.5; stroke-dasharray: 4 3; }
+        .sim-pill rect { fill: var(--surface2, #1a3050); stroke: var(--card-border); }
+        .sim-pill text { fill: var(--text-primary); font-size: 10px; }
+        .sim-pill-t rect { fill: #f59e0b; stroke: #f59e0b; } .sim-pill-t text { fill: #111827; font-weight: 700; }
+        .sim-be { fill: #fbbf24; stroke: var(--card-bg); stroke-width: 1.5; }
+        .sim-cross { stroke: var(--text-muted); stroke-width: 1; stroke-dasharray: 2 2; }
+        .sim-dot-exp { fill: #10b981; } .sim-dot-tgt { fill: #60a5fa; }
+        .sim-tip { fill: var(--modal-bg); stroke: var(--card-border); }
+        .sim-tip-t { fill: var(--text-primary); font-size: 11px; }
+        .sim-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+        .sim-k { display: inline-block; width: 16px; height: 3px; margin-right: 4px; vertical-align: middle; border-radius: 2px; }
+        .sim-k-exp { background: linear-gradient(90deg, #10b981 50%, #f43f5e 50%); } .sim-k-tgt { background: #60a5fa; }
+        .sim-k-sd { height: 0; border-top: 1px dashed #94a3b8; } .sim-k-be { width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; }
+        .sim-tag { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid #475569; color: #94a3b8; white-space: nowrap; }
+        .sim-tag-x { border-color: #f59e0b; color: #f59e0b; }
+        .sim-exit { font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 5px; border: 1px solid #f43f5e; color: #f43f5e; background: transparent; cursor: pointer; }
+        .sim-exit:hover { background: rgba(244,63,94,.12); }
+        .sim-link { font-size: 11px; font-weight: 600; color: #3b82f6; background: none; border: none; cursor: pointer; padding: 0 4px; }
+        .sim-exitbox { white-space: nowrap; font-size: 11px; }
+        .sim-exitbox input { width: 84px; padding: 1px 4px; border-radius: 4px; border: 1px solid #f59e0b; background: var(--input-bg); color: var(--input-text); }
+        .sim-exited td { background: rgba(245,158,11,.05); }
+        #simShift, #simDays { -webkit-appearance: none; appearance: none; height: 8px; border-radius: 999px; background: #e5e7eb; outline: none; }
+        #simShift::-webkit-slider-thumb, #simDays::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #94a3b8; box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer; }
+        #simShift::-moz-range-thumb, #simDays::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 2px solid #94a3b8; cursor: pointer; }
+        #simShift::-moz-range-track, #simDays::-moz-range-track { background: transparent; }
+        .sim-range-ends { position: relative; }
+        .sim-dticks { position: absolute; left: 0; right: 0; top: 0; height: 100%; pointer-events: none; }
+        .sim-dtick { position: absolute; transform: translateX(-50%); color: #f59e0b; font-size: 10px; white-space: nowrap; }
+        .sim-dtick::before { content: ''; position: absolute; left: 50%; top: -9px; width: 2px; height: 7px; background: #f59e0b; }
+        .sim-stats-main { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 8px; }
+        .sim-stats-greeks { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 8px; }
+        .sim-stat-big { padding: 8px 10px; }
+        .sim-big { font-size: 16px; }
+        .sim-mods { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+        .sim-mod { font-size: 12px; color: var(--text-secondary); display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'head head' 'reset range' '. ends'; column-gap: 10px; align-items: center; }
+        .sim-mod .sim-mod-head { grid-area: head; } .sim-mod .sim-reset { grid-area: reset; margin: 0; } .sim-mod input[type=range] { grid-area: range; } .sim-mod .sim-range-ends { grid-area: ends; }
+        .sim-mod-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--text-primary); }
+        .sim-mod-head b { font-weight: 600; }
+        .sim-pct { margin-left: auto; font-size: 12px; font-weight: 600; }
+        .sim-stepper { display: inline-flex; align-items: center; border: 1px solid var(--input-border); border-radius: 6px; overflow: hidden; }
+        .sim-stepper button { padding: 1px 9px; background: transparent; color: var(--text-primary); border: none; cursor: pointer; font-size: 14px; }
+        .sim-stepper button:hover { background: var(--surface2, rgba(0,0,0,.05)); }
+        .sim-stepper input { width: 92px; text-align: center; border: none; border-left: 1px solid var(--input-border); border-right: 1px solid var(--input-border); background: var(--input-bg); color: var(--input-text); padding: 1px 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+        .sim-datetxt { padding: 1px 8px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .sim-reset { display: inline-block; color: #3b82f6; font-weight: 600; cursor: pointer; margin: 2px 0 4px; font-size: 12px; }
+        .sim-mod input[type=range] { width: 100%; accent-color: #2563eb; }
+        .sim-range-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); }
+        @media (max-width: 900px) {
+            .sim-stats-main { grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+            .sim-stats-main > :last-child { grid-column: 1 / -1; }
+            .sim-stats-greeks { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+            .sim-stats-greeks > :first-child { grid-column: 1 / -1; }
+            .sim-stat, .sim-stat-big { padding: 6px 8px; font-size: 12px; border-radius: 8px; }
+            .sim-big { font-size: 15px; }
+            .sim-stat .sim-sub { font-size: 10px; }
+            .sim-mods { grid-template-columns: 1fr; gap: 10px; }
+            .sim-mod-head { font-size: 12px; }
+            .sim-stepper input { width: 80px; }
+            .sim-datetxt { font-size: 11px; padding: 1px 6px; }
+            .sim-legend { font-size: 10px; gap: 2px 10px; }
+            #simulatePage { padding: 8px; }
+            #simulatePage .sim-btn { padding: 3px 8px; font-size: 11px; white-space: nowrap; }
+            #simulatePage > div:first-child > div:last-child { flex-wrap: wrap; }
+            #simSpot { width: 100%; font-size: 11px; }
+            #simulatePage .sim-card { padding: 8px; }
+            #simulatePage .sim-chart-card { padding: 4px 2px; margin-left: -4px; margin-right: -4px; border-radius: 8px; }
+        }
+        .sim-stat { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px; padding: 8px 10px; font-size: 13px; color: var(--text-primary); }
+        @media (max-width: 760px) { .sim-sliders { grid-template-columns: 1fr; } }
+        .pos-closed-tag { font-size: 9px; font-weight: 700; letter-spacing: .05em; margin-left: 6px; padding: 1px 5px; border-radius: 3px;
+            color: #94a3b8; border: 1px solid #475569; vertical-align: middle; }
+        /* Manage: grouped positions with live P&L */
+        .pos-section-title { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary, #94a3b8); margin: 6px 2px 4px; }
+        .pos-group { border: 1px solid var(--card-border); border-radius: 0.5rem; padding: 6px; background: rgba(15,23,42,0.35); }
+        .pos-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+        .pos-group-title { font-size: 12px; font-weight: 700; }
+        .pos-group-exit { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: #7f1d1d; color: #fee2e2; border: 1px solid #b91c1c; cursor: pointer; }
+        .pos-group-exit:hover { background: #991b1b; }
+        .pos-pnl-flash { transition: color .3s; }
+        /* Selected-position pop-up, styled like the trailing cards */
+        .pm-overlay { margin-top: 12px; }
+        /* MTM lock */
+        .lock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 8px; }
+        .lock-arm { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; cursor: pointer; border: 1px solid; }
+        .lock-arm:disabled { opacity: .4; cursor: not-allowed; }
+        .lock-arm-profit { background: #138808; color: #ffffff; border-color: #0f6e06; }
+        .lock-arm-loss { background: #FF9933; color: #3b1d00; border-color: #e07b12; }
+        .lock-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 12px; margin-bottom: 8px;
+            border-radius: 8px; font-size: 13px; font-family: ui-monospace, Menlo, monospace; }
+        .lock-profit { background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.35); border-left: 3px solid #22c55e; }
+        .lock-arm-auto { background: #ffffff; color: #0b3ad9; border-color: #0b3ad9; font-weight: 800; }
+        .lock-auto { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.35); border-left: 3px solid #f59e0b; }
+        .lock-loss { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.35); border-left: 3px solid #ef4444; }
+        .lock-cancel { margin-left: auto; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+            background: transparent; color: #cbd5e1; border: 1px solid #475569; }
+        .lock-toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 10000; max-width: 720px; width: calc(100% - 24px);
+            display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.5;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.5); }
+        .lock-toast-ok { background: #052e16; color: #dcfce7; border: 1px solid #16a34a; }
+        .lock-toast-bad { background: #450a0a; color: #fee2e2; border: 1px solid #dc2626; }
+        .lock-x { margin-left: auto; font-size: 16px; line-height: 1; background: transparent; border: none; color: inherit; cursor: pointer; padding: 2px 4px; }
+        /* Insights page */
+        .ins-card { background: rgba(15,23,42,0.45); border: 1px solid var(--card-border); border-radius: 8px; padding: 8px 10px; }
+        .ins-label { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-secondary, #94a3b8); margin-right: 4px; }
+        .ins-big { font-size: 15px; font-weight: 700; font-family: ui-monospace, Menlo, monospace; }
+        .ins-sub { font-size: 11px; color: #94a3b8; }
+        .ins-text { font-size: 13px; line-height: 1.55; }
+        /* Claude's insight + guidance blocks — readable sans-serif, set apart from the numbers */
+        #insightsPage { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+        #insightsPage .ins-row .font-semibold { font-size: 14.5px; font-weight: 600; color: #f1f5f9; letter-spacing: -0.005em; }
+        #insightsPage .ins-row .ins-sub { font-size: 13px; color: #a5b4c8; margin-top: 2px; line-height: 1.5; }
+        #insightsPage .ins-row { padding: 9px 4px; }
+        #insightsPage .ins-card .ins-text { font-size: 14px; line-height: 1.6; color: #cbd5e1; }
+        #insightsPage .ins-big { font-family: 'Inter', ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+        html:not([data-theme="dark"]) #insightsPage .ins-row .font-semibold { color: #0f172a; }
+        html:not([data-theme="dark"]) #insightsPage .ins-row .ins-sub, html:not([data-theme="dark"]) #insightsPage .ins-card .ins-text { color: #475569; }
+        .ins-insight, .ins-guidance { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-size: 14.5px; line-height: 1.7; color: #e8edf5; letter-spacing: -0.003em; border-radius: 8px; padding: 10px 12px; }
+        .ins-insight { background: rgba(34,197,94,0.07); border: 1px solid rgba(34,197,94,0.25); border-left: 3px solid #22c55e; }
+        .ins-guidance { background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.28); border-left: 3px solid #3b82f6; }
+        .ins-insight-h { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px; }
+        .ins-vix { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; padding: 8px 12px; border-radius: 8px;
+            background: rgba(245,158,11,0.07); border: 1px solid rgba(245,158,11,0.3); border-left: 3px solid #f59e0b; }
+        .ins-vix-main { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+        .ins-vix-bit { font-family: ui-monospace, Menlo, monospace; font-size: 13px; white-space: nowrap; }
+        .ins-vix-read { margin-top: 4px; font-size: 13.5px; line-height: 1.6; color: #cbd5e1; }
+        .ins-vix-read summary { cursor: pointer; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+        .ins-vix-read div { padding: 6px 2px 0; }
+        .ins-risk { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(148,163,184,0.3); font-size: 13px; color: #fbbf24; }
+        html:not([data-theme="dark"]) .ins-insight, html:not([data-theme="dark"]) .ins-guidance { color: #1f2937; }
+        /* light theme: no dark translucent overlays */
+        html:not([data-theme="dark"]) .ins-card { background: #f8fafc; border-color: #e2e8f0; }
+        html:not([data-theme="dark"]) .ins-card * { opacity: 1; }
+        html:not([data-theme="dark"]) .ins-insight { background: #f0fdf4; border-color: #bbf7d0; }
+        html:not([data-theme="dark"]) .ins-insight-h { color: #15803d; }
+        html:not([data-theme="dark"]) .pos-group { background: #f8fafc; border-color: #e2e8f0; }
+        html:not([data-theme="dark"]) .position-card { background: #ffffff; }
+        html:not([data-theme="dark"]) .position-card.position-closed { opacity: 1; background: #f1f5f9; }
+        html:not([data-theme="dark"]) .position-card.position-closed .text-gray-500,
+        html:not([data-theme="dark"]) .position-card.position-closed .text-gray-600 { color: #64748b !important; }
+        html:not([data-theme="dark"]) .pos-closed-tag { color: #64748b; border-color: #cbd5e1; }
+        html:not([data-theme="dark"]) .pos-group-exit { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+        .ins-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 2px 28px; font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
+        .ins-grid b { text-align: right; white-space: nowrap; }
+        @media (max-width: 768px) { .ins-grid { grid-template-columns: 1fr; } }
+        .ins-grid div { display: flex; justify-content: space-between; gap: 6px; }
+        .ins-badge { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid; margin-left: 4px; vertical-align: middle; text-transform: uppercase; }
+        .ins-chip { display: inline-block; font-size: 11px; font-family: ui-monospace, Menlo, monospace; padding: 0 5px; margin: 1px 2px; border: 1px solid var(--card-border); border-radius: 4px; }
+        .ins-row { display: flex; gap: 10px; padding: 6px 2px; border-bottom: 1px solid var(--card-border); }
+        .ins-when { width: 84px; flex-shrink: 0; font-size: 11px; font-family: ui-monospace, Menlo, monospace; color: #94a3b8; }
+        .ins-when span { color: #e2e8f0; }
+        .ins-tab { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--card-border); color: #94a3b8; background: transparent; cursor: pointer; }
+        .ins-tab.active { background: var(--info-bg, #1e3a5f); color: #e2e8f0; border-color: var(--info, #3b82f6); }
+        .ins-answer { border-color: #3b82f6; }
+        .ins-spin { display: inline-block; width: 10px; height: 10px; border: 2px solid #64748b; border-top-color: #22c55e; border-radius: 50%; animation: insspin 0.8s linear infinite; vertical-align: -1px; }
+        @keyframes insspin { to { transform: rotate(360deg); } }
+        .pm-box { width: 100%; background: #0f172a; border: 1px solid #22c55e55; border-radius: 12px; padding: 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+        .pm-close { color: #94a3b8; border: 1px solid #334155; border-radius: 6px; padding: 0 8px; font-size: 13px; background: transparent; cursor: pointer; }
+        .pm-close:hover { color: #f1f5f9; border-color: #64748b; }
+        .pm-info { background: #111827; border: 1px solid #1f2937; border-radius: 8px; padding: 10px; }
+
+        /* scrollbars */
+        #dashboardPositionsContainer::-webkit-scrollbar,
+        #dashboardOrdersContainer::-webkit-scrollbar { width: 6px; }
+        #dashboardPositionsContainer::-webkit-scrollbar-track,
+        #dashboardOrdersContainer::-webkit-scrollbar-track { background: var(--surface2); border-radius: 3px; }
+        #dashboardPositionsContainer::-webkit-scrollbar-thumb,
+        #dashboardOrdersContainer::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        .shadow-green-glow { box-shadow: 0 0 10px rgba(34,197,94,0.3); }
+        .shadow-red-glow  { box-shadow: 0 0 10px rgba(239,68,68,0.3); }
+        .badge { display: inline-block; padding: 2px 6px; font-size: 10px; font-weight: 600; border-radius: 4px; }
+        .badge-primary { background-color: var(--info-bg); color: var(--info); }
+        .badge-secondary { background-color: var(--surface2); color: var(--text-muted); }
+        .mono { font-family: 'Courier New', monospace; }
+
+
+        .hidden { display: none !important; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); }
+        .modal.show { display: flex; align-items: center; justify-content: center; }
+        .modal-content { background-color: var(--modal-bg); margin: auto; padding: 0; border-radius: 12px; width: 95%; max-width: 700px; max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); border: 1px solid var(--modal-border); }
+        .basket-count { position: absolute; top: -8px; right: -8px; background-color: var(--primary); color: white; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; }
+
+        /* server controls: compact when closed */
+        /* Desktop: small floating panel, top-left, under any overlay/menu */
+        #serverControls { position: fixed; top: 12px; left: 12px; z-index: 30; width: min(340px, calc(100vw - 24px)); padding: 8px 12px; }
+        #serverControls:not([open]) { width: auto; }
+        #serverControls.sc-wide { width: min(760px, calc(100vw - 24px)); }
+        #serverControls summary { list-style: none; }
+        #serverControls summary::-webkit-details-marker { display: none; }
+        #serverControls:not([open]) .sc-close { display: none; }
+        #scOutput { max-height: 60vh; font-size: 12px; line-height: 1.6; overscroll-behavior: contain; }
+        #scOutput .sc-time { color: var(--text-muted); }
+        #scOutput .sc-warn { color: var(--warn, #fbbf24); }
+        #scOutput .sc-err  { color: var(--loss); }
+        #scOutput .sc-sys  { color: var(--text-muted); font-style: italic; }
+
+        /* ── Market depth (Buy/Sell window) ── */
+        .md-box { border: 1px solid var(--card-border); border-radius: 8px; padding: 8px 10px; font-size: 11px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+        .md-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+        .md-title { font-weight: 700; font-size: 12px; }
+        .md-ltp { font-weight: 700; } .md-ltp small { font-weight: 600; font-size: 11px; }
+        .md-up { color: #16a34a; } .md-dn { color: #dc2626; }
+        [data-theme="dark"] .md-up { color: #34d399; } [data-theme="dark"] .md-dn { color: #f87171; }
+        .md-src { margin-left: auto; font-size: 10px; color: var(--text-muted); } .md-live { color: #22c55e; }
+        .md-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .md-t { width: 100%; border-collapse: collapse; }
+        .md-t th { font-size: 11px; font-weight: 600; color: var(--text-muted); text-align: right; padding: 2px 4px; }
+        .md-t th:first-child { text-align: left; }
+        .md-t td { padding: 2px 3px; text-align: right; }
+        .md-t th:nth-child(2), .md-t td:nth-child(2) { width: 34px; }
+        .md-t td.md-p { text-align: left; }
+        .md-r { cursor: pointer; } .md-r:hover td { background: var(--surface2, rgba(0,0,0,.05)); }
+        .md-b { color: #4184f3; } .md-s { color: #ff5722; }
+        .md-q { position: relative; }
+        .md-q > span:last-child { position: relative; }
+        .md-bar { position: absolute; right: 0; top: 2px; bottom: 2px; border-radius: 2px; }
+        .md-bar-b { background: rgba(65,132,243,.13); } .md-bar-s { background: rgba(255,87,34,.13); }
+        .md-t tfoot td { padding-top: 6px; font-size: 12px; }
+        .md-ohlc { margin-top: 10px; padding: 8px 10px; border-radius: 6px; background: var(--surface2, rgba(0,0,0,.04)); }
+        .md-ohlc-row { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 11px; margin-bottom: 2px; }
+        .md-ohlc-row b { color: var(--text-primary); font-weight: 600; margin-left: 4px; }
+        .md-range { position: relative; height: 4px; background: var(--card-border); border-radius: 2px; margin: 8px 2px 6px; }
+        .md-range-fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+        .md-fill-up { background: #16a34a; } .md-fill-dn { background: #dc2626; }
+        .md-tri { position: absolute; top: 6px; transform: translateX(-50%); border: 5px solid transparent; border-bottom-color: var(--text-muted); border-top: 0; }
+        .md-dot { position: absolute; top: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-secondary); transform: translateX(-50%); }
+        .md-stats { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 10px; margin-top: 10px; font-size: 11px; }
+        .md-stats span { color: var(--text-muted); } .md-stats b { font-weight: 600; text-align: right; }
+        .md-empty { color: var(--text-muted); font-size: 12px; padding: 10px; text-align: center; }
+        /* ── Option chain: Kite watchlist style ── */
+        .tp-chain-table td { padding: 0 !important; }
+        .tp-chain-table th { padding: 0 !important; }
+        .oc-row { position: relative; display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-family: var(--tp-ui-font); font-size: 13.5px; }
+        .oc-head { padding: 6px 14px; font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: var(--tp-muted); font-weight: 700; }
+        .oc-head .oc-ltp, .oc-head .oc-pct, .oc-head .oc-abs { color: var(--tp-muted) !important; font-weight: 700; }
+        .oc-name { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+        .oc-name .tp-strike-val { font-family: var(--tp-ui-font); font-size: 14px; font-weight: 600; color: inherit; }
+        .oc-name.oc-up { color: #16a34a; } .oc-name.oc-dn { color: #dc2626; }
+        [data-theme="dark"] .oc-name.oc-up, [data-theme="dark"] .oc-up { color: #34d399; }
+        [data-theme="dark"] .oc-name.oc-dn, [data-theme="dark"] .oc-dn { color: #f87171; }
+        .oc-type { font-size: 10px; color: var(--tp-muted); font-weight: 600; }
+        .oc-nums { display: flex; align-items: center; gap: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .oc-abs { width: 58px; text-align: right; color: var(--tp-muted); }
+        .oc-pct { width: 78px; text-align: right; color: var(--tp-text-2, var(--tp-text)); }
+        .oc-arrow { width: 20px; text-align: center; font-size: 14px; line-height: 1; }
+        .oc-ltp { width: 82px; text-align: right; font-weight: 600; }
+        .oc-up { color: #16a34a; } .oc-dn { color: #dc2626; } .oc-zero { color: var(--tp-muted); }
+        .oc-act { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: none; gap: 6px; }
+        .oc-act button { width: 40px; height: 28px; border-radius: 4px; border: none; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+        .oc-b { background: #4184f3; } .oc-s { background: #ff5722; }
+        .oc-act .oc-d { background: transparent; border: 1px solid var(--tp-border-strong); color: var(--tp-text); font-size: 15px; }
+        .oc-act .oc-d:hover, .oc-depth-open .oc-d { background: #9ca3af; color: #fff; border-color: #9ca3af; }
+        .oc-depth-row td { padding: 0 !important; background: var(--tp-bg); }
+        .md-inline { border: none; border-radius: 0; border-bottom: 1px solid var(--tp-border); padding: 10px 14px 12px; }
+        .tp-chain-row.oc-depth-open { background: var(--tp-surface2) !important; }
+        .md-inline, .md-inline table { font-family: var(--tp-ui-font); }
+        .md-card { margin-top: 10px; padding: 10px 0 0; border-bottom: 0; border-top: 1px solid var(--tp-border); background: transparent; }
+        .tp-fut-depth-btn { flex: 0 0 auto; padding: 5px 12px; border-radius: 5px; font-weight: 700; font-size: 12px; cursor: pointer;
+            background: transparent; border: 1px solid var(--tp-border-strong); color: var(--tp-text); }
+        .tp-fut-depth-btn:hover, .oc-depth-open .tp-fut-depth-btn { background: #9ca3af; color: #fff; border-color: #9ca3af; }
+        .md-inline .md-t th { position: static; background: none; border: 0; text-transform: none; letter-spacing: 0; font-size: 11px; padding: 2px 3px !important; }
+        .md-inline .md-t td { padding: 2px 3px !important; }
+        .md-inline .md-t tfoot td:first-child { text-align: left; }
+        .oc-b:hover { background: #2563eb; } .oc-s:hover { background: #e64a19; }
+        .tp-chain-row:hover .oc-act, .tp-chain-row.oc-tap .oc-act { display: flex; }
+        .tp-chain-row:hover .oc-nums, .tp-chain-row.oc-tap .oc-nums { visibility: hidden; }
+        .tp-chain-row { border-bottom: 1px solid var(--tp-border); }
+        .tp-row-itm, .tp-row-otm { background: var(--tp-surface) !important; }
+        .tp-row-atm { background: var(--tp-atm-bg) !important; }
+        .tp-panel { container-type: inline-size; }
+        #tp-futures-body.oc-futs { padding: 0; gap: 0; display: block; border-bottom: 2px solid var(--tp-border-strong); }
+        .tp-future-card.oc-fut { border: 0; border-bottom: 1px solid var(--tp-border); border-radius: 0; padding: 0; margin: 0; box-shadow: none; }
+        .oc-fut .oc-name { overflow: hidden; }
+        .oc-fut .oc-type { overflow: hidden; text-overflow: ellipsis; }
+        .oc-fut { position: relative; border-bottom: 1px solid var(--tp-border); background: var(--tp-surface); cursor: pointer; }
+        .oc-fut .tp-strike-val { font-size: 13px; }
+        .oc-fut .oc-type { white-space: nowrap; }
+        .oc-fut:hover .oc-act, .oc-fut.oc-tap .oc-act { display: flex; }
+        .oc-fut:hover .oc-nums, .oc-fut.oc-tap .oc-nums { visibility: hidden; }
+        .oc-fut .md-card { margin: 0 12px 8px; }
+        /* Strategies panel */
+        #tp-strategies-panel-fix {}
+        #tp-strategies-body { display: flex; flex-direction: column; }
+        .st-top { position: sticky; top: 0; z-index: 2; background: var(--tp-surface); padding: 10px 14px; border-bottom: 2px solid var(--tp-border-strong); display: flex; flex-direction: column; gap: 8px; }
+        .st-ctx { font-size: 12px; color: var(--tp-muted); }
+        .st-ctx b { color: var(--tp-text); }
+        .st-params { display: flex; flex-direction: column; gap: 6px; }
+        .st-params label { display: grid; grid-template-columns: 1fr 110px; grid-template-rows: auto auto; column-gap: 10px; align-items: center; }
+        .st-pl { font-size: 12px; font-weight: 600; color: var(--tp-text); }
+        .st-ph { font-size: 10px; color: var(--tp-muted); grid-row: 2; }
+        .st-params input { grid-column: 2; grid-row: 1 / span 2; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--tp-border-strong); background: var(--tp-bg); color: var(--tp-text); font-size: 13px; text-align: right; }
+        .st-msg { font-size: 11px; color: var(--tp-muted); min-height: 14px; }
+        .st-pool { width: 1400px; max-width: 97vw; height: 92vh; max-height: 92vh; display: flex; flex-direction: column; background: var(--tp-surface); border: 1px solid var(--tp-border-strong); border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); color: var(--tp-text); }
+        .st-pcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 10px 12px; flex: 1; min-height: 0; }
+        .st-pcol { display: flex; flex-direction: column; gap: 5px; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-right: 2px; }
+        .st-pcol-h { position: sticky; top: 0; z-index: 1; }
+        .st-prow { flex-shrink: 0; }
+        .st-pcol-h { font-size: 12px; font-weight: 800; padding: 4px 8px; border-radius: 6px; text-align: center; }
+        .st-prow { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--tp-border-strong); border-left: 4px solid var(--tp-border-strong); border-radius: 10px; background: var(--tp-surface); flex-shrink: 0; }
+        .st-prow.st-up { border-left-color: #16a34a; } .st-prow.st-down { border-left-color: #dc2626; } .st-prow.st-flat { border-left-color: #94a3b8; } .st-prow.st-move { border-left-color: #a855f7; }
+        .st-prow-top { display: flex; align-items: center; gap: 8px; }
+        .st-prow .st-rank { width: auto; font-size: 12px; }
+        .st-pname { font-size: 15px; font-weight: 800; flex: 1; min-width: 0; }
+        .st-prow .st-sub { min-height: 2.9em; margin: 2px 0 6px; }
+        .st-prow .st-mbtn { margin: 0; padding: 5px 12px; font-size: 12px; white-space: nowrap; }
+        .st-pcol { gap: 10px !important; }
+        @media (max-width: 768px) {
+            .st-pool { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+        .st-pool-h { flex-wrap: wrap; padding: 12px; }
+            .st-pool-h span { flex-basis: 100%; order: 3; }
+            .st-pcols { display: flex; flex-direction: column; padding: 8px; gap: 8px; }
+            .st-pcols::before { content: ''; }
+            .st-pcol { display: contents; }
+            .st-pcol-h { display: none; }
+            .st-prow { display: none; }
+            .st-pcols[data-tab="down"] .st-pcol[data-col="down"] .st-prow,
+            .st-pcols[data-tab="flat"] .st-pcol[data-col="flat"] .st-prow,
+            .st-pcols[data-tab="up"] .st-pcol[data-col="up"] .st-prow { display: flex; }
+            .st-pcols { overflow-y: auto; }
+            .st-mtabs { display: flex !important; }
+        }
+        .sched-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; padding: 6px 10px; border: 1px solid #2563eb; border-radius: 8px; font-size: 12px; color: var(--text-secondary); background: rgba(37,99,235,.08); }
+        .sched-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(37,99,235,.18); color: var(--text-primary); font-family: ui-monospace, monospace; font-size: 11px; }
+        .sched-chip input { background: transparent; border: 1px solid rgba(147,197,253,.4); border-radius: 4px; color: inherit; font: inherit; padding: 0 3px; }
+        .sched-chip button { background: none; border: none; color: #f87171; cursor: pointer; }
+        .sc-pick { display: inline-flex; align-items: center; gap: 10px; min-width: 360px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--input-bg, #0f1b2d); color: var(--text-primary); font-size: 14px; text-align: left; }
+        .sc-pick:hover { border-color: #14b8a6; }
+        .sc-pick .st-rank { color: var(--text-secondary); font-weight: 800; font-size: 12px; }
+        .sc-pick-ch { margin-left: auto; color: #14b8a6; font-size: 12px; font-weight: 700; }
+        .sc-prow { cursor: pointer; transition: border-color .1s, transform .1s; }
+        .sc-prow:hover { border-color: #14b8a6; transform: translateY(-1px); }
+        .sc-prow.sc-on { border-color: #14b8a6; box-shadow: 0 0 0 1px #14b8a6 inset; }
+        .sc-sel { margin-left: auto; color: #14b8a6; font-size: 12px; font-weight: 800; }
+        .sc-sec { margin: 14px 0 4px; padding-top: 10px; border-top: 1px dashed var(--border); font-weight: 800; font-size: 13px; color: var(--text-primary); }
+        .sc-chk { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-weight: 600; }
+        .sc-dim { opacity: .4; pointer-events: none; }
+        .sc-hedge { font-size: 10px; padding: 0 6px; border-radius: 999px; background: rgba(148,163,184,.2); color: #cbd5e1; }
+        .sc-item-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .sc-item-top .sc-badge { margin-left: auto; min-width: 104px; text-align: center; }
+        .sc-item-top .sc-acts { margin-left: 14px; min-width: 470px; justify-content: flex-end; }   /* badges line up in one column */
+        .sc-b-o { background: rgba(20,184,166,.25); color: #5eead4; }
+        .sc-mt { margin-top: 12px; }
+        .sc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+        @media (max-width: 900px) { .sc-two { grid-template-columns: 1fr; } }
+        .sc-sec0 { font-weight: 800; font-size: 13px; margin-bottom: 2px; color: var(--text-primary); }
+        .sc-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .sc-inline > label { color: var(--text-secondary); font-weight: 600; }
+        .sc-pv { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--text-secondary); }
+        .sc-pv-legs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+        .sc-pv-legs span { font-family: ui-monospace, monospace; font-size: 11px; padding: 1px 7px; border-radius: 5px; font-weight: 700; }
+        .sc-pv-m { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+        .sc-pv-m b { color: var(--text-primary); }
+        .sc-sim { margin-left: auto; padding: 4px 12px; border-radius: 7px; border: 1px solid #14b8a6; color: #14b8a6; font-weight: 700; }
+        .sc-del { color: #94a3b8; border-color: #334155; }
+        .sc-pick { min-width: 300px !important; }
+        /* ── Phones: Schedules, Option Lab (Straddle Lab + Backtest) ── */
+        @media (max-width: 768px) {
+            #schedulesPage, #labPage { padding: 10px !important; }
+            .sc-card { padding: 12px; }
+            .sc-row { gap: 6px 8px; font-size: 12px; }
+            .sc-row select, .sc-row input[type=number], .sc-row input[type=time], .sc-row input[type=date] { padding: 4px 6px; font-size: 13px; }
+            .sc-pick { min-width: 0 !important; width: 100%; }
+            .sc-two, .lb-two { grid-template-columns: 1fr !important; }
+            .sc-pv-m { font-size: 11px; }
+            .sc-sim { margin-left: 0; }
+            .sc-item-r { flex-wrap: wrap; }
+            .ol-head { flex-wrap: wrap; gap: 8px; }
+            .lb-cards { grid-template-columns: repeat(2, 1fr) !important; gap: 8px; }
+            .lb-rec { grid-template-columns: repeat(2, 1fr) !important; gap: 8px; }
+            .lb-v { font-size: 16px; }
+            .lb-k, .lb-s { font-size: 10px; }
+            .lb-legend { flex-wrap: wrap; gap: 6px 10px; }
+            /* wide tables (hourly heatmap, backtest legs) scroll sideways instead of squashing */
+            .lb-t { display: block; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+            .lb-heat td, .lb-heat th { padding: 4px 6px; font-size: 11px; }
+            .lb-heat td:first-child, .lb-heat th:first-child { position: sticky; left: 0; background: var(--surface, #172a46); z-index: 1; }
+            .lb-proj { gap: 6px; } .lb-proj div { padding: 6px 8px; font-size: 12px; }
+            .lb-tip { min-width: 150px; font-size: 11px; max-width: 75vw; }
+            .bt-leg { width: 100%; flex-wrap: wrap; gap: 6px; }
+            .bt-ctrl { gap: 8px; }
+            .bt-time b { font-size: 14px; } .bt-time span { display: block; margin: 2px 0 0; font-size: 12px; }
+            .bt-steps { margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+            .bt-steps button { padding: 6px 0; font-size: 11px; }
+            .bt-net { width: 100%; }
+            #btGo { width: 100% !important; margin: 6px 0 0 !important; }
+        }
+        /* Option Lab */
+        .ol-head { display: flex; align-items: center; gap: 16px; }
+        .bt-legs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+        .bt-leg { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-left: 3px solid #16a34a; border-radius: 8px; font-size: 13px; }
+        .bt-leg.bk-sell { border-left-color: #dc2626; }
+        .bt-leg small { color: var(--text-secondary); }
+        .bt-px { font-family: ui-monospace, monospace; font-weight: 800; color: #fde68a; }
+        .bt-net { font-size: 13px; color: var(--text-secondary); }
+        .bt-leg input { background: var(--input-bg, #0f1b2d); color: var(--text-primary); border: 1px solid var(--border); border-radius: 5px; padding: 2px 6px; }
+        .bt-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+        .bt-time b { font-size: 16px; } .bt-time span { margin-left: 10px; color: var(--text-secondary); font-size: 13px; }
+        .bt-steps { display: flex; gap: 4px; margin-left: auto; }
+        .bt-steps button { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; font-weight: 700; font-family: ui-monospace, monospace; font-size: 12px; color: var(--text-primary); }
+        .bt-steps button:hover { border-color: #14b8a6; color: #14b8a6; }
+        @media (max-width: 768px) {
+            .bt-steps { margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+            .bt-steps button { padding: 6px 0; font-size: 11px; min-width: 0; }
+        }
+        .bt-slider { width: 100%; }
+        /* Straddle Lab */
+        #labPage { color: var(--text-primary); }
+        .lb-cards { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+        .lb-rec { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+        @media (max-width: 1100px) { .lb-rec { grid-template-columns: repeat(2, 1fr); } }
+        .lb-wrap { position: relative; }
+        .lb-heat td, .lb-heat th { text-align: center; }
+        .lb-heat td:first-child, .lb-heat th:first-child { text-align: left; }
+        .lb-hc { font-weight: 700; color: #f8fafc; cursor: default; }
+        .lb-avg td { font-weight: 800; border-top: 2px solid var(--border); }
+        .lb-on { border-right: 2px solid var(--border); }
+        .lb-best { color: #5eead4; font-weight: 800; border-left: 2px solid var(--border); }
+        .lb-best span { display: block; font-size: 10px; font-weight: 600; color: var(--text-secondary); }
+        .lb-wk { background: rgba(20,184,166,.15); }
+        .lb-ivrow td { font-weight: 600; color: var(--text-secondary); }
+        .lb-tip { display: none; position: absolute; z-index: 5; pointer-events: none; min-width: 190px; padding: 8px 10px; border-radius: 8px;
+                  background: rgba(15,23,42,.96); border: 1px solid #334155; color: #e2e8f0; font-size: 12px; line-height: 1.55; font-family: ui-monospace, monospace; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+        .lb-tip i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+        @media (max-width: 1100px) { .lb-cards { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 600px) { .lb-cards { grid-template-columns: repeat(2, 1fr); } }
+        .lb-k { font-size: 11px; color: var(--text-secondary); }
+        .lb-v { font-size: 20px; font-weight: 800; font-family: ui-monospace, monospace; }
+        .lb-s { font-size: 11px; color: var(--text-secondary); }
+        .lb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+        @media (max-width: 900px) { .lb-two { grid-template-columns: 1fr; } }
+        .lb-svg { width: 100%; height: auto; color: var(--text-primary); display: block; }
+        .lb-legend { display: flex; gap: 14px; font-size: 11px; color: var(--text-secondary); margin-bottom: 2px; }
+        .lb-legend i { display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; }
+        .lb-t { width: 100%; font-size: 12px; font-family: ui-monospace, monospace; border-collapse: collapse; }
+        .lb-t th { text-align: left; color: var(--text-secondary); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+        .lb-t td { padding: 4px 6px; border-bottom: 1px solid var(--border); }
+        .lb-win td { color: #5eead4; font-weight: 800; }
+        .lb-proj { display: flex; flex-wrap: wrap; gap: 10px; }
+        .lb-proj div { display: flex; flex-direction: column; align-items: center; padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; font-family: ui-monospace, monospace; }
+        .lb-proj span { font-size: 11px; color: var(--text-secondary); }
+        /* Schedules page */
+        #schedulesPage { color: var(--text-primary); }
+        @media (max-width: 900px) { .sc-grid { grid-template-columns: 1fr; } }
+        .sc-card { background: var(--surface, #172a46); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+        .sc-title { font-weight: 800; margin-bottom: 8px; }
+        .sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0; font-size: 13px; }
+        .sc-row > label { color: var(--text-secondary); font-weight: 600; }
+        .sc-row select, .sc-row input[type=number], .sc-row input[type=time] { background: var(--input-bg, #0f1b2d); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+        .sc-desc { font-size: 12px; color: var(--text-secondary); margin: -2px 0 6px; }
+        .sc-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+        .sc-seg button { padding: 5px 12px; font-weight: 700; color: var(--text-secondary); background: transparent; }
+        .sc-seg button.on { background: #14b8a6; color: #fff; }
+        .sc-sep { border-top: 1px dashed var(--border); margin: 10px 0; }
+        .sc-go { width: 100%; margin-top: 10px; padding: 10px; border-radius: 9px; font-weight: 800; background: #2563eb; color: #fff; }
+        .sc-pm { width: 28px; height: 28px; border: 1px solid var(--border); border-radius: 6px; font-weight: 700; }
+        .sc-leg { display: flex; align-items: center; gap: 8px; font-family: ui-monospace, monospace; font-size: 12px; padding: 3px 0; color: var(--text-primary); }
+        .sc-leg .st-b, .sc-leg .st-s { padding: 0 6px; border-radius: 4px; font-weight: 800; }
+        .sc-margin { display: flex; gap: 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-secondary); }
+        .sc-margin b { color: var(--text-primary); }
+        .sc-item { padding: 10px 0; border-bottom: 1px solid var(--border); color: var(--text-primary); }
+        .sc-item-r { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 12px; }
+        .sc-badge { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; background: #334155; color: #cbd5e1; }
+        .sc-b-p { background: rgba(37,99,235,.25); color: #93c5fd; } .sc-b-f { background: rgba(234,179,8,.25); color: #fde047; }
+        .sc-b-d { background: rgba(22,163,74,.25); color: #86efac; } .sc-b-x { background: rgba(220,38,38,.25); color: #fca5a5; }
+        .sc-x { color: #f87171; border: 1px solid #7f1d1d; border-radius: 6px; padding: 1px 8px; }
+        .sc-res { font-size: 11px; color: var(--text-secondary); margin-top: 4px; font-family: ui-monospace, monospace; }
+        .st-mtabs { display: none; gap: 6px; padding: 8px 8px 0; }
+        .st-mtabs .st-pcol-h { display: block !important; flex: 1; cursor: pointer; opacity: .5; }
+        .st-mtabs .st-pcol-h.on { opacity: 1; outline: 1px solid currentColor; }
+        .st-pool-h { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--tp-border); font-size: 15px; }
+        .st-pool-h span { font-size: 12px; color: var(--tp-muted); flex: 1; }
+        .st-pool-list { overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+        .st-pool-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--tp-border-strong); border-left: 4px solid var(--tp-border-strong); border-radius: 9px; background: var(--tp-bg); }
+        .st-pool-row.st-up { border-left-color: #16a34a; } .st-pool-row.st-down { border-left-color: #dc2626; } .st-pool-row.st-flat { border-left-color: #94a3b8; } .st-pool-row.st-move { border-left-color: #a855f7; }
+        .st-pool-main { flex: 1; min-width: 0; font-size: 13px; }
+        .st-pool-row .st-mbtn { margin: 0; white-space: nowrap; padding: 6px 12px; }
+        .st-rank { font-family: var(--tp-font); font-weight: 800; color: var(--tp-muted); width: 34px; }
+        .st-cat { font-size: 10px; color: var(--tp-muted); text-transform: uppercase; letter-spacing: .4px; margin-left: 4px; }
+        .st-poolbtn { margin: 6px 0 0 0; }
+        .st-rm { margin-left: 6px; background: none; border: none; color: var(--tp-muted); cursor: pointer; font-size: 12px; opacity: .5; }
+        .st-card:hover .st-rm { opacity: 1; } .st-rm:hover { color: var(--tp-sell); }
+        .st-empty { padding: 24px; text-align: center; color: var(--tp-muted); font-size: 12px; }
+        .st-pop { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; }
+        .st-pop-box { width: 340px; max-width: 92vw; background: var(--tp-surface); border: 1px solid var(--tp-border-strong); border-radius: 12px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+        .st-pop-h { font-size: 16px; font-weight: 800; color: var(--tp-text); margin-bottom: 6px; }
+        .st-pop-t { font-size: 12px; color: var(--tp-muted); margin-bottom: 16px; }
+        .st-pop-b { display: flex; gap: 8px; } .st-pop-b .st-mbtn { flex: 1; margin: 0; padding: 8px 6px; }
+        .st-mbtn.st-pri { background: var(--tp-accent); color: #fff; }
+        .st-mbtn { margin-left: 6px; padding: 2px 10px; border-radius: 6px; border: 1px solid var(--tp-accent); background: transparent; color: var(--tp-accent); font-weight: 700; cursor: pointer; }
+        .st-mbtn.st-mx { border-color: var(--tp-border-strong); color: var(--tp-muted); }
+        .st-list { display: grid; grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 10px; padding: 12px; background: var(--tp-bg); }
+        .st-card { display: flex; flex-direction: column; text-align: left; padding: 11px 14px; border: 1px solid var(--tp-border-strong); border-left: 4px solid var(--tp-border-strong); border-radius: 10px; background: var(--tp-surface); color: var(--tp-text); cursor: pointer; transition: transform .1s, box-shadow .1s; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+        .st-card:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.28); }
+        .st-up { border-left-color: #16a34a; } .st-down { border-left-color: #dc2626; } .st-flat { border-left-color: #94a3b8; } .st-move { border-left-color: #a855f7; }
+        .st-dir { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+        .st-dir-up { color: #16a34a; background: rgba(22,163,74,.14); } .st-dir-down { color: #dc2626; background: rgba(220,38,38,.14); }
+        .st-dir-flat { color: #64748b; background: rgba(148,163,184,.18); } .st-dir-move { color: #9333ea; background: rgba(168,85,247,.15); }
+        [data-theme="dark"] .st-dir-up { color: #34d399; } [data-theme="dark"] .st-dir-down { color: #f87171; } [data-theme="dark"] .st-dir-flat { color: #cbd5e1; } [data-theme="dark"] .st-dir-move { color: #c084fc; }
+        .st-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+        .st-name { font-weight: 700; font-size: 13.5px; }
+        .st-tag { font-size: 10px; font-weight: 600; color: var(--tp-muted); text-transform: uppercase; letter-spacing: .4px; margin-top: 1px; }
+        .st-sub { font-size: 11px; color: var(--tp-muted); margin: 4px 0 8px; min-height: 2.9em; line-height: 1.45; }
+        .st-tagrow { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+        .st-legs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
+        .st-opts { display: flex; gap: 10px; margin-left: auto; cursor: default; }
+        .st-opts label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--tp-muted); }
+        .st-opts input { width: 62px; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--tp-border-strong); background: var(--tp-bg); color: var(--tp-text); font-size: 12px; text-align: right; }
+        .st-legs span { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+        .st-b { color: #2563eb; background: rgba(65,132,243,.14); } .st-s { color: #ea580c; background: rgba(255,87,34,.14); }
+        [data-theme="dark"] .st-b { color: #60a5fa; } [data-theme="dark"] .st-s { color: #fb923c; }
+
+        .tp-chain-table { table-layout: fixed; }
+        @container (max-width: 420px) { .md-inline .md-grid { gap: 8px; } .md-inline .md-t th:nth-child(2), .md-inline .md-t td:nth-child(2) { display: none; } }
+        @container (max-width: 400px) { .oc-abs { display: none; } .oc-row { font-size: 13px; } }
+        .oc-fchg { font-size: 12px; font-weight: 600; margin-left: 6px; }
+        /* header index ticker + collapsible sidebar */
+        .idx-ticker { display: flex; gap: 22px; font-size: 13px; white-space: nowrap; overflow: hidden; }
+        .idx-item { display: inline-flex; align-items: baseline; gap: 6px; }
+        .idx-name { font-weight: 600; color: var(--text-primary); }
+        .idx-ltp { font-weight: 700; font-variant-numeric: tabular-nums; }
+        .idx-chg { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+        .idx-up { color: #16a34a; } .idx-dn { color: #dc2626; }
+        [data-theme="dark"] .idx-up { color: #22c55e; } [data-theme="dark"] .idx-dn { color: #f87171; }
+        .idx-chg.idx-up, .idx-chg.idx-dn { opacity: .9; }
+        .sb-toggle { font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; color: var(--text-secondary); background: transparent; border: none; cursor: pointer; }
+        .sb-toggle:hover { background: var(--surface2); }
+        body.sb-collapsed #sidebar { display: none !important; }
+        .hdr-idx { margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--border); gap: 26px; font-size: 14px; }
+        @media (min-width: 769px) {
+            #tp-spot-price { display: none !important; }      /* indices live in the header now */
+            #tp-ws-badge { margin-left: auto !important; }
+        }
+        .tp-spot-chip .idx-item { gap: 6px; } .tp-spot-chip .idx-name { color: inherit; }
+        /* theme toggle button */
+        #themeToggleBtn { transition: all 0.3s ease; }
+
+        /* ── Trading Page styles ── */
+        #tradingPage { display: flex; flex-direction: column; height: calc(100vh - 65px); background: var(--tp-bg); color: var(--tp-text); font-family: var(--tp-ui-font); font-size: 13px; overflow: hidden; }
+        #tradingPage.hidden { display: none !important; }
+        .tp-topbar { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: var(--tp-surface); border-bottom: 2px solid var(--tp-accent); flex-shrink: 0; flex-wrap: wrap; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+        .tp-topbar-label { font-size: 10px; color: var(--tp-muted); margin-right: 2px; text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
+        .tp-toggle-group { display: flex; border: 1px solid var(--tp-border-strong); border-radius: 6px; overflow: hidden; }
+        .tp-toggle-group button { padding: 5px 14px; background: var(--tp-surface2); color: var(--tp-muted); border: none; cursor: pointer; font-family: var(--tp-ui-font); font-size: 12px; font-weight: 600; transition: all .15s; }
+        .tp-toggle-group button.tp-toggle-active { background: var(--tp-accent); color: #fff; }
+        .tp-stock { margin-left: 8px; padding: 5px 8px; background: var(--tp-surface2); color: var(--tp-muted); border: 1px solid var(--tp-border-strong); border-radius: 6px; font-size: 12px; font-weight: 600; font-family: var(--tp-ui-font); }
+        .tp-stock.tp-stock-on { background: var(--tp-accent); color: #fff; }
+        .tp-toggle-group button:first-child { border-right: 1px solid var(--tp-border-strong); }
+        button[data-bias="BULLISH"].tp-toggle-active { background: var(--tp-buy); }
+        button[data-bias="BEARISH"].tp-toggle-active { background: var(--tp-sell); }
+        button[data-play="THETA"].tp-toggle-active { background: #7c3aed; }
+        button[data-play="DELTA"].tp-toggle-active { background: #0284c7; }
+        .tp-topbar-sep { width: 1px; height: 28px; background: var(--tp-border-strong); }
+        .tp-lots-wrap, .tp-expiry-wrap { display: flex; align-items: center; gap: 6px; }
+        .tp-input-lots { width: 54px; background: var(--tp-surface); border: 1px solid var(--tp-border-strong); border-radius: 5px; color: var(--tp-text); padding: 4px 8px; font-family: var(--tp-font); font-size: 13px; text-align: center; }
+        .tp-input-lots:focus { outline: none; border-color: var(--tp-accent); box-shadow: 0 0 0 2px rgba(254,74,3,.12); }
+        .tp-expiry-select { background: var(--tp-surface); border: 1px solid var(--tp-border-strong); border-radius: 5px; color: var(--tp-text); padding: 4px 8px; font-family: var(--tp-ui-font); font-size: 12px; }
+        .tp-spot-chip { margin-left: auto; font-family: var(--tp-font); font-size: 13px; font-weight: 700; color: var(--tp-atm); background: var(--tp-atm-bg); border: 1px solid var(--tp-atm-border); border-radius: 6px; padding: 4px 12px; }
+        .tp-ticker-dot { width: 8px; height: 8px; border-radius: 50%; background: #d4d4d4; display: inline-block; margin-right: 4px; transition: background .3s; }
+        .tp-ticker-dot.connected { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.5); animation: pulse 2s infinite; }
+        .tp-ticker-dot.connecting { background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,.5); animation: pulse 1s infinite; }
+        .tp-ticker-dot.error { background: #dc2626; }
+        .tp-main { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0; flex: 1; overflow: hidden; min-width: 0; }
+        /* THETA mode: hide the futures panel and let Option Chain + Basket Manager split the row (basket gets 2/3). DELTA keeps all three equal columns. */
+        .tp-main.tp-theta { grid-template-columns: 1fr 2fr; }
+        .tp-main.tp-theta #tp-futures-panel { display: none; }
+        .tp-panel { display: flex; flex-direction: column; border-right: 1px solid var(--tp-border); overflow: hidden; background: var(--tp-surface); }
+        .tp-panel:last-child { border-right: none; }
+        .tp-panel-header { padding: 5px 12px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; color: var(--tp-accent); background: var(--tp-surface); border-bottom: 1px solid var(--tp-border); flex-shrink: 0; border-top: 3px solid var(--tp-accent); }
+        .tp-panel-scroll { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--tp-border-strong) transparent; background: var(--tp-bg); }
+        .tp-chain-table { width: 100%; border-collapse: collapse; font-family: var(--tp-font); }
+        .tp-chain-table th { position: sticky; top: 0; background: var(--tp-surface); padding: 4px 10px; font-size: 10px; font-weight: 700; color: var(--tp-muted); text-align: left; border-bottom: 2px solid var(--tp-border); z-index: 1; text-transform: uppercase; letter-spacing: .4px; }
+        .tp-chain-row { cursor: pointer; border-bottom: 1px solid var(--tp-border); transition: background .1s; }
+        .tp-chain-row:hover { background: var(--tp-accent-light) !important; }
+        .tp-row-atm { background: var(--tp-atm-bg) !important; border-left: 3px solid var(--tp-atm) !important; }
+        .tp-row-itm { background: var(--tp-itm); }
+        .tp-row-otm { background: var(--tp-otm); }
+        .tp-chain-table td { padding: 3px 10px; vertical-align: middle; }
+        .tp-td-strike { white-space: nowrap; }
+        .tp-strike-val { font-weight: 700; font-size: 13px; color: var(--tp-text); }
+        .tp-atm-badge { display: inline-block; font-size: 8px; font-weight: 700; background: var(--tp-atm); color: #fff; border-radius: 3px; padding: 1px 5px; margin-right: 5px; vertical-align: middle; }
+        .tp-td-type { color: var(--tp-muted); font-size: 11px; }
+        .tp-ltp-value { color: var(--tp-buy); font-weight: 700; }
+        .tp-ltp-zero { color: var(--tp-muted); }
+        .tp-td-action { width: 80px; }
+        .tp-action-bar { display: flex; gap: 4px; }
+        .tp-btn-buy { padding: 2px 10px; background: var(--tp-buy-bg); border: 1px solid var(--tp-buy-border); color: var(--tp-buy); border-radius: 4px; cursor: pointer; font-weight: 700; font-size: 11px; font-family: var(--tp-font); transition: all .1s; }
+        .tp-btn-buy:hover { background: var(--tp-buy); color: #fff; border-color: var(--tp-buy); }
+        .tp-btn-sell { padding: 2px 10px; background: var(--tp-sell-bg); border: 1px solid var(--tp-sell-border); color: var(--tp-sell); border-radius: 4px; cursor: pointer; font-weight: 700; font-size: 11px; font-family: var(--tp-font); transition: all .1s; }
+        .tp-btn-sell:hover { background: var(--tp-sell); color: #fff; border-color: var(--tp-sell); }
+        #tp-futures-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+        .tp-spot-card { background: var(--tp-atm-bg); border: 1px solid var(--tp-atm-border); border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; }
+        .tp-spot-label { font-size: 11px; color: var(--tp-muted); text-transform: uppercase; font-weight: 600; letter-spacing: .4px; }
+        .tp-spot-value { font-family: var(--tp-font); font-size: 18px; font-weight: 700; color: var(--tp-atm); }
+        .tp-future-card { background: var(--tp-surface); border: 1px solid var(--tp-border); border-radius: 8px; padding: 10px 14px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+        .tp-future-label { font-size: 10px; color: var(--tp-muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+        .tp-future-symbol { font-family: var(--tp-font); font-size: 12px; font-weight: 600; color: var(--tp-text-2); margin: 2px 0; }
+        .tp-future-ltp { font-family: var(--tp-font); font-size: 17px; font-weight: 700; color: var(--tp-buy); }
+        .tp-future-expiry { font-size: 10px; color: var(--tp-muted); margin-bottom: 8px; }
+        .tp-future-actions { display: flex; gap: 6px; }
+        .tp-fut-default-btn, .tp-fut-alt-btn { flex: 1; padding: 5px 0; border-radius: 5px; font-weight: 700; font-size: 12px; cursor: pointer; font-family: var(--tp-font); transition: all .1s; }
+        .tp-hedge-block { background: var(--tp-surface); border: 1px solid var(--tp-border); border-radius: 8px; padding: 10px 14px; }
+        .tp-hedge-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--tp-accent); margin-bottom: 8px; border-bottom: 1px solid var(--tp-border); padding-bottom: 5px; }
+        .tp-hedge-params { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+        .tp-param-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .tp-param-row label { font-size: 11px; color: var(--tp-muted); white-space: nowrap; }
+        .tp-range-inputs { display: flex; align-items: center; gap: 4px; }
+        .tp-range-inputs span { color: var(--tp-muted); }
+        .tp-input-sm { background: var(--tp-surface); border: 1px solid var(--tp-border-strong); border-radius: 4px; color: var(--tp-text); padding: 3px 7px; font-family: var(--tp-font); font-size: 12px; width: 70px; }
+        .tp-input-sm:focus { outline: none; border-color: var(--tp-accent); }
+        .tp-btn-fetch { width: 100%; padding: 6px 0; background: var(--tp-accent-mid); border: 1px solid var(--tp-accent); color: var(--tp-accent); border-radius: 5px; cursor: pointer; font-weight: 600; font-size: 12px; font-family: var(--tp-ui-font); transition: all .15s; }
+        .tp-btn-fetch:hover { background: var(--tp-accent); color: #fff; }
+        .tp-hedge-found { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 8px; background: var(--tp-surface2); border-radius: 5px; border: 1px solid var(--tp-border); }
+        .tp-hedge-symbol { font-family: var(--tp-font); font-size: 11px; font-weight: 600; flex: 1; color: var(--tp-text); }
+        .tp-hedge-ltp { font-family: var(--tp-font); color: var(--tp-buy); font-size: 12px; font-weight: 700; }
+        #tp-basket-panel { display: flex; flex-direction: column; height: 100%; }
+        .tp-margin-bar { padding: 8px 12px; background: var(--tp-surface); border-bottom: 1px solid var(--tp-border); flex-shrink: 0; }
+        .tp-margin-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+        .tp-margin-key { font-size: 10px; color: var(--tp-muted); text-transform: uppercase; font-weight: 600; letter-spacing: .3px; }
+        .tp-margin-val { font-family: var(--tp-font); font-size: 12px; font-weight: 700; color: var(--tp-text); }
+        .tp-margin-status { font-size: 10px; font-weight: 700; }
+        .tp-margin-ok  { color: var(--tp-buy); }
+        .tp-margin-nok { color: var(--tp-sell); }
+        .tp-basket-scroll { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; background: var(--tp-bg); }
+        .tp-basket-empty { text-align: center; color: var(--tp-muted); font-size: 12px; padding: 20px; }
+        .tp-basket-item { background: var(--tp-surface); border: 1px solid var(--tp-border); border-radius: 7px; padding: 8px 10px; }
+        .tp-basket-item-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+        .tp-basket-symbol { font-family: var(--tp-font); font-size: 11px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tp-text); }
+        .tp-basket-ltp-val { font-family: var(--tp-font); font-size: 11px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+        .tp-basket-ltp-val.tp-ltp-buy  { color: var(--tp-buy); }
+        .tp-basket-ltp-val.tp-ltp-sell { color: var(--tp-sell); }
+        .tp-badge-buy  { font-size: 9px; font-weight: 700; padding: 2px 6px; background: var(--tp-buy-bg);  border: 1px solid var(--tp-buy-border);  color: var(--tp-buy);  border-radius: 3px; }
+        .tp-badge-sell { font-size: 9px; font-weight: 700; padding: 2px 6px; background: var(--tp-sell-bg); border: 1px solid var(--tp-sell-border); color: var(--tp-sell); border-radius: 3px; }
+        .tp-basket-remove { background: none; border: none; color: var(--tp-muted); cursor: pointer; font-size: 12px; line-height: 1; padding: 1px 3px; }
+        .tp-basket-remove:hover { color: var(--tp-sell); }
+        .tp-basket-item-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        /* Lots + Strike steppers on one row to keep each leg compact */
+        .tp-basket-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; }
+        .tp-basket-controls .tp-basket-ltp { margin-left: auto; }
+        .tp-basket-edit-row { display: flex; align-items: center; gap: 5px; }
+        .tp-basket-edit-row label { font-size: 10px; color: var(--tp-muted); }
+        .tp-input-xs { width: 46px; background: var(--tp-surface); border: 1px solid var(--tp-border-strong); border-radius: 4px; color: var(--tp-text); padding: 2px 5px; font-family: var(--tp-font); font-size: 12px; text-align: center; }
+        .tp-input-xs:focus { outline: none; border-color: var(--tp-accent); }
+        .tp-basket-ltp { font-family: var(--tp-font); font-size: 11px; color: var(--tp-muted); }
+        .tp-basket-label { font-size: 10px; color: var(--tp-muted); margin-top: 3px; }
+        /* Steppers (lots + strike) */
+        .tp-stepper { display: inline-flex; align-items: center; border: 1px solid var(--tp-border-strong); border-radius: 5px; overflow: hidden; }
+        .tp-stepper button { width: 22px; height: 24px; background: var(--tp-surface2); border: none; color: var(--tp-text-2); cursor: pointer; font-size: 14px; font-weight: 700; line-height: 1; padding: 0; transition: background .1s, color .1s; }
+        .tp-stepper button:hover:not(:disabled) { background: var(--tp-accent); color: #fff; }
+        .tp-stepper button:disabled { opacity: .4; cursor: not-allowed; }
+        .tp-stepper-input { width: 40px; height: 24px; border: none; border-left: 1px solid var(--tp-border); border-right: 1px solid var(--tp-border); background: var(--tp-surface); color: var(--tp-text); text-align: center; font-family: var(--tp-font); font-size: 12px; -moz-appearance: textfield; }
+        .tp-stepper-input::-webkit-outer-spin-button, .tp-stepper-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .tp-stepper-input:focus { outline: none; background: var(--tp-accent-light); }
+        .tp-stepper-val { min-width: 46px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-left: 1px solid var(--tp-border); border-right: 1px solid var(--tp-border); font-family: var(--tp-font); font-size: 12px; font-weight: 700; color: var(--tp-text); padding: 0 4px; }
+        .tp-basket-strike-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--tp-border); }
+        .tp-basket-strike-row label { font-size: 10px; color: var(--tp-muted); text-transform: uppercase; letter-spacing: .3px; }
+        .tp-strike-hint { font-size: 9px; color: var(--tp-accent); font-weight: 600; white-space: nowrap; }
+        .tp-basket-item.bk { padding: 12px 12px 12px 14px; border-left: 3px solid var(--tp-buy); }
+        .tp-basket-item.bk-sell { border-left-color: var(--tp-sell); }
+        .bk-top { display: flex; align-items: center; gap: 8px; }
+        .bk-side { width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; background: var(--tp-buy-bg); color: var(--tp-buy); flex-shrink: 0; }
+        .bk-sell .bk-side { background: var(--tp-sell-bg); color: var(--tp-sell); }
+        .bk-name { flex: 1; min-width: 0; font-family: var(--tp-font); font-size: 12px; color: var(--tp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .bk-name b { font-weight: 700; }
+        .bk-name small { margin-left: 5px; font-size: 10px; color: var(--tp-muted); }
+        .bk-ltp { color: var(--tp-text-2) !important; font-weight: 600 !important; }
+        .bk-bot { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-left: 26px; }
+        .bk-hint { margin-top: 8px; padding-left: 26px; font-size: 10px; font-weight: 600; color: var(--tp-accent); }
+        .bk .tp-stepper button { width: 26px; height: 28px; font-size: 13px; }
+        .bk .tp-stepper-input { width: 36px; height: 28px; }
+        .bk .tp-stepper-val { min-width: 58px; height: 28px; font-size: 12px; }
+        .bk-meta { margin-left: auto; font-size: 9px; color: var(--tp-muted); letter-spacing: .3px; white-space: nowrap; }
+        .bk-move { display: inline-flex; gap: 1px; opacity: .35; transition: opacity .15s; }
+        .bk:hover .bk-move { opacity: 1; }
+        .bk-move button { background: none; border: none; color: var(--tp-text-2); cursor: pointer; font-size: 12px; padding: 0 3px; }
+        .bk-move button:disabled { opacity: .25; cursor: default; }
+        .bk-strat { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--tp-accent); border-radius: 8px; background: var(--tp-accent-light); font-size: 12px; color: var(--tp-text-2); }
+        .bk-strat b { color: var(--tp-text); }
+        .bk-strat-down { border-color: #ef4444; background: rgba(239,68,68,.12); }
+        .bk-strat-flat { border-color: #94a3b8; background: rgba(148,163,184,.12); }
+        .bk-strat-move { border-color: #a855f7; background: rgba(168,85,247,.12); }
+        .bk-strat button { margin-left: auto; background: none; border: none; color: var(--tp-muted); cursor: pointer; }
+        .bk-confirm { border: 1px solid var(--tp-sell-border); background: var(--tp-sell-bg); border-radius: 8px; padding: 10px; margin-bottom: 6px; }
+        .bk-confirm-h { font-size: 13px; font-weight: 700; color: var(--tp-text); margin-bottom: 6px; }
+        .bk-confirm-row { display: grid; grid-template-columns: 38px 1fr auto; gap: 6px; font-family: var(--tp-font); font-size: 11px; color: var(--tp-text-2); padding: 2px 0; }
+        .bk-confirm-btns { display: flex; gap: 6px; margin-top: 8px; }
+        .bk-confirm-btns button { flex: 1; margin: 0 !important; padding: 8px !important; }
+        .tp-bulk-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 6px 12px; background: var(--tp-surface2); border-bottom: 1px solid var(--tp-border); flex-shrink: 0; }
+        .tp-bulk-bar.hidden { display: none; }
+        .tp-bulk-label { font-size: 10px; color: var(--tp-muted); text-transform: uppercase; font-weight: 600; letter-spacing: .3px; }
+        .tp-bulk-group { display: flex; align-items: center; gap: 6px; }
+        .tp-bulk-group.tp-bulk-lots-group { margin-right: auto; }
+        /* Segmented MIS / NRML product toggle (basket-level) */
+        .tp-seg { display: inline-flex; border: 1px solid var(--tp-border-strong); border-radius: 5px; overflow: hidden; }
+        .tp-seg button { padding: 0 10px; height: 24px; background: var(--tp-surface2); border: none; border-right: 1px solid var(--tp-border); color: var(--tp-text-2); cursor: pointer; font-family: var(--tp-ui-font); font-size: 11px; font-weight: 700; letter-spacing: .3px; transition: background .1s, color .1s; }
+        .tp-seg button:last-child { border-right: none; }
+        .tp-seg button:hover:not(.active) { background: var(--tp-accent-mid); color: var(--tp-accent); }
+        .tp-seg button.active { background: var(--tp-accent); color: #fff; }
+        .tp-basket-footer { padding: 8px 10px; border-top: 1px solid var(--tp-border); background: var(--tp-surface); flex-shrink: 0; }
+        .tp-basket-flash { font-size: 10px; color: var(--tp-accent); text-align: center; margin-bottom: 6px; min-height: 14px; font-weight: 600; }
+        .tp-deploy-btn { width: 100%; padding: 9px 0; background: var(--tp-accent); border: none; border-radius: 6px; color: #fff; font-weight: 700; font-size: 13px; font-family: var(--tp-ui-font); cursor: pointer; transition: all .15s; margin-bottom: 5px; }
+        .tp-deploy-btn:disabled { opacity: .4; cursor: not-allowed; }
+        .tp-deploy-btn:not(:disabled):hover { opacity: .9; transform: translateY(-1px); }
+        .tp-clear-btn { width: 100%; padding: 5px 0; background: none; border: 1px solid var(--tp-border-strong); border-radius: 6px; color: var(--tp-muted); font-size: 11px; cursor: pointer; transition: all .1s; }
+        .tp-clear-btn:hover { border-color: var(--tp-sell); color: var(--tp-sell); }
+        .tp-clear-btn:disabled { opacity: .4; cursor: not-allowed; }
+        .tp-deploy-result { margin-top: 6px; font-size: 11px; }
+        .tp-deploy-error { color: var(--tp-sell); padding: 4px 0; }
+        .tp-deploy-summary { display: flex; gap: 10px; padding: 4px 0; color: var(--tp-buy); font-weight: 600; }
+        .tp-fail-count { color: var(--tp-sell); }
+        .tp-result-row { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--tp-border); font-family: var(--tp-font); font-size: 10px; }
+        .tp-result-ok   { color: var(--tp-buy); }
+        .tp-result-fail { color: var(--tp-sell); }
+        .tp-order-id { color: var(--tp-muted); }
+        .tp-loading { text-align: center; color: var(--tp-muted); padding: 20px; }
+        .tp-loading-inline { color: var(--tp-muted); font-size: 11px; }
+        .tp-error { text-align: center; color: var(--tp-sell); padding: 20px; }
+        .tp-error-inline { color: var(--tp-sell); font-size: 11px; }
+        .tp-warn  { color: var(--tp-atm); font-size: 11px; margin-top: 6px; display: block; }
+        .tp-empty { text-align: center; color: var(--tp-muted); padding: 20px; }
+
+        /* ═══════════════════════════════════════
+           MOBILE RESPONSIVE  (≤768px)
+           ═══════════════════════════════════════ */
+
+        /* --- Mobile nav overlay sidebar --- */
+        #mobile-nav-overlay {
+            display: none;
+            position: fixed; inset: 0; z-index: 40;
+            background: rgba(0,0,0,0.45);
+        }
+        #mobile-nav-overlay.open { display: block; }
+
+        /* --- Hamburger / top bar (mobile only) --- */
+        #mobile-topbar {
+            display: none;
+            position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+            height: 52px;
+            background: var(--sidebar-bg);
+            border-bottom: 2px solid var(--border);
+            align-items: center;
+            padding: 0 12px;
+            gap: 10px;
+        }
+        #mobile-topbar .mobile-logo { font-weight: 800; color: var(--primary); font-size: 16px; flex: 1; }
+        #mobile-hamburger {
+            background: none; border: none; cursor: pointer;
+            display: flex; flex-direction: column; gap: 5px; padding: 4px;
+        }
+        #mobile-hamburger span {
+            display: block; width: 22px; height: 2px;
+            background: var(--text-primary); border-radius: 2px; transition: all .2s;
+        }
+        #mobile-emergency { display: flex; gap: 6px; }
+        #mobile-emergency button { font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 5px; border: none; cursor: pointer; }
+
+        /* --- Desktop: sidebar is a slide-in drawer opened from the ☰ in the header --- */
+        #desk-hamburger { background: none; border: none; cursor: pointer; display: flex; flex-direction: column; gap: 5px; padding: 4px; }
+        #desk-hamburger span { display: block; width: 22px; height: 2px; background: var(--text-primary); border-radius: 2px; }
+        @media (min-width: 769px) {
+            #sidebar {
+                position: fixed; top: 0; left: 0; bottom: 0; z-index: 45;
+                width: 220px !important;
+                transform: translateX(-100%);
+                transition: transform .25s ease;
+                overflow-y: auto;
+            }
+            #sidebar.mobile-open { transform: translateX(0); box-shadow: 6px 0 24px rgba(0,0,0,.35); }
+        }
+
+        @media (max-width: 768px) {
+            /* Show mobile topbar */
+            #mobile-topbar { display: flex; }
+            /* Server controls: normal full-width block above the title on phones,
+               so opening it pushes the page down instead of covering it */
+            #serverControls, #serverControls:not([open]), #serverControls.sc-wide {
+                position: static; width: 100%; margin-bottom: 20px; z-index: auto; box-shadow: none;
+            }
+            #scOutput { max-height: 45vh; font-size: 11px; line-height: 1.5; }
+            #loginPage { padding-top: 56px; }
+
+            /* Push main content below the fixed topbar */
+            #mainApp { padding-top: 52px; }
+
+            /* Hide the desktop sidebar by default, slide in on open */
+            #sidebar {
+                position: fixed; top: 0; left: 0; bottom: 0; z-index: 45;
+                width: 220px !important;
+                transform: translateX(-100%);
+                transition: transform .25s ease;
+                overflow-y: auto;
+                padding-top: 52px;
+            }
+            #sidebar.mobile-open { transform: translateX(0); }
+
+            /* Hide desktop profile bar on mobile (info is in sidebar) */
+            #profileSection { display: none; }
+
+            /* Pages need room to breathe */
+            #dashboardPage, #managePositionsPage { padding: 12px; }
+
+            /* Dashboard P&L cards: 2-col on mobile instead of 5 */
+            #dashboardPnlCards { grid-template-columns: repeat(2, 1fr) !important; }
+
+            /* Dashboard positions/orders: stack vertically */
+            #dashboardPage .grid.grid-cols-1.lg\:grid-cols-2 { grid-template-columns: 1fr; }
+
+            /* ── Trading Page mobile ── */
+            #tradingPage {
+                height: auto !important;
+                overflow: visible !important;
+                flex-direction: column;
+            }
+
+            /* Topbar: wrap onto 2 rows */
+            .tp-topbar {
+                flex-wrap: wrap;
+                gap: 6px;
+                padding: 8px 10px;
+            }
+            .tp-topbar-sep { display: none; }
+            .tp-spot-chip { margin-left: 0; font-size: 12px; }
+            .tp-lots-wrap, .tp-expiry-wrap { gap: 4px; }
+
+            /* Three panels → tab-based on mobile */
+            .tp-main {
+                display: flex !important;
+                flex-direction: column !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            .tp-panel {
+                display: none;
+                height: auto !important;
+                overflow: visible !important;
+                border-right: none !important;
+                border-bottom: 1px solid var(--tp-border);
+            }
+            .tp-panel.mobile-active { display: flex !important; }
+            /* THETA mode hides futures even on mobile (overrides mobile-active) */
+            .tp-main.tp-theta #tp-futures-panel { display: none !important; }
+            .tp-panel-scroll {
+                height: 60vh !important;
+                overflow-y: auto !important;
+            }
+
+            /* Mobile panel tab bar */
+            #tp-mobile-tabs {
+                display: flex;
+                background: var(--tp-surface);
+                border-bottom: 2px solid var(--tp-border);
+                flex-shrink: 0;
+            }
+            #tp-mobile-tabs button {
+                flex: 1; padding: 8px 4px; font-size: 11px; font-weight: 700;
+                background: none; border: none; cursor: pointer;
+                color: var(--tp-muted); border-bottom: 3px solid transparent;
+                transition: all .15s; font-family: var(--tp-ui-font);
+                text-transform: uppercase; letter-spacing: .4px;
+            }
+            #tp-mobile-tabs button.active {
+                color: var(--tp-accent);
+                border-bottom-color: var(--tp-accent);
+            }
+
+            /* Basket panel scroll on mobile */
+            .tp-basket-scroll { height: 35vh !important; }
+
+            /* Manage positions: stack cols */
+            #managePositionsPage .grid.grid-cols-1.lg\:grid-cols-2 { grid-template-columns: 1fr; }
+
+            /* Modals: full-screen on mobile */
+            .modal-content { max-width: 100% !important; width: 100% !important; margin: 0 !important; border-radius: 16px 16px 0 0 !important; margin-top: auto !important; max-height: 90vh !important; }
+            .modal { align-items: flex-end !important; }
+        }
+            .lb-fbar{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;margin-bottom:.4rem}
+        .lb-fbar label{font-size:.75rem;opacity:.8;display:flex;align-items:center;gap:.3rem}
+        .lb-fbar input,.lb-fbar select{background:#0f172a;border:1px solid #334155;border-radius:6px;color:inherit;font-size:.75rem;padding:.2rem .4rem;color-scheme:dark}
+        .sim-add { margin-top: 12px; }
+        .sim-add-h { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-bottom: .5rem; }
+        .sim-add-h select { background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; color: inherit; }
+        .sim-add-wrap { max-height: 320px; overflow: auto; }
+        .sim-add-t { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+        .sim-add-t th { font-size: 11px; font-weight: 600; opacity: .7; padding: 4px; position: sticky; top: 0; background: var(--bg-card, #16233a); }
+        .sim-add-t td { padding: 3px 6px; border-bottom: 1px solid rgba(148,163,184,.08); white-space: nowrap; }
+        .sim-add-k { font-weight: 700; }
+        .sim-add-atm td { background: rgba(20,184,166,.12); }
+        .sim-ab { font-size: 11px; font-weight: 700; width: 24px; height: 22px; border-radius: 5px; margin: 0 2px; border: 1px solid; }
+        .sim-ab-b { color: #22c55e; border-color: rgba(34,197,94,.5); } .sim-ab-b:hover { background: rgba(34,197,94,.15); }
+        .sim-ab-s { color: #ef4444; border-color: rgba(239,68,68,.5); } .sim-ab-s:hover { background: rgba(239,68,68,.15); }
+        .sim-add-fut { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; margin-top: 8px; font-size: 13px; }
+        .sc-hv-pnl { margin: 4px 0; }
+        .sc-hv-legs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; align-items: stretch; }
+        .hv-card { border: 1px solid var(--border); border-left: 3px solid #64748b; border-radius: 8px; padding: 6px 10px; min-width: 190px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; background: rgba(255,255,255,.02); }
+        .hv-card.hv-up { border-left-color: #22c55e; } .hv-card.hv-dn { border-left-color: #ef4444; }
+        .hv-card.hv-done { opacity: .6; }
+        .hv-c1 b { font-family: ui-monospace, monospace; } .hv-c2 { font-family: ui-monospace, monospace; color: #cbd5e1; }
+        .hv-c3 { font-size: 14px; } .hv-c3 small, .hv-c4 { color: #94a3b8; font-size: 11px; }
+        .hv-tag { font-size: 10px; padding: 0 5px; border-radius: 4px; background: rgba(148,163,184,.15); color: #94a3b8; }
+        .hv-book { margin: 4px 0 0; align-self: flex-start; }
+        .sc-hv-leg { font-family: ui-monospace, monospace; font-size: 12px; }
+        .sc-hv details summary { cursor: pointer; font-size: 12px; opacity: .8; margin-top: 4px; }
+        .sc-hv-ev { max-height: 220px; overflow: auto; font-size: 12px; font-family: ui-monospace, monospace; margin-top: 4px; }
+        .sc-hvcard { border-color: rgba(20,184,166,.45); }
+        #hvGo { margin-left: auto; }
+        .sc-ed { margin-left: auto; color: #14b8a6 !important; border-color: rgba(20,184,166,.5) !important; }
+        .sc-edbox input { padding: 2px 6px; }
+        .sc-kid { margin-left: 22px; border-left: 2px solid rgba(20,184,166,.35); padding-left: 10px; }
+        .sc-tpl { margin-top: 10px; }
+        .sc-grp { margin: 14px 0 4px; font-size: 12px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .04em; }
+        .sc-acts { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 6px; }
+        .sc-acts .sc-ed { margin-left: 0; }
+        .sc-actbtns { gap: 10px; }
+        .sc-half { flex: 1 1 0; }
+        .sc-go2 { background: #0f766e; }
+        .sc-half.on { outline: 2px solid #5eead4; }
+        /* ⚡ Deploy now basket (Schedules) */
+        .nb-wrap { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 12px; }
+        .nb-box { background: var(--card-bg, #13213a); border: 1px solid var(--border, #1f3a4d); border-radius: 12px; padding: 16px 18px; width: 100%; max-width: 860px; max-height: 92vh; overflow: auto; color: var(--text-primary); }
+        .nb-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+        .nb-x { margin-left: auto; background: none; border: 0; color: #94a3b8; font-size: 18px; cursor: pointer; }
+        .nb-sec { font-weight: 800; margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border, #1f3a4d); }
+        #nbGo { margin-top: 12px; }
+        /* Results: single date-range picker */
+        .rp-wrap { position: relative; }
+        .rp-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--input-text); font-weight: 700; }
+        .rp-pop { position: absolute; z-index: 60; top: calc(100% + 6px); left: 0; display: flex; gap: 12px; padding: 12px; border-radius: 12px;
+            background: var(--modal-bg); border: 1px solid var(--modal-border); box-shadow: 0 12px 32px rgba(0,0,0,.45); }
+        .rp-pop.hidden { display: none; }
+        .rp-pre { display: flex; flex-direction: column; gap: 4px; min-width: 170px; }
+        .rp-pre + .rp-cal { border-left: 1px solid var(--border); padding-left: 12px; }
+        .rp-pre button { text-align: left; padding: 6px 10px; border-radius: 7px; color: var(--text-secondary); font-size: 13px; }
+        .rp-pre button.on { background: #134e4a; color: #fff; }
+        .rp-pre button:hover { background: var(--surface2); color: var(--text-primary); }
+        .rp-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .rp-nav button { padding: 2px 10px; border-radius: 6px; color: var(--text-secondary); }
+        .rp-nav button:hover { background: var(--surface2); }
+        .rp-ms { display: flex; gap: 18px; }
+        .rp-mh { text-align: center; font-weight: 700; font-size: 13px; margin-bottom: 6px; color: var(--text-primary); }
+        .rp-g { display: grid; grid-template-columns: repeat(7, 32px); gap: 2px; }
+        .rp-g i { font-style: normal; text-align: center; font-size: 11px; color: var(--text-muted); }
+        .rp-g button, .rp-g span { height: 30px; border-radius: 7px; font-size: 13px; text-align: center; line-height: 30px; color: var(--text-primary); }
+        .rp-g button:hover { background: var(--surface2); }
+        .rp-g .rp-wk { color: var(--text-muted); }
+        .rp-g .rp-fut { color: var(--text-muted); opacity: .35; }
+        .rp-g .rp-in { background: rgba(20,184,166,.18); border-radius: 0; }
+        .rp-g .rp-end { background: #14b8a6; color: #fff; font-weight: 800; }
+        .rp-g .rp-today { box-shadow: inset 0 0 0 1px #14b8a6; }
+        @media (max-width: 760px) { .rp-pop { flex-direction: column; } .rp-pre { flex-direction: row; flex-wrap: wrap; border-right: 0; } .rp-ms { flex-direction: column; } }
+        .sc-tick { padding: 0 4px; font-size: 12px; height: 22px; }
+        .sc-fb { margin-left: 6px; padding: 2px 8px; font-size: 12px; }
+        .sc-tabs { display: flex; gap: 6px; margin: 2px 0 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .sc-tab { flex: 1 0 auto; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: #94a3b8; font-weight: 600; font-size: 13px; white-space: nowrap; cursor: pointer; }
+        .sc-tab.on { background: rgba(20,184,166,.15); border-color: #14b8a6; color: #5eead4; }
+        .sc-cnt { font-size: 11px; opacity: .75; margin-left: 4px; }
+        .sc-empty { padding: 14px 0; color: #64748b; }
+        .sc-item .sc-res, .sc-item-r { overflow-wrap: anywhere; }
+        @media (max-width: 640px) {
+            .sc-tab { flex: 1 1 0; padding: 8px 6px; font-size: 12px; }
+            .sc-item-top { gap: 6px; }
+            .sc-item-top > b { width: 100%; }
+            .sc-item-top .sc-badge { margin-left: 0; }
+            .sc-acts, .sc-item-top .sc-acts { width: 100%; margin-left: 0; min-width: 0; }
+            .sc-acts .sc-x { flex: 1 1 0; margin-left: 0; padding: 8px 6px; text-align: center; }
+            .sc-item-r { font-size: 12px; gap: 6px; }
+            .sc-item .sc-res { font-size: 11.5px; }
+            .sc-item details pre, .sc-item details div { white-space: pre-wrap; }
+        }
+        .hv-brrow { cursor: pointer; } .hv-brrow:hover td { background: rgba(20,184,166,.08); }
+        .sc-rep { border-top: 1px dashed var(--border); padding-top: .5rem; margin-top: .4rem; }
+        .hv-btrow { border-top: 1px dashed var(--border); padding-top: .6rem; margin-top: .6rem; }
+        .hv-plist { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+        .hv-prow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+        .hv-tw { position: relative; display: inline-flex; align-items: center; }
+        .hv-tw input { width: 92px; padding-right: 22px !important; font-variant-numeric: tabular-nums; }
+        .hv-tsp { position: absolute; right: 3px; top: 2px; bottom: 2px; display: flex; flex-direction: column; justify-content: center; }
+        .hv-tsp button { font-size: 9px; line-height: 1; height: 50%; width: 16px; color: var(--text-secondary); border: none; background: none; padding: 0; cursor: pointer; }
+        .hv-tsp button:hover { color: #14b8a6; }
+        @media (max-width: 768px) {
+            .sc-hvcard .sc-row { gap: 6px 8px; }
+            .sc-hvcard .sc-seg { flex: 1 1 100%; display: flex; }
+            .sc-hvcard .sc-seg button { flex: 1; }
+            .sc-hvcard .sc-row > label, .sc-hvcard .sc-row > span { font-size: 12px; }
+            .sc-hvcard input[type=number] { width: 58px !important; }
+            .hv-tw input { width: 78px; }
+            .sc-hvcard .bt-leg { width: 100%; flex-wrap: wrap; gap: 6px; }
+            .sc-hvcard .bt-leg small:nth-of-type(2) { display: none; }
+            .hv-prow { font-size: 12px; }
+            .sc-hv-legs { flex-direction: column; }
+            #hvGo { width: 100%; margin-left: 0; }
+        }
+        .bt-mtable { overflow-x: auto; }
+        .bt-mtable table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+        .bt-mtable th { text-align: left; font-weight: 600; opacity: .7; padding: 4px 8px; border-bottom: 1px solid var(--border); }
+        .bt-mtable td { padding: 6px 8px; border-bottom: 1px solid rgba(148,163,184,.08); }
+  .position-card.pos-eng-on { outline: 2px solid #14b8a6; outline-offset: -2px; background: rgba(20,184,166,.08); }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- MOBILE TOP BAR (hidden on desktop) -->
+    <div id="mobile-topbar">
+        <button id="mobile-hamburger" onclick="toggleMobileNav()" aria-label="Menu">
+            <span></span><span></span><span></span>
+        </button>
+        <span class="mobile-logo">BVR Funds</span>
+        <button id="mobile-theme-btn" onclick="toggleTheme()" style="background:none;border:1px solid var(--primary);color:var(--primary);border-radius:5px;font-size:10px;font-weight:700;padding:4px 8px;cursor:pointer;white-space:nowrap;">🌙 Dark</button>
+        <div id="mobile-emergency">
+            <button onclick="exitAllPositions()" style="background:#DC2626;color:#fff;">Exit All</button>
+            <button onclick="cancelAllOrders()" style="background:#D97706;color:#fff;">Cancel All</button>
+        </div>
+    </div>
+    <!-- Mobile nav overlay backdrop -->
+    <div id="mobile-nav-overlay" onclick="closeMobileNav()"></div>
+
+
+    <!-- LOGIN PAGE -->
+    <div id="loginPage" class="min-h-screen flex items-center justify-center bg-gray-50">
+        <div class="w-full max-w-md p-8">
+            <!-- Server controls (admin PIN protected) -->
+            <details id="serverControls" class="bg-white rounded-xl border-2 border-gray-100 shadow-lg">
+                <summary class="cursor-pointer text-sm font-semibold text-gray-700 select-none py-1 flex items-center justify-between gap-3">
+                    <span>⚙️ Server</span>
+                    <button type="button" id="scClose" title="Close" aria-label="Close server controls"
+                        class="sc-close text-lg leading-none px-2 rounded" style="color:var(--text-secondary)">✕</button>
+                </summary>
+                <div class="mt-3 mb-1 space-y-3">
+                    <input type="password" id="scPin" autocomplete="current-password" placeholder="Admin PIN"
+                        class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" data-sc="status" class="py-3 rounded-lg text-sm font-semibold border-2" style="border-color:var(--primary);color:var(--primary)">Status</button>
+                        <button type="button" data-sc="logs" class="py-3 rounded-lg text-sm font-semibold border-2" style="border-color:var(--primary);color:var(--primary)">View logs</button>
+                        <button type="button" data-sc="restart" class="py-3 rounded-lg text-sm font-semibold text-white" style="background:#d97706">Restart app</button>
+                        <button type="button" data-sc="clearLogs" class="py-3 rounded-lg text-sm font-semibold text-white" style="background:#dc2626">Clear logs</button>
+                    </div>
+                    <pre id="scOutput" class="hidden p-3 rounded-lg border-2 border-gray-200 overflow-auto whitespace-pre-wrap" style="background:var(--surface2)"></pre>
+                </div>
+            </details>
+            <div class="text-center mb-8">
+                <h1 class="logo-text text-4xl mb-2">BVR Funds</h1>
+                <p class="text-gray-600">Kite · Angel One Trading Platform</p>
+            </div>
+            <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 p-8">
+                <h2 class="text-2xl font-bold text-gray-900 mb-4">Login to Continue</h2>
+                <div class="grid grid-cols-2 gap-2 mb-6" id="brokerPick">
+                    <button type="button" data-broker="kite" class="py-2 rounded-lg text-sm font-semibold border-2" style="border-color:var(--primary);color:#fff;background:var(--primary)">Kite (Zerodha)</button>
+                    <button type="button" data-broker="angel" class="py-2 rounded-lg text-sm font-semibold border-2" style="border-color:var(--primary);color:var(--primary)">Angel One</button>
+                </div>
+                <form id="angelForm" class="space-y-5 hidden" autocomplete="off">
+                    <div><label class="block text-sm font-semibold text-gray-700 mb-2">SmartAPI key</label>
+                        <input type="text" id="agKey" placeholder="From smartapi.angelone.in → My apps" class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/></div>
+                    <div><label class="block text-sm font-semibold text-gray-700 mb-2">Client code</label>
+                        <input type="text" id="agClient" placeholder="e.g. A123456" class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/></div>
+                    <div><label class="block text-sm font-semibold text-gray-700 mb-2">PIN</label>
+                        <input type="password" id="agPin" autocomplete="current-password" placeholder="Your Angel One login PIN" class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/></div>
+                    <div><label class="block text-sm font-semibold text-gray-700 mb-2">TOTP</label>
+                        <input type="text" id="agTotp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code from your authenticator" class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/></div>
+                    <button type="submit" class="btn-primary w-full text-white font-semibold py-3 rounded-lg">Login with Angel One</button>
+                    <p class="text-xs text-gray-500">The PIN and code are sent once to open the session and are not saved. The session ends at midnight.</p>
+                </form>
+                <div id="angelPanel" class="hidden space-y-3"></div>
+                <form id="loginForm" class="space-y-5">
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">API Key</label>
+                        <input type="text" id="apiKey" required placeholder="Enter your Kite API Key"
+                            class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">API Secret</label>
+                        <input type="password" id="apiSecret" required placeholder="Enter your Kite API Secret"
+                            class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/>
+                    </div>
+                    <button type="submit" class="btn-primary w-full text-white font-semibold py-3 rounded-lg">
+                        Login with Kite
+                    </button>
+                </form>
+                <div id="errorMessage" class="hidden mt-4 p-4 bg-red-50 border-2 border-red-200 rounded-lg">
+                    <p class="text-red-700 text-sm font-medium"></p>
+                </div>
+                <div class="mt-6 p-4 bg-blue-50 border-2 border-blue-100 rounded-lg">
+                    <p class="text-blue-800 text-xs">
+                        <strong>Note:</strong> You'll be redirected to Kite login. After authorization, you'll return to this platform.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="angel_login.js?v=v2a"></script>
+    <!-- TOKEN PROCESSING PAGE -->
+    <div id="tokenPage" class="hidden min-h-screen flex items-center justify-center bg-gray-50">
+        <div class="w-full max-w-md p-8">
+            <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 p-8 text-center">
+                <div class="mb-6">
+                    <div class="inline-block p-4 bg-green-100 rounded-full">
+                        <svg class="w-12 h-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                    </div>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-2">Authentication Successful</h2>
+                <p class="text-gray-600 mb-4">Processing your session...</p>
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <p class="text-xs text-gray-500 font-mono" id="displayToken">Token received</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APPLICATION -->
+    <div id="lockToast" class="lock-toast" style="display:none"></div>
+    <div id="mainApp" class="hidden flex min-h-screen">
+
+        <!-- Sidebar -->
+        <div id="sidebar" class="w-40 bg-white border-r-2 border-gray-200 flex flex-col">
+            <div class="p-3 flex flex-col gap-2">
+                <h1 class="logo-text text-base mb-1">BVR Funds</h1>
+
+                <nav class="space-y-1.5">
+                    <div class="menu-item px-2 py-2 rounded active" data-page="insights">
+                        <span class="text-sm">Insights</span>
+                    </div>
+                    <div class="menu-item px-2 py-2 rounded" data-page="dashboard">
+                        <span class="text-sm">Dashboard</span>
+                    </div>
+                    <!-- ★ NEW: Combined Trading Page -->
+                    <div class="menu-item px-2 py-2 rounded" data-page="trading">
+                        <span class="text-sm">Option Chain</span>
+                    </div>
+                    <div class="menu-item px-2 py-2 rounded" data-page="manage-positions">
+                        <span class="text-sm">Manage</span>
+                    </div>
+                    <div class="menu-item px-2 py-2 rounded" data-page="simulate">
+                        <span class="text-sm">Simulate</span>
+                    </div>
+                    <div class="menu-item px-2 py-2 rounded" data-page="schedules">
+                        <span class="text-sm">Schedules</span>
+                    </div>
+                    <div class="menu-item px-2 py-2 rounded" data-page="lab">
+                        <span class="text-sm">Option Lab</span>
+                    </div>
+                </nav>
+
+                <!-- Emergency Buttons -->
+                <div class="flex flex-col gap-1">
+                    <button onclick="exitAllPositions()" class="w-full btn-danger text-white font-semibold py-1 rounded text-xs">
+                        Exit All
+                    </button>
+                    <button onclick="cancelAllOrders()" class="w-full btn-warning text-white font-semibold py-1 rounded text-xs">
+                        Cancel All
+                    </button>
+                </div>
+
+                <!-- User Info -->
+                <div class="p-2 bg-gray-50 rounded">
+                    <div class="text-gray-400" style="font-size:10px;">Logged in as</div>
+                    <div class="font-semibold text-gray-900" style="font-size:10px;" id="menuUserName">-</div>
+                    <div class="text-gray-500 mono" style="font-size:10px;" id="menuUserId">-</div>
+                </div>
+
+                <!-- Logout Button -->
+                <button id="logoutBtn" class="w-full px-2 py-1 border border-red-200 text-red-600 font-semibold rounded hover:bg-red-50 transition-colors text-xs">
+                    Logout
+                </button>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col overflow-hidden">
+
+            <!-- Profile Top Bar -->
+            <div id="profileSection" class="bg-white border-b-2 border-gray-200 px-4 py-1.5 flex-shrink-0">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <button id="desk-hamburger" onclick="toggleMobileNav()" aria-label="Menu" title="Menu">
+                            <span></span><span></span><span></span>
+                        </button>
+                        <h2 class="text-base font-bold text-gray-900" id="profileName">-</h2>
+                        <div class="idx-ticker hdr-idx" id="idxTicker"></div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 py-1.5 rounded-lg font-semibold text-xs border transition-all" title="Toggle theme">
+                            🌙 Dark
+                        </button>
+                        <button onclick="exitAllPositions()" class="btn-danger text-white font-semibold px-3 py-1.5 rounded-lg text-xs">
+                            Exit All
+                        </button>
+                        <button onclick="cancelAllOrders()" class="btn-warning text-white font-semibold px-3 py-1.5 rounded-lg text-xs">
+                            Cancel All
+                        </button>
+                        <div class="w-9 h-9 bg-gradient-to-br from-orange-400 to-red-500 rounded-full flex items-center justify-center">
+                            <span class="text-white font-bold text-sm" id="profileInitials">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pages container -->
+            <div class="flex-1 overflow-auto">
+
+                <!-- Dashboard Page -->
+                <div id="dashboardPage" class="p-4">
+                    <div class="mb-3 flex items-start justify-between">
+                        <div>
+                            <h1 class="text-xl font-bold text-gray-900 mb-0.5">Dashboard</h1>
+                            <p class="text-gray-500 text-xs">Real-time overview of your trading activity</p>
+                        </div>
+                        <button id="privacyToggleBtn" class="px-3 py-1.5 rounded-lg font-semibold text-xs shadow-lg transition-all hover:scale-105 bg-blue-600 text-white hover:bg-blue-700">
+                            <span class="flex items-center gap-1.5">
+                                <span id="privacyIcon">🔒</span>
+                                <span id="privacyText">Private Mode ON</span>
+                            </span>
+                        </button>
+                    </div>
+                    <div class="mb-3">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <h2 class="text-xs font-bold text-gray-700">Daily P&L Summary</h2>
+                            <div class="flex items-center gap-1.5 text-xs text-gray-400">
+                                <span class="inline-block w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></span>
+                                <span>Live (1s)</span>
+                            </div>
+                        </div>
+                        <div id="dashboardPnlCards" class="grid gap-1.5" style="grid-template-columns:repeat(5,1fr);">
+                            <div class="bg-white border-2 border-gray-200 rounded-lg p-2 col-span-2 sm:col-span-3 lg:col-span-7">
+                                <p class="text-center text-gray-500 text-xs py-1">Loading P&L data...</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        <div class="bg-white border-2 border-gray-200 rounded-xl p-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <h2 class="text-sm font-bold text-gray-900">Positions</h2>
+                                <div class="flex items-center gap-1.5 text-xs text-gray-400">
+                                    <span class="inline-block w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                                    <span>1s</span>
+                                </div>
+                            </div>
+                            <div id="dashboardPositionsContainer" class="space-y-1 max-h-56 overflow-y-auto">
+                                <p class="text-center text-gray-500 py-4 text-xs">Loading positions...</p>
+                            </div>
+                        </div>
+                        <div class="bg-white border-2 border-gray-200 rounded-xl p-3">
+                            <div class="flex items-center justify-between mb-2">
+                                <h2 class="text-sm font-bold text-gray-900">Orders</h2>
+                                <div class="flex items-center gap-1.5 text-xs text-gray-400">
+                                    <span class="inline-block w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></span>
+                                    <span>3s</span>
+                                </div>
+                            </div>
+                            <div id="dashboardOrdersContainer" class="space-y-1 max-h-56 overflow-y-auto">
+                                <p class="text-center text-gray-500 py-4 text-xs">Loading orders...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ★ NEW: Combined Trading Page -->
+                <div id="tradingPage" class="hidden">
+                    <!-- Top Bar -->
+                    <div class="tp-topbar">
+                        <div class="tp-toggle-group">
+                            <button data-instrument="NIFTY" class="tp-toggle-active">NIFTY</button>
+                            <button data-instrument="BANKNIFTY">BANKNIFTY</button>
+                            <button data-instrument="SENSEX">SENSEX</button>
+                        </div>
+                        <select id="tpStock" class="tp-stock" title="NIFTY 50 stock F&O, most liquid first"><option value="">Stocks ▾</option></select>
+                        <div class="tp-topbar-sep"></div>
+                        <div class="tp-toggle-group">
+                            <button data-play="THETA" class="tp-toggle-active">Θ THETA</button>
+                            <button data-play="DELTA">Δ DELTA</button>
+                        </div>
+                        <div class="tp-topbar-sep"></div>
+                        <div class="tp-toggle-group">
+                            <button data-bias="BULLISH" class="tp-toggle-active">▲ Bullish</button>
+                            <button data-bias="BEARISH">▼ Bearish</button>
+                        </div>
+                        <div class="tp-topbar-sep"></div>
+                        <div class="tp-lots-wrap">
+                            <span class="tp-topbar-label">Lots</span>
+                            <input id="tp-lots-input" type="number" min="1" value="1" class="tp-input-lots"/>
+                        </div>
+                        <div class="tp-topbar-sep"></div>
+                        <div class="tp-expiry-wrap">
+                            <span class="tp-topbar-label">Expiry</span>
+                            <select id="tp-expiry-select" class="tp-expiry-select"></select>
+                        </div>
+                        <div class="tp-spot-chip" id="tp-spot-price">NIFTY —</div>
+                        <span id="tp-ws-badge" style="display:flex;align-items:center;font-size:10px;color:#737373;margin-left:4px;">
+                            <span class="tp-ticker-dot" id="tp-ticker-dot"></span>WS
+                        </span>
+                    </div>
+                    <!-- Mobile panel tabs (hidden on desktop) -->
+                    <div id="tp-mobile-tabs" style="display:none;">
+                        <button onclick="tpShowPanel(0)" class="active">Chain</button>
+                        <button onclick="tpShowPanel(1)" id="tp-tab-futures">Strategies</button>
+                        <button onclick="tpShowPanel(2)">Basket</button>
+                    </div>
+                    <!-- Three-panel layout -->
+                    <div class="tp-main">
+                        <!-- LEFT: Option Chain -->
+                        <div class="tp-panel">
+                            <div class="tp-panel-header">Option Chain</div>
+                            <div class="tp-panel-scroll">
+                                <div id="tp-futures-body" class="oc-futs"></div>
+                                <table class="tp-chain-table">
+                                    <thead>
+                                        <tr><th colspan="4"><div class="oc-row oc-head"><div class="oc-name">Strike</div>
+                                            <div class="oc-nums"><span class="oc-abs">Chg</span><span class="oc-pct">Chg %</span><span class="oc-arrow"></span><span class="oc-ltp">LTP</span></div></div></th></tr>
+                                    </thead>
+                                    <tbody id="tp-option-chain-body">
+                                        <tr><td colspan="4" class="tp-loading">—</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <!-- CENTRE: Strategy presets (load legs into the basket) -->
+                        <div class="tp-panel" id="tp-futures-panel">
+                            <div class="tp-panel-header">Strategies</div>
+                            <div class="tp-panel-scroll">
+                                <div id="tp-strategies-body"></div>
+                            </div>
+                        </div>
+                        <!-- RIGHT: Basket Manager -->
+                        <div class="tp-panel" id="tp-basket-panel">
+                            <div class="tp-margin-bar">
+                                <div class="tp-panel-header" style="padding:0 0 6px 0; border:none;">Basket Manager</div>
+                                <div class="tp-margin-row">
+                                    <span class="tp-margin-key">Available</span>
+                                    <span class="tp-margin-val" id="tp-margin-available">—</span>
+                                </div>
+                                <div class="tp-margin-row">
+                                    <span class="tp-margin-key">Required</span>
+                                    <span class="tp-margin-val" id="tp-margin-required">—</span>
+                                </div>
+                                <div class="tp-margin-row">
+                                    <span class="tp-margin-status" id="tp-margin-status"></span>
+                                </div>
+                            </div>
+                            <div class="tp-bulk-bar hidden" id="tp-basket-bulk">
+                                <div class="tp-bulk-group tp-bulk-lots-group">
+                                    <span class="tp-bulk-label">All legs · lots</span>
+                                    <div class="tp-stepper">
+                                        <button title="one set less (keeps the ratio)" onclick="tpBulkStepLots(-1)">−</button>
+                                        <input class="tp-stepper-input" id="tp-bulk-lots" type="number" min="1"
+                                               onchange="tpBulkSetLots(this.value)" />
+                                        <button title="one set more (keeps the ratio)" onclick="tpBulkStepLots(1)">+</button>
+                                    </div>
+                                </div>
+                                <div class="tp-bulk-group">
+                                    <span class="tp-bulk-label">Product</span>
+                                    <div class="tp-seg" id="tp-bulk-product">
+                                        <button type="button" data-product="MIS"  title="Intraday — auto square-off same day"
+                                                onclick="tpBulkSetProduct('MIS')">MIS</button>
+                                        <button type="button" data-product="NRML" title="Overnight — carry forward (F&amp;O overnight product)"
+                                                onclick="tpBulkSetProduct('NRML')">NRML</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="tp-basket-scroll" id="tp-basket-items"></div>
+                            <div class="tp-basket-empty" id="tp-basket-empty">
+                                No items in basket.<br/>Click a strike or future to add.
+                            </div>
+                            <div class="tp-basket-footer">
+                                <div class="tp-basket-flash hidden" id="tp-basket-flash"></div>
+                                <div id="tp-deploy-result" class="tp-deploy-result"></div>
+                                <button class="tp-deploy-btn" id="tp-deploy-btn"
+                                        onclick="tpDeployBasket()" disabled>
+                                    Deploy All
+                                </button>
+                                <button class="tp-clear-btn" style="width:100%;margin-bottom:6px;border-color:#3b82f6;color:#93c5fd" onclick="rdOpen()" title="Place the basket now and exit it on optional rules: time, index range, P&L">🎯 Deploy with rules</button>
+                                <div style="display:flex;gap:6px">
+                                <button class="tp-clear-btn" style="flex:1" onclick="simulateBasket()" title="Open the basket in the simulator (payoff, Greeks)">
+                                    Simulate basket
+                                </button>
+                                <button class="tp-clear-btn" style="flex:1" id="tp-clear-basket-btn"
+                                        onclick="tpClearBasket()" disabled>
+                                    Clear Basket
+                                </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Option Spreads, Future Spreads, Short Straddle pages removed -->
+
+                <!-- Manage Positions Page -->
+                <div id="managePositionsPage" class="p-4 hidden">
+                    <div class="mb-2">
+                        <h1 class="text-sm font-bold text-gray-900 mb-0">Manage</h1>
+                        <p class="text-gray-400 text-xs leading-none">Open positions with trailing stop loss</p>
+                    </div>
+                    <!-- Real-Time Trailing Status — TOP -->
+                    <div id="trailStatus" class="mb-3 bg-white border-2 border-gray-200 rounded-xl p-2">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xs font-bold text-gray-900">Real-Time Trailing Status</h3>
+                            <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-1.5 text-xs text-gray-400">
+                                    <span class="inline-block w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                                    <span>Live</span>
+                                </div>
+                                <button onclick="cleanupStaleTrails(true)" class="text-xs px-2 py-1 border border-gray-300 text-gray-600 rounded hover:bg-gray-50 font-semibold">
+                                    Clean Stale
+                                </button>
+                            </div>
+                        </div>
+                        <div class="p-3 bg-gray-900 rounded-lg text-green-400 font-mono text-xs">
+                            <!-- Position cards — no scroll, grows naturally -->
+                            <div id="autoTrailPositions" class="space-y-1">
+                                <div class="text-gray-500 text-xs">No active trailing positions</div>
+                            </div>
+                            <!-- Two panels: live ticks (screen only, never logged) + key events (logged) -->
+                            <div id="autoTrailPanels" class="border-t border-gray-700 mt-2 pt-2 grid grid-cols-1 lg:grid-cols-2 gap-3" style="display:none;">
+                                <div>
+                                    <div class="text-gray-400 text-xs mb-1">Live ticks <span class="text-gray-600">(screen only — not saved)</span></div>
+                                    <div id="autoTrailTicks" style="max-height: 160px; overflow-y: auto;"></div>
+                                </div>
+                                <div>
+                                    <div class="text-gray-400 text-xs mb-1">Key events <span class="text-gray-600">(SL placed / revised / hit / cancelled — saved)</span></div>
+                                    <div id="autoTrailLog" style="max-height: 160px; overflow-y: auto;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Open Positions (live P&L) — BOTTOM -->
+                    <div class="bg-white border-2 border-gray-200 rounded-xl p-2">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <div class="flex items-center gap-3">
+                                <h2 class="text-xs font-bold text-gray-900">Open Positions</h2>
+                                <span class="text-xs text-gray-400" title="Open + closed today — same scope as the Day MTM guard">Day P&amp;L <span id="posTotalPnl" class="font-bold mono">—</span></span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="flex items-center gap-1.5 text-xs text-gray-400" id="posLiveBadge">
+                                    <span class="inline-block w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                                    <span>Live</span>
+                                </div>
+                                <label class="flex items-center gap-1 text-xs text-gray-400 cursor-pointer" title="ON: thin legs exit with a LIMIT at the best bid/ask, re-priced, then MARKET after ~3 s; liquid legs go MARKET. OFF: every leg MARKET. Order is always shorts → futures → longs.">
+                                    <input type="checkbox" id="smartExitToggle" onchange="setSmartExit(this.checked)"> Smart exit</label>
+                                <label class="flex items-center gap-1 text-xs text-gray-400 cursor-pointer" title="Hide positions closed today">
+                                    <input type="checkbox" id="posOnlyOpen" onchange="posOnlyOpen(this.checked)"> Only open</label>
+                                <button id="refreshPositionsBtn" class="px-2 py-0.5 bg-blue-500 text-white rounded hover:bg-blue-600 font-semibold text-xs">Refresh</button>
+                            </div>
+                        </div>
+                        <div class="lock-bar">
+                            <button type="button" class="lock-arm lock-arm-auto" onclick="autoStart()"
+                                title="Exit All automatically at 15:29 today (click each day you want it)">Auto exit 3:29</button>
+                            
+                        </div>
+                        <div id="lockStrip"></div>
+                        <div id="schedTrailStrip"></div>
+                        <div id="positionsGroupMsg"></div>
+                        <div id="positionsList">
+                            <div class="text-center text-gray-500 py-2 text-xs">Loading positions...</div>
+                        </div>
+                    </div>
+
+                    <!-- Selected position — card below the positions (same functions as before) -->
+                    <div id="positionModal" class="pm-overlay" style="display:none;">
+                        <div class="pm-box">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="text-xs font-bold" style="color:#e2e8f0;">Selected Position</div>
+                                <button type="button" onclick="closePositionModal()" class="pm-close" aria-label="Close">✕</button>
+                            </div>
+                            <div id="positionActionsPanel" class="hidden space-y-1.5">
+                                <div id="selectedPositionInfo"></div>
+                                <div class="mt-1.5 grid grid-cols-2 gap-2">
+                                    <button id="trailSlBtn" class="btn-primary text-white font-semibold px-3 py-1.5 rounded-lg text-xs">Trail SL</button>
+                                    <button id="exitImmediatelyBtn" class="btn-danger text-white font-semibold px-3 py-1.5 rounded-lg text-xs">Exit Now</button>
+                                </div>
+                                <div id="positionMessages"></div>
+                                <div id="trailSlConfig" class="hidden bg-white border-2 border-gray-200 rounded-xl p-2">
+                                    <h3 class="text-xs font-bold text-gray-900 mb-1">Configure Trailing Stop Loss</h3>
+                                    <div id="trailConfigContent"></div>
+                                </div>
+                                <div id="manualTrailPanel" class="hidden"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- INSIGHTS — key events + VIX (hourly), price action (30 min / on demand) via Claude -->
+                <div id="schedulesPage" class="p-4 hidden"></div>
+                <div id="labPage" class="p-4 hidden"></div>
+                <div id="simulatePage" class="p-4 hidden">
+                    <div class="flex flex-wrap items-end justify-between gap-2 mb-2">
+                        <div>
+                            <h1 class="text-sm font-bold mb-0" style="color:var(--text-primary)">Simulate</h1>
+                            <p class="text-xs leading-snug" style="color:var(--text-muted)">What-if payoff, P&amp;L and Greeks — Black-Scholes with each leg's implied volatility. Never places orders.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs">
+                            <button class="sim-btn" onclick="simLoadPositions()" title="Today's open and closed positions">Load today's positions</button>
+                            <button class="sim-btn" onclick="simLoadOpen()" title="Only what you hold now (incl. carried from earlier days), at your Kite average">Load open positions</button>
+                            <label class="sim-btn" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Hide legs closed today from the table, chart and P&L"><input type="checkbox" id="simOnlyOpen" onchange="simOnlyOpen(this.checked)"> Only open</label>
+                            <button class="sim-btn" onclick="simLoadBasket()">Load basket</button>
+                            <button class="sim-btn" onclick="simAddOpen()">+ Add leg at target</button>
+                            <button class="sim-btn" onclick="simClear()">Clear</button>
+                            <span class="sim-sep"></span>
+                            <button class="sim-btn sim-und" data-und="NIFTY" onclick="simSetUnd('NIFTY')">NIFTY</button>
+                            <button class="sim-btn sim-und" data-und="BANKNIFTY" onclick="simSetUnd('BANKNIFTY')">BANKNIFTY</button>
+                            <button class="sim-btn sim-und" data-und="SENSEX" onclick="simSetUnd('SENSEX')">SENSEX</button>
+                            <button class="sim-btn sim-und" data-und="ALL" onclick="simSetUnd('ALL')" title="All indices together, assuming they all move by the same %">🔗 Combined</button>
+                            <span id="simSpot" class="mono ml-1" style="color:var(--text-secondary)"></span>
+                        </div>
+                    </div>
+                    <div id="simStats" class="mb-2"></div>
+                    <div class="sim-card mb-2" style="padding:8px 12px">
+                        <div class="sim-mods">
+                            <div class="sim-mod">
+                                <div class="sim-mod-head">
+                                    <span id="simTargetName">Target</span>
+                                    <span id="simShiftLbl" class="sim-pct"></span>
+                                    <span class="sim-stepper"><button onclick="simSpotStep(-1)">−</button><input id="simTarget" type="number" step="0.05" onchange="simTargetInput(this.value)"><button onclick="simSpotStep(1)">+</button></span>
+                                </div>
+                                <a class="sim-reset" onclick="simResetSpot()">Reset</a>
+                                <input id="simShift" type="range" step="0.05" value="0" oninput="simInput()">
+                            </div>
+                            <div class="sim-mod">
+                                <div class="sim-mod-head">
+                                    <span>Date: <b id="simDaysLbl"></b></span>
+                                    <span class="sim-stepper"><button onclick="simDayStep(-1)">‹</button><span id="simDateTxt" class="sim-datetxt"></span><button onclick="simDayStep(1)">›</button></span>
+                                </div>
+                                <a class="sim-reset" onclick="simResetDate()">Reset</a>
+                                <input id="simDays" type="range" min="0" step="1" value="0" oninput="simInput()">
+                                <div class="sim-range-ends"><span id="simDateFrom"></span><span id="simDateTicks" class="sim-dticks"></span><span id="simDateTo"></span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sim-card sim-chart-card mb-2">
+                        <div id="simChart"></div>
+                    </div>
+                    <div class="sim-card">
+                        <div id="simLegs" class="overflow-auto"></div>
+                        <div id="simMsg" class="text-xs mt-1" style="color:var(--text-muted)"></div>
+                    </div>
+                    <p class="text-xs mt-2" style="color:var(--text-muted)">Model estimate: rate 6.5%, IV per leg from live price, % = P&amp;L ÷ funds required. Range shown ±6% NIFTY / ±8% BANKNIFTY.</p>
+                </div>
+
+                <div id="insightsPage" class="p-4 hidden">
+                    <div class="mb-2">
+                        <h1 class="text-sm font-bold text-gray-900 mb-0">Insights</h1>
+                        <p id="insStatus" class="text-gray-400 text-xs leading-snug">Loading…</p>
+                    </div>
+
+                    <div class="bg-white border-2 border-gray-200 rounded-xl p-3 mb-3">
+                        <div class="flex items-center justify-between mb-2 gap-2 flex-wrap">
+                            <div>
+                                <h2 class="text-xs font-bold text-gray-900">Market today — India VIX · NIFTY · BANKNIFTY (day level)</h2>
+                                <div id="insPriceMeta" class="text-xs text-gray-400"></div>
+                            </div>
+                            <button onclick="insightsAnalyse()" class="px-3 py-1.5 btn-primary text-white rounded-lg font-semibold text-sm">Analyse now</button>
+                        </div>
+                        <div id="insVixBanner" class="mb-2"></div>
+                        <div id="insIndices" class="grid grid-cols-1 lg:grid-cols-2 gap-2"></div>
+                        <div id="insGuidance" class="grid grid-cols-1 gap-2 mt-2"></div>
+                        <div id="insHistory" class="mt-2"></div>
+                    </div>
+
+                    <div class="bg-white border-2 border-gray-200 rounded-xl p-3">
+                        <div class="flex items-center justify-between mb-2 gap-2 flex-wrap">
+                            <div>
+                                <h2 class="text-xs font-bold text-gray-900">Key events — next 4 weeks</h2>
+                                <div id="insEventsMeta" class="text-xs text-gray-400"></div>
+                            </div>
+                            <button onclick="insightsRefreshEvents()" class="px-2 py-1 bg-blue-500 text-white rounded font-semibold text-xs">Refresh</button>
+                        </div>
+                        <div id="insEventList"></div>
+                        <div id="insTakeaway" class="mt-2"></div>
+                        <p class="text-xs text-gray-500 mt-2">AI analysis of market data — not financial advice. Check levels on the chart before acting.</p>
+                    </div>
+                </div>
+
+            </div><!-- /pages container -->
+        </div><!-- /main content area -->
+    </div><!-- /mainApp -->
+
+    <!-- BASKET MODAL -->
+    <div id="basketModal" class="modal">
+        <div class="modal-content">
+            <div class="p-6 border-b-2 border-gray-200">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-2xl font-bold text-gray-900">Order Basket</h2>
+                    <button onclick="closeBasketModal()" class="text-gray-500 hover:text-gray-700 text-2xl">×</button>
+                </div>
+            </div>
+            <div class="p-6">
+                <div id="basketOrders" class="space-y-3 mb-6"></div>
+                <div id="basketMarginInfo" class="hidden bg-blue-50 border-2 border-blue-200 rounded-lg p-4 mb-6"></div>
+                <div class="flex gap-3">
+                    <button onclick="checkBasketMargin()" class="flex-1 border-2 border-[#FE4A03] text-[#FE4A03] font-semibold py-3 rounded-lg hover:bg-[#FE4A03] hover:text-white transition-all">Check Margin</button>
+                    <button onclick="deployBasket()" class="flex-1 btn-primary text-white font-semibold py-3 rounded-lg">Deploy Orders</button>
+                    <button onclick="clearBasketUI()" class="border-2 border-red-200 text-red-600 font-semibold px-6 py-3 rounded-lg hover:bg-red-50 transition-all">Clear All</button>
+                </div>
+                <div id="basketDeploymentResults" class="hidden mt-6"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EMERGENCY ACTIONS MODAL -->
+    <div id="emergencyModal" class="modal">
+        <div class="modal-content">
+            <div class="p-6 border-b-2 border-gray-200">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-2xl font-bold text-gray-900" id="emergencyModalTitle">Emergency Action</h2>
+                    <button onclick="closeEmergencyModal()" class="text-gray-500 hover:text-gray-700 text-2xl">×</button>
+                </div>
+            </div>
+            <div class="p-6">
+                <div id="emergencyModalContent" class="mb-6"></div>
+                <div id="emergencyResults" class="hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Modules — load order matters -->
+    <script src="depth.js?v=v2a"></script>
+    <script src="basket_manager.js?v=v2a"></script>
+    <script src="emergency_actions.js?v=v2a"></script>
+    <script src="login.js?v=v2a"></script>
+    <script src="server_controls.js?v=v2a"></script>
+    <script src="exit_rules.js?v=v2a"></script>
+    <script src="manage_positions.js?v=v2a"></script>
+    <script src="logout_handler.js?v=v2a"></script>
+    <script src="dashboard.js?v=v2a"></script>
+    <script src="ticker.js?v=v2a"></script>
+    <script src="lock.js?v=v2a"></script>
+    <script src="insights.js?v=v2a"></script>
+    <script src="simulate.js?v=v2a"></script>
+    <script src="schedules.js?v=v2a"></script>
+    <script src="lab.js?v=v2a"></script>
+    <script src="pulse.js?v=v2a"></script>
+    <script src="backtest.js?v=v2a"></script>
+    <script src="strategies.js?v=v2a"></script>
+    <script src="engine_deploy.js?v=v2a"></script>
+    <script src="rules_deploy.js?v=v2a"></script>
+    <script src="trading_page.js?v=v2a"></script>  <!-- ★ NEW -->
+
+    <script>
+        // ── THEME SYSTEM ──────────────────────────────────────────
+        function getTheme() { return localStorage.getItem('bvr_theme') || 'dark'; }
+
+        function applyTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : '');
+            const btn = document.getElementById('themeToggleBtn');
+            if (btn) {
+                if (theme === 'dark') {
+                    btn.textContent = '☀️ Light';
+                    const mBtn = document.getElementById('mobile-theme-btn');
+                    if (mBtn) mBtn.textContent = '☀️ Light';
+                    btn.style.background = 'rgba(0,191,165,0.15)';
+                    btn.style.borderColor = '#00bfa5';
+                    btn.style.color = '#00bfa5';
+                } else {
+                    btn.textContent = '🌙 Dark';
+                    const mBtn = document.getElementById('mobile-theme-btn');
+                    if (mBtn) mBtn.textContent = '🌙 Dark';
+                    btn.style.background = 'rgba(254,74,3,0.08)';
+                    btn.style.borderColor = '#FE4A03';
+                    btn.style.color = '#FE4A03';
+                }
+            }
+        }
+
+        function toggleTheme() {
+            const next = getTheme() === 'dark' ? 'light' : 'dark';
+            localStorage.setItem('bvr_theme', next);
+            applyTheme(next);
+            // Re-render dynamic content so JS-injected cards pick up new theme
+            if (window.DashboardModule) window.DashboardModule.refresh.pnl();
+        }
+
+        // Apply on load immediately
+        applyTheme(getTheme());
+        document.addEventListener('DOMContentLoaded', () => applyTheme(getTheme()));
+
+        // ── THEME HELPER — used by JS modules ─────────────────────
+        window.T = {
+            isDark: () => getTheme() === 'dark',
+            // card backgrounds
+            cardBg:     () => window.T.isDark() ? '#162840' : '#ffffff',
+            cardBorder: () => window.T.isDark() ? '#1e3a5a' : '#e5e7eb',
+            surface2:   () => window.T.isDark() ? '#1a3050' : '#f9fafb',
+            // text
+            textPrimary:   () => window.T.isDark() ? '#e2e8f0' : '#111827',
+            textSecondary: () => window.T.isDark() ? '#94a3b8' : '#4b5563',
+            textMuted:     () => window.T.isDark() ? '#64748b'  : '#9ca3af',
+            // borders/inputs
+            border:      () => window.T.isDark() ? '#1e3a5a' : '#e5e7eb',
+            borderStrong:() => window.T.isDark() ? '#2a4a6a' : '#d1d5db',
+            inputBg:     () => window.T.isDark() ? '#1a3050' : '#ffffff',
+            // semantic — profit/loss stay recognisable in both themes
+            profitBg:     () => window.T.isDark() ? 'rgba(34,197,94,0.12)'  : '#f0fdf4',
+            profitBorder: () => window.T.isDark() ? 'rgba(34,197,94,0.3)'   : '#bbf7d0',
+            profitText:   () => window.T.isDark() ? '#22c55e' : '#16a34a',
+            lossBg:       () => window.T.isDark() ? 'rgba(248,113,113,0.12)': '#fef2f2',
+            lossBorder:   () => window.T.isDark() ? 'rgba(248,113,113,0.3)' : '#fecaca',
+            lossText:     () => window.T.isDark() ? '#f87171' : '#dc2626',
+            warnBg:       () => window.T.isDark() ? 'rgba(251,191,36,0.12)' : '#fffbeb',
+            warnBorder:   () => window.T.isDark() ? 'rgba(251,191,36,0.3)'  : '#fde68a',
+            warnText:     () => window.T.isDark() ? '#fbbf24' : '#d97706',
+            infoBg:       () => window.T.isDark() ? 'rgba(96,165,250,0.12)' : '#eff6ff',
+            infoBorder:   () => window.T.isDark() ? 'rgba(96,165,250,0.3)'  : '#bfdbfe',
+            infoText:     () => window.T.isDark() ? '#60a5fa' : '#2563eb',
+            neutralBg:    () => window.T.isDark() ? 'rgba(100,116,139,0.15)': '#f9fafb',
+            neutralBorder:() => window.T.isDark() ? '#2a4a6a' : '#e5e7eb',
+            // helper: inline style string for a card
+            cardStyle: (bg, border) => `background:${bg};border-color:${border};color:${window.T.textPrimary()};`,
+        };
+    </script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const actionsPanel = document.getElementById('positionActionsPanel');
+            const noSelectionMsg = document.getElementById('noSelectionMessage');
+            if (actionsPanel) {
+                const observer = new MutationObserver(function() {
+                    if (!actionsPanel.classList.contains('hidden')) {
+                        noSelectionMsg?.classList.add('hidden');
+                    } else {
+                        noSelectionMsg?.classList.remove('hidden');
+                    }
+                });
+                observer.observe(actionsPanel, { attributes: true, attributeFilter: ['class'] });
+            }
+        });
+
+        // Sync shared inputs across strategy pages
+        document.addEventListener('DOMContentLoaded', function() {
+            const syncInputs = (srcId, destId) => {
+                const src = document.getElementById(srcId);
+                const dest = document.getElementById(destId);
+                if (src && dest) {
+                    dest.value = src.value;
+                    src.addEventListener('input', () => { dest.value = src.value; });
+                }
+            };
+            syncInputs('putSkipStrikes', 'callSkipStrikes');
+            syncInputs('putExpiry', 'callExpiry');
+            syncInputs('putLots', 'callLots');
+            syncInputs('bullishLowerPremium', 'bearishLowerPremium');
+            syncInputs('bullishUpperPremium', 'bearishUpperPremium');
+            syncInputs('bullishDays', 'bearishDays');
+            syncInputs('bullishLots', 'bearishLots');
+        });
+
+        // Global navigation (used by other JS modules)
+        function navigateToPage(pageName) {
+            if (typeof showPage === 'function') {
+                showPage(pageName);
+            }
+        }
+
+        // Old Basket Modal functions (used by basket_manager.js and option/future spread pages)
+        function showBasketModal() {
+            updateBasketOrdersDisplay();
+            document.getElementById('basketModal').classList.add('show');
+        }
+        function closeBasketModal() {
+            document.getElementById('basketModal').classList.remove('show');
+        }
+        function updateBasketOrdersDisplay() {
+            const orders = window.BasketManager.getOrders();
+            const container = document.getElementById('basketOrders');
+            if (orders.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500 py-8">No orders in basket</p>';
+                return;
+            }
+            let html = '';
+            orders.forEach((order) => {
+                const bgColor = order.transaction_type === 'BUY' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200';
+                const textColor = order.transaction_type === 'BUY' ? 'text-green-700' : 'text-red-700';
+                html += `
+                    <div class="border-2 ${bgColor} rounded-lg p-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-2">
+                                    <span class="px-2 py-1 ${bgColor} ${textColor} text-xs font-semibold rounded">${order.transaction_type}</span>
+                                    <span class="font-mono font-semibold text-gray-900">${order.tradingsymbol}</span>
+                                </div>
+                                <div class="text-sm text-gray-600">
+                                    <span>Lots: ${order.lots}</span> • <span>${order.product}</span> • <span>${order.order_type}</span>
+                                </div>
+                            </div>
+                            <button onclick="removeOrderFromBasketUI('${order.tradingsymbol}', '${order.transaction_type}')"
+                                    class="text-red-500 hover:text-red-700 font-bold text-xl">×</button>
+                        </div>
+                    </div>`;
+            });
+            container.innerHTML = html;
+        }
+        function removeOrderFromBasketUI(symbol, transactionType) {
+            window.BasketManager.removeOrder(symbol, transactionType);
+            updateBasketOrdersDisplay();
+            updateBasketCountDisplay();
+        }
+        function clearBasketUI() {
+            if (confirm('Clear all orders from basket?')) {
+                window.BasketManager.clearBasket();
+                updateBasketOrdersDisplay();
+                updateBasketCountDisplay();
+                document.getElementById('basketMarginInfo').classList.add('hidden');
+                document.getElementById('basketDeploymentResults').classList.add('hidden');
+            }
+        }
+        function updateBasketCountDisplay() {
+            // sidebarBasketCount badge removed; no-op kept for compatibility
+        }
+        async function checkBasketMargin() {
+            const resultDiv = document.getElementById('basketMarginInfo');
+            resultDiv.innerHTML = '<p class="text-center">Checking margin...</p>';
+            resultDiv.classList.remove('hidden');
+            await window.BasketManager.checkMargin(
+                (marginInfo) => {
+                    resultDiv.innerHTML = `
+                        <div class="space-y-2">
+                            <div class="flex justify-between text-sm">
+                                <span class="font-semibold">Available Balance:</span>
+                                <span class="font-bold text-green-600">${window.BasketManager.formatCurrency(marginInfo.available)}</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span class="font-semibold">Required Margin:</span>
+                                <span class="font-bold text-blue-600">${window.BasketManager.formatCurrency(marginInfo.required)}</span>
+                            </div>
+                            <div class="flex justify-between text-sm pt-2 border-t-2 border-blue-300">
+                                <span class="font-semibold">Status:</span>
+                                <span class="font-bold ${marginInfo.sufficient ? 'text-green-600' : 'text-red-600'}">
+                                    ${marginInfo.sufficient ? '✓ Sufficient' : '✗ Insufficient'}
+                                </span>
+                            </div>
+                        </div>`;
+                },
+                (error) => { resultDiv.innerHTML = `<p class="text-center text-red-600">${error}</p>`; }
+            );
+        }
+        async function deployBasket() {
+            if (!confirm('Deploy all orders in basket?')) return;
+            const resultDiv = document.getElementById('basketDeploymentResults');
+            resultDiv.innerHTML = '<p class="text-center py-4">Deploying orders...</p>';
+            resultDiv.classList.remove('hidden');
+            await window.BasketManager.deploy(
+                (message) => { resultDiv.innerHTML = `<p class="text-center py-4">${message}</p>`; },
+                (summary) => {
+                    let html = `
+                        <div class="bg-white border-2 border-gray-200 rounded-lg p-4">
+                            <h3 class="font-bold text-lg mb-4">Deployment Complete</h3>
+                            <div class="grid grid-cols-3 gap-4 mb-4 text-center">
+                                <div><div class="text-2xl font-bold text-gray-900">${summary.total}</div><div class="text-xs text-gray-600">Total</div></div>
+                                <div><div class="text-2xl font-bold text-green-600">${summary.successful}</div><div class="text-xs text-gray-600">Success</div></div>
+                                <div><div class="text-2xl font-bold text-red-600">${summary.failed}</div><div class="text-xs text-gray-600">Failed</div></div>
+                            </div>
+                            <div class="space-y-2 max-h-96 overflow-y-auto">`;
+                    summary.results.forEach(result => {
+                        const statusClass = result.success ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700';
+                        html += `
+                            <div class="border-2 ${statusClass} rounded-lg p-3">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-mono font-semibold text-sm">${result.symbol}</span>
+                                    <span class="text-xs font-bold">${result.status}</span>
+                                </div>
+                                ${result.success
+                                    ? `<div class="text-xs">Order ID: ${result.order_id} • Lots: ${result.lots} • Qty: ${result.quantity}</div>`
+                                    : `<div class="text-xs">${result.error}</div>`}
+                            </div>`;
+                    });
+                    html += `</div></div>`;
+                    resultDiv.innerHTML = html;
+                    updateBasketOrdersDisplay();
+                    updateBasketCountDisplay();
+
+                    // Navigate to manage positions if trail was started
+                    const trailResults = summary.trailResults || {};
+                    const autoStarted = trailResults.autoStarted || [];
+                    const manualStarted = trailResults.manualStarted || [];
+                    if (autoStarted.length > 0 || manualStarted.length > 0) {
+                        setTimeout(() => {
+                            closeBasketModal();
+                            navigateToPage('manage-positions');
+                            setTimeout(() => {
+                                if (window.ManagePositions) window.ManagePositions.loadPositions();
+                                if (autoStarted.length > 0 && window.ManagePositions) {
+                                    const first = autoStarted[0];
+                                    window.ManagePositions.showAutoTrailControls(first.positionKey, first.trigger, first.limit);
+                                    window.ManagePositions.state.userId = sessionStorage.getItem('user_id');
+                                }
+                                if (manualStarted.length > 0) {
+                                    const msgDiv = document.getElementById('positionMessages');
+                                    if (msgDiv) {
+                                        let mHtml = '<div class="p-4 bg-green-50 border-2 border-green-200 rounded-lg"><div class="font-bold text-green-800 mb-2">🎯 Manual SL Orders Placed</div>';
+                                        manualStarted.forEach(m => {
+                                            mHtml += `<div class="text-sm">• ${m.symbol}: Trigger ₹${m.triggerPrice.toFixed(2)}, Limit ₹${m.limitPrice.toFixed(2)} (Order: ${m.orderId})</div>`;
+                                        });
+                                        mHtml += '</div>';
+                                        msgDiv.innerHTML = mHtml;
+                                        const actionsPanel = document.getElementById('positionActionsPanel');
+                                        if (actionsPanel) actionsPanel.classList.remove('hidden');
+                                    }
+                                }
+                            }, 400);
+                        }, 1500);
+                    }
+                },
+                (error) => { resultDiv.innerHTML = `<p class="text-center text-red-600 py-4">Error: ${error}</p>`; }
+            );
+        }
+
+        // Close modals on outside click
+        window.onclick = function(event) {
+            const basketModal = document.getElementById('basketModal');
+            const emergencyModal = document.getElementById('emergencyModal');
+            if (event.target == basketModal) closeBasketModal();
+            if (event.target == emergencyModal) closeEmergencyModal();
+        }
+    </script>
+
+    <script>
+    // ── MOBILE NAV ────────────────────────────────────────────────
+    function toggleMobileNav() {
+        document.getElementById('sidebar').classList.toggle('mobile-open');
+        document.getElementById('mobile-nav-overlay').classList.toggle('open');
+    }
+    function closeMobileNav() {
+        document.getElementById('sidebar').classList.remove('mobile-open');
+        document.getElementById('mobile-nav-overlay').classList.remove('open');
+    }
+
+    // Close nav when a menu item is tapped on mobile
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.menu-item').forEach(item => {
+            item.addEventListener('click', () => {
+                closeMobileNav();
+            });
+        });
+    });
+
+
+    // ── KEYBOARD SHORTCUTS ────────────────────────────────────────
+    // Alt+1…5 (Option+1…5 on Mac) jumps to a page; Alt+←/→ steps through them; Alt+M opens the menu.
+    // e.code is used so Mac's Option characters (¡ ™ £ …) don't get in the way.
+    (function () {
+        const order = () => [...document.querySelectorAll('#sidebar .menu-item[data-page]')].filter(m => m.style.display !== 'none');   // hidden pages (Angel One) are skipped
+        const go = el => { if (el) el.click(); };
+        document.addEventListener('keydown', e => {
+            if (!e.altKey || e.ctrlKey || e.metaKey) return;
+            if (/Arrow/.test(e.code) && /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;   // keep word-jump in fields
+            const items = order();
+            if (!items.length || document.getElementById('mainApp')?.classList.contains('hidden')) return;
+            const cur = items.findIndex(i => i.classList.contains('active'));
+            let hit = true;
+            if (/^Digit[1-9]$/.test(e.code)) go(items[+e.code.slice(5) - 1]);
+            else if (e.code === 'ArrowRight') go(items[(cur + 1) % items.length]);
+            else if (e.code === 'ArrowLeft') go(items[(cur - 1 + items.length) % items.length]);
+            else if (e.code === 'KeyM') toggleMobileNav();
+            else hit = false;
+            if (hit) e.preventDefault();
+        });
+        document.addEventListener('DOMContentLoaded', () => {
+            const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+            order().forEach((el, i) => { el.title = `${mac ? '⌥' : 'Alt+'}${i + 1}`; });
+        });
+    })();
+
+    // ── TRADING PAGE MOBILE TABS ──────────────────────────────────
+    function _isMobile() { return window.innerWidth <= 768; }
+
+    // True after user manually scrolls the chain — suppresses auto-center
+    // on background refreshes. Reset to false on any state change that
+    // warrants re-centering (instrument, bias, play, expiry changes).
+    let _chainUserScrolled = false;
+
+    function _centerAtmMobile() {
+        if (!_isMobile()) return;
+        const wrapper = document.querySelector('.tp-panel.mobile-active .tp-panel-scroll');
+        const atmRow  = document.querySelector('.tp-panel.mobile-active .tp-row-atm');
+        if (!wrapper || !atmRow) return;
+        setTimeout(() => {
+            const scrollTarget = atmRow.offsetTop - wrapper.clientHeight / 2 + atmRow.offsetHeight / 2;
+            wrapper.scrollTo({ top: scrollTarget, behavior: 'smooth' });
+        }, 60);
+    }
+
+    // Expose so trading_page.js renderOptionChain can call it after render
+    window._mobileAtmCenter = function(forceRecenter) {
+        if (forceRecenter) {
+            _chainUserScrolled = false;
+        }
+        if (!_chainUserScrolled) {
+            _centerAtmMobile();
+        }
+    };
+
+    // Reset scroll flag on any state change — instrument, bias, play, expiry
+    window._resetChainScroll = function() {
+        _chainUserScrolled = false;
+    };
+
+    function tpInitMobileTabs() {
+        const tabBar = document.getElementById('tp-mobile-tabs');
+        if (!tabBar) return;
+        if (_isMobile()) {
+            tabBar.style.display = 'flex';
+            _chainUserScrolled = false;   // fresh state on init
+            tpShowPanel(0);               // default: Option Chain
+        } else {
+            tabBar.style.display = 'none';
+            // On desktop ensure all panels visible
+            document.querySelectorAll('#tradingPage .tp-panel').forEach(p => {
+                p.classList.add('mobile-active');
+            });
+        }
+    }
+
+    function tpShowPanel(idx) {
+        if (!_isMobile()) return;
+        const panels = document.querySelectorAll('#tradingPage .tp-panel');
+        const tabs   = document.querySelectorAll('#tp-mobile-tabs button');
+        panels.forEach((p, i) => p.classList.toggle('mobile-active', i === idx));
+        tabs.forEach((t, i) => t.classList.toggle('active', i === idx));
+
+        // Switching to chain panel — re-center ATM (force, ignoring scroll flag)
+        if (idx === 0) {
+            _chainUserScrolled = false;
+            _centerAtmMobile();
+
+            // Attach scroll listener to detect when user manually scrolls
+            // so background refreshes don't snap them back to ATM
+            const wrapper = document.querySelector('.tp-panel.mobile-active .tp-panel-scroll');
+            if (wrapper && !wrapper._scrollListenerAttached) {
+                wrapper._scrollListenerAttached = true;
+                wrapper.addEventListener('scroll', () => {
+                    _chainUserScrolled = true;
+                }, { passive: true });
+            }
+        }
+    }
+
+    // Patch TradingPage.init to also set up mobile tabs
+    document.addEventListener('DOMContentLoaded', () => {
+        const origInit = window.TradingPage && window.TradingPage.init;
+        if (origInit) {
+            window.TradingPage.init = function() {
+                origInit.call(this);
+                tpInitMobileTabs();
+            };
+        }
+    });
+
+    // Re-evaluate tabs on resize
+    window.addEventListener('resize', () => {
+        const tabBar = document.getElementById('tp-mobile-tabs');
+        if (!tabBar) return;
+        if (_isMobile()) {
+            tabBar.style.display = 'flex';
+            // Ensure at least one panel visible
+            const anyActive = [...document.querySelectorAll('#tradingPage .tp-panel')].some(p => p.classList.contains('mobile-active'));
+            if (!anyActive) tpShowPanel(0);
+        } else {
+            tabBar.style.display = 'none';
+            document.querySelectorAll('#tradingPage .tp-panel').forEach(p => p.classList.add('mobile-active'));
+        }
+    });
+
+    // Also init tabs when trading page nav item is clicked
+    document.addEventListener('DOMContentLoaded', () => {
+        const tradingNav = document.querySelector('[data-page="trading"]');
+        if (tradingNav) {
+            tradingNav.addEventListener('click', () => {
+                setTimeout(tpInitMobileTabs, 150);
+            });
+        }
+    });
+    </script>
+</body>
+</html>

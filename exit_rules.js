@@ -1,0 +1,146 @@
+// 🚪 One Exit panel for every place that watches legs: Schedules → Strategy, Basket → 🎯 Deploy with rules,
+// Manage Positions → 🎯 Exit rules. Same rules, same defaults, same backend (schedules _exit_rules):
+//   at time · index outside a range · P&L ≥ / ≤ ₹ · 🔒 profit lock % · 📈 trailing lock % · 🛑 kill switch % · ✂️ sold-leg stop %
+// % rules are measured on the capital = the margin Required for those legs (set with ExitRules.setCap).
+(function () {
+    const $ = id => document.getElementById(id);
+    const rs = v => '₹' + Math.round(v).toLocaleString('en-IN');
+    const CAP = {};
+    const DEF = { at: '15:29', range: 'breakeven', kill: 1.5 };
+
+    // p = id prefix (ids are p + 'ExAtOn' …) · o.und = index name shown · o.from = 'the entry' | 'now'
+    function html(p, o = {}) {
+        const und = `<span class="${p}IdxName">${o.und || 'NIFTY'}</span>`;
+        return `
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExAtOn" checked> At time</label>
+                <input id="${p}ExAt" type="time" min="09:15" max="15:29" step="1" value="${DEF.at}"></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExRngOn" checked> If ${und} goes outside</label>
+                <select id="${p}ExRng"><option value="points">± points from ${o.from || 'the entry'}</option><option value="breakeven" selected>the breakevens (${o.from === 'now' ? 'from your averages' : 'from actual fills'})</option><option value="custom">my own range</option></select>
+                <span id="${p}ExPts" class="hidden"><label>−</label><input id="${p}ExDn" type="number" min="5" step="5" value="100" style="width:80px"><label>/ +</label><input id="${p}ExUp" type="number" min="5" step="5" value="100" style="width:80px"></span>
+                <span id="${p}ExCustom" class="hidden"><input id="${p}ExLo" type="number" step="5" placeholder="low" style="width:90px"> –
+                    <input id="${p}ExHi" type="number" step="5" placeholder="high" style="width:90px"></span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExKlOn" checked> Kill switch: exit everything if P&amp;L falls to −</label><input id="${p}ExKl" type="number" step="0.25" min="0.05" value="${DEF.kill}" style="width:80px"><span>% of capital</span>
+                <span id="${p}ExKlRs" class="text-xs text-gray-500"></span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLsOn"> Leg stop: exit a sold leg when its price reaches its fill +</label><input id="${p}ExLs" type="number" step="5" min="5" max="300" value="50" style="width:80px" disabled><span>%</span>
+                <span class="text-xs text-gray-500">only that leg closes (its hedge stays) · the rest keep every other rule</span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExPHiOn"> If P&amp;L is at or above ₹</label><input id="${p}ExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
+                <label class="sc-chk"><input type="checkbox" id="${p}ExPLoOn"> at or below ₹</label><input id="${p}ExPLo" type="number" step="100" value="-1000" style="width:100px" disabled></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
+                <label>exit if it falls back to</label><input id="${p}ExLkF" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
+                <span id="${p}ExLkRs" class="text-xs text-gray-500"></span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExTlOn"> Trailing lock: once P&amp;L reaches</label><input id="${p}ExTlA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
+                <label>lock</label><input id="${p}ExTlL" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
+                <label>· every further</label><input id="${p}ExTlS" type="number" step="0.25" min="0.05" value="0.5" style="width:80px" disabled><span>% raises the lock by that much</span>
+                <span id="${p}ExTlRs" class="text-xs text-gray-500"></span></div>
+            <div class="text-xs text-gray-500">P&amp;L = total of ${o.from === 'now' ? 'these positions from your averages' : 'the legs it filled'} · % = of capital, the margin <b>Required</b> for these legs (<span id="${p}ExCap">—</span>)</div>`;
+    }
+
+    function ui(p) {
+        const on = k => $(p + k).checked;
+        $(p + 'ExAt').disabled = !on('ExAtOn');
+        $(p + 'ExRng').disabled = !on('ExRngOn');
+        const v = $(p + 'ExRng').value;
+        $(p + 'ExPts').classList.toggle('hidden', !(on('ExRngOn') && v === 'points'));
+        $(p + 'ExCustom').classList.toggle('hidden', !(on('ExRngOn') && v === 'custom'));
+        $(p + 'ExKl').disabled = !on('ExKlOn');
+        if ($(p + 'ExLs')) $(p + 'ExLs').disabled = !on('ExLsOn');
+        $(p + 'ExPHi').disabled = !on('ExPHiOn'); $(p + 'ExPLo').disabled = !on('ExPLoOn');
+        $(p + 'ExLkA').disabled = $(p + 'ExLkF').disabled = !on('ExLkOn');
+        ['ExTlA', 'ExTlL', 'ExTlS'].forEach(k => { $(p + k).disabled = !on('ExTlOn'); });
+        hints(p);
+    }
+    function hints(p) {
+        const c = CAP[p], val = k => +$(p + k).value, has = (...k) => c && k.every(x => $(p + x).value !== '');
+        if (!$(p + 'ExCap')) return;
+        $(p + 'ExCap').textContent = c ? rs(c) : 'loading…';
+        $(p + 'ExKlRs').textContent = $(p + 'ExKlOn').checked && has('ExKl') ? `≈ −${rs(c * val('ExKl') / 100)}` : '';
+        $(p + 'ExLkRs').textContent = $(p + 'ExLkOn').checked && has('ExLkA', 'ExLkF') ? `≈ ${rs(c * val('ExLkA') / 100)} → ${rs(c * val('ExLkF') / 100)}` : '';
+        $(p + 'ExTlRs').textContent = $(p + 'ExTlOn').checked && has('ExTlA', 'ExTlL', 'ExTlS')
+            ? `≈ arms ${rs(c * val('ExTlA') / 100)}, locks ${rs(c * val('ExTlL') / 100)}, +${rs(c * val('ExTlS') / 100)} steps` : '';
+    }
+    function wire(p) {
+        const box = $(p + 'ExAtOn').closest('.sc-card, [data-exit]') || document;
+        ['ExAtOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExLsOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExTlOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
+        ['ExKl', 'ExLkA', 'ExLkF', 'ExTlA', 'ExTlL', 'ExTlS'].forEach(k => { $(p + k).oninput = () => hints(p); });
+        ui(p); return box;
+    }
+    function setCap(p, c) { CAP[p] = c > 0 ? c : null; hints(p); }
+
+    // read the ticked rules → the backend's exit object; throws Error(message) on a bad entry
+    function get(p) {
+        const on = k => $(p + k).checked, v = k => $(p + k).value.trim(), x = {};
+        if (on('ExAtOn')) x.at = $(p + 'ExAt').value;
+        if (on('ExRngOn')) {
+            x.range = $(p + 'ExRng').value;
+            if (x.range === 'points') { x.down = +v('ExDn') || null; x.up = +v('ExUp') || null; if (!x.down && !x.up) throw new Error('Range: give points down and/or up'); }
+            if (x.range === 'custom') { x.low = +v('ExLo') || null; x.high = +v('ExHi') || null; if (!x.low && !x.high) throw new Error('Range: give a low and/or a high'); }
+        }
+        if (['ExPHi', 'ExPLo'].some(k => on(k + 'On') && v(k) === '')) throw new Error('Fill in the P&L amount you ticked (0 is allowed)');
+        if (on('ExPHiOn')) x.pnl_hi = +v('ExPHi');
+        if (on('ExPLoOn')) x.pnl_lo = +v('ExPLo');
+        if (x.pnl_hi != null && x.pnl_lo != null && x.pnl_hi <= x.pnl_lo) throw new Error('P&L target must be above the P&L stop');
+        if (on('ExKlOn')) { if (!(+v('ExKl') > 0)) throw new Error('Kill switch: give a % above 0'); x.kill_pct = +v('ExKl'); }
+        if (on('ExLsOn')) { const l = +v('ExLs'); if (!(l >= 5 && l <= 300)) throw new Error('Leg stop: give 5–300 %'); x.leg_sl = l; }
+        if (on('ExLkOn')) {
+            if (v('ExLkA') === '' || v('ExLkF') === '') throw new Error('Fill in both profit-lock %');
+            if (+v('ExLkF') >= +v('ExLkA')) throw new Error('Profit lock: the exit % must be below the % that arms it');
+            x.lock_pct_arm = +v('ExLkA'); x.lock_pct_floor = +v('ExLkF');
+        }
+        if (on('ExTlOn')) {
+            if (['ExTlA', 'ExTlL', 'ExTlS'].some(k => v(k) === '')) throw new Error('Fill in all three trailing-lock %');
+            if (+v('ExTlL') >= +v('ExTlA')) throw new Error('Trailing lock: the lock % must be below the % that arms it');
+            if (!(+v('ExTlS') > 0)) throw new Error('Trailing lock: the step must be above 0');
+            x.tl_arm = +v('ExTlA'); x.tl_lock = +v('ExTlL'); x.tl_step = +v('ExTlS');
+        }
+        if (x.kill_pct != null || x.lock_pct_arm != null || x.tl_arm != null) {
+            if (!CAP[p]) throw new Error('Wait for the Required margin to load — the % rules are measured on it');
+            x.cap = Math.round(CAP[p]);
+        }
+        return x;
+    }
+
+    // load a saved exit object back into the panel (₹ profit locks of older schedules shown as % of today's capital)
+    function set(p, x) {
+        x = x || {};
+        const chk = (k, b) => { $(p + k).checked = !!b; };
+        chk('ExAtOn', x.at); if (x.at) $(p + 'ExAt').value = x.at;
+        chk('ExRngOn', x.range); if (x.range) $(p + 'ExRng').value = x.range;
+        if (x.range === 'custom') { $(p + 'ExLo').value = x.low ?? ''; $(p + 'ExHi').value = x.high ?? ''; }
+        if (x.range === 'points') { $(p + 'ExDn').value = x.down ?? ''; $(p + 'ExUp').value = x.up ?? ''; }
+        chk('ExPHiOn', x.pnl_hi != null); if (x.pnl_hi != null) $(p + 'ExPHi').value = x.pnl_hi;
+        chk('ExPLoOn', x.pnl_lo != null); if (x.pnl_lo != null) $(p + 'ExPLo').value = x.pnl_lo;
+        chk('ExKlOn', x.kill_pct != null); if (x.kill_pct != null) $(p + 'ExKl').value = x.kill_pct;
+        const c = CAP[p], lp = x.lock_pct_arm != null ? [x.lock_pct_arm, x.lock_pct_floor] : x.lock_arm != null && c ? [x.lock_arm, x.lock_floor].map(v => +(v / c * 100).toFixed(2)) : null;
+        chk('ExLkOn', lp); if (lp) { $(p + 'ExLkA').value = lp[0]; $(p + 'ExLkF').value = lp[1]; }
+        chk('ExLsOn', x.leg_sl != null); if (x.leg_sl != null) $(p + 'ExLs').value = x.leg_sl;
+        chk('ExTlOn', x.tl_arm != null); if (x.tl_arm != null) { $(p + 'ExTlA').value = x.tl_arm; $(p + 'ExTlL').value = x.tl_lock; $(p + 'ExTlS').value = x.tl_step; }
+        ui(p);
+    }
+
+    // one-line text of an exit object (confirm boxes, lists)
+    function text(x, und = 'index') {
+        x = x || {};
+        const r = (v, d) => v == null ? d : v;
+        return [x.at && `at ${x.at}`,
+            x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${und} −${r(x.down, '—')} / +${r(x.up, '—')} pts` : `outside ${r(x.low, '—')}–${r(x.high, '—')}`),
+            x.kill_pct != null && `kill at P&L −${x.kill_pct}%`,
+            x.leg_sl != null && `leg stop +${x.leg_sl}%`,
+            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
+            x.lock_arm != null && `lock back to ₹${x.lock_floor} after ₹${x.lock_arm}`,
+            x.lock_pct_arm != null && `lock back to ${x.lock_pct_floor}% after ${x.lock_pct_arm}%`,
+            x.tl_arm != null && `trailing lock ${x.tl_lock}% from ${x.tl_arm}% +${x.tl_step}% steps`].filter(Boolean);
+    }
+
+    // capital for legs that are not in a strategy preview (basket / held positions): Kite margin for them, fresh
+    async function fetchCap(p, legs) {
+        setCap(p, null);
+        try {
+            const API = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : location.origin;
+            const r = await fetch(`${API}/api/schedules/capital`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify({ legs }) });
+            const d = await r.json(); if (!d.success) throw new Error(d.error);
+            setCap(p, d.required);
+        } catch (e) { if ($(p + 'ExCap')) $(p + 'ExCap').textContent = 'could not load (' + e.message + ')'; }
+    }
+
+    window.ExitRules = { html, wire, get, set, setCap, text, fetchCap, ui };
+})();

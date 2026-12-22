@@ -45,6 +45,7 @@
     async function run() {
         $('lbMsg').textContent = 'Fetching candles… first load of a long period can take ~20 s, then it is saved';
         $('lbOut').innerHTML = '';
+        S.an = null;     // a new underlying / expiry: the tiles show their own numbers until this analysis lands
         recent();
         try {
             const d = await call('lab/straddle', { index: S.index, expiry: $('lbExp').value, days: +$('lbRec').value });
@@ -111,6 +112,7 @@
     }
 
     function draw(d) {
+        S.an = d; setTimeout(syncToday, 0);
         const n = d.now, lot = d.lot, pts = d.series.map(r => r.t);
         const winner = d.best[0];
         const lastR = d.realised[d.realised.length - 1] || {};
@@ -152,6 +154,20 @@
         const w = $('lbSc').querySelector('.lb-wrap'); if (w) hover(w.id);
     }
 
+    // after Analyse, the 1-day and today tiles take the table's numbers (same minute data, same rolling ATM),
+    // so overnight + intraday on the tiles = the table's Overnight + Intraday = Total
+    function syncToday() {
+        const d = S.an, a = $('lbT1d'), b = $('lbTToday'); if (!d || !a || !b || !d.hourly || !d.hourly.length) return;
+        const day = d.hourly[d.hourly.length - 1].day, hs = d.hourly.filter(h => h.day === day);
+        const o = d.overnight.find(x => x.to.slice(0, 10) === day);
+        const intra = hs.reduce((t, h) => t + h.total, 0), open = hs[0].s1, now = hs[hs.length - 1].s2, lot = S.lot || 1;
+        const tag = '<span class="text-xs text-gray-500" title="from the minute data in the table below (rolling ATM)"> · as in the table</span>';
+        b.innerHTML = `<div class="lb-k">${b.dataset.live === '1' ? 'Today so far (open → now)' : 'Last session (open → close)'}${tag}</div><div class="lb-v">${sg(intra)}</div>
+            <div class="lb-s">${f1(open)} → ${f1(now)} · overnight ${o ? sg(o.total) : '—'} · ${rs(intra * lot)}/lot</div>`;
+        if (o) { const tot = o.total + intra, prev = o.s1;
+            a.innerHTML = `<div class="lb-k">Straddle change · 1 day${tag}</div><div class="lb-v">${sg(tot)}</div>
+                <div class="lb-s">${prev ? `${tot / prev * 100 > 0 ? '+' : ''}${(tot / prev * 100).toFixed(2)}% · ` : ''}${f1(prev)} → ${f1(now)} · ${rs(tot * lot)}/lot</div>`; }
+    }
     async function recent() {
         let el = $('lbRecOut');
         if (!el) { el = document.createElement('div'); el.id = 'lbRecOut'; $('lbOut').parentNode.insertBefore(el, $('lbOut')); }
@@ -160,14 +176,15 @@
             const d = await call('lab/recency', { index: S.index, expiry: $('lbExp').value, days: +$('lbRec').value });
             if (!d.success) throw new Error(d.error);
             S.lot = d.lot;
-            const c = (k, l) => { const x = d.chg[k]; return `<div class="sc-card"><div class="lb-k">${l}</div><div class="lb-v">${x ? sg(x.pts) : '—'}</div>
+            const c = (k, l) => { const x = d.chg[k]; return `<div class="sc-card"${k === '1d' ? ' id="lbT1d"' : ''}><div class="lb-k">${l}</div><div class="lb-v">${x ? sg(x.pts) : '—'}</div>
                 <div class="lb-s">${x ? `${x.pct > 0 ? '+' : ''}${x.pct}% · since ${x.from} · ${rs(x.pts * d.lot)}/lot` : 'not enough history for this expiry'}</div></div>`; };
                         const av = d.avg || {}, td = d.today || {};
             el.innerHTML = `<div class="lb-rec sc-mt">${c('1d', 'Straddle change · 1 day')}${c('1w', 'Straddle change · 1 week')}${c('2w', 'Straddle change · 2 weeks')}
                 <div class="sc-card"><div class="lb-k">Average decay / day · ${av.days} day(s)</div><div class="lb-v">${sg(av.total)}</div>
                     <div class="lb-s">overnight ${sg(av.overnight)} · intraday ${sg(av.intraday)} · ${rs((av.total || 0) * d.lot)}/lot</div></div>
-                <div class="sc-card"><div class="lb-k">${td.live ? 'Today so far (open → now)' : 'Last session (open → close)'}</div><div class="lb-v">${sg(td.chg)}</div>
+                <div class="sc-card" id="lbTToday" data-live="${td.live ? 1 : 0}"><div class="lb-k">${td.live ? 'Today so far (open → now)' : 'Last session (open → close)'}</div><div class="lb-v">${sg(td.chg)}</div>
                     <div class="lb-s"><span title="${td.note || 'open = day candle open'}">${f1(td.open)}</span> → ${f1(td.now)} · overnight ${sg(td.overnight)} · ${rs((td.chg || 0) * d.lot)}/lot</div></div></div>`;
+            syncToday();
         } catch (e) { el.innerHTML = `<div class="sc-card sc-mt text-xs text-red-400">Recency: ${e.message}</div>`; }
     }
     function dayChart(rows) {

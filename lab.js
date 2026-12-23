@@ -121,7 +121,7 @@
             <div class="sc-card"><div class="lb-k">ATM straddle (${n.atm})</div><div class="lb-v">${f2(n.straddle)}</div><div class="lb-s">${rs(n.straddle * lot)} / lot · CE ${f2(n.ce)} + PE ${f2(n.pe)}</div></div>
             <div class="sc-card"><div class="lb-k">Implied vol</div><div class="lb-v">${f2(n.iv)}%</div><div class="lb-s">realised today ${f2(lastR.rv)}%</div></div>
             <div class="sc-card"><div class="lb-k">Theta / day</div><div class="lb-v text-red-400">${f1(n.theta)} pts</div><div class="lb-s">${rs(n.theta * lot)} / lot</div></div>
-            <div class="sc-card"><div class="lb-k">Breakeven move / day</div><div class="lb-v">${f1(n.be_move)} pts</div><div class="lb-s">NIFTY must move this much a day to cover theta</div></div>
+            <div class="sc-card"><div class="lb-k">Breakeven move / day</div><div class="lb-v">${f1(n.be_move)} pts</div><div class="lb-s">${S.index} must move this much a day to cover theta</div></div>
             <div class="sc-card"><div class="lb-k">Implied vs actual</div><div class="lb-v">±${f1(n.imp_move)}</div><div class="lb-s">implied move/day · today's range ${f1(lastR.range)}</div></div>
             <div class="sc-card"><div class="lb-k">Overnight decay (avg)</div><div class="lb-v">${d.overnight.length ? sg(d.overnight.reduce((a, o) => a + o.total, 0) / d.overnight.length) : '—'}</div>
                 <div class="lb-s">${d.overnight.length ? `time ${f1(d.overnight.reduce((a, o) => a + o.time, 0) / d.overnight.length)} · IV ${f1(d.overnight.reduce((a, o) => a + o.iv, 0) / d.overnight.length)} pts over ${d.overnight.length} night(s)` : 'needs 2+ days'}</div></div>

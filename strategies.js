@@ -81,13 +81,13 @@
             legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         short_strangle: { uses: ['wing', 'hedge'], name: 'Short Strangle', dir: 'flat', cat: 'Premium selling', tag: 'hedged · a.k.a. iron condor', sub: 'Sell OTM CE + PE, buy hedges further out',
             legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
-        spread_pair: { uses: ['hedge'], name: 'Bull Put + Bear Call Spread', dir: 'flat', cat: 'Vertical spreads', tag: 'credit · capped loss · either side',
-            sub: 'Both credit spreads in one click: sell ATM call + put, buy a call above and a put below as hedges — profits if the market holds (same legs as a hedged Short Straddle / iron fly)',
-            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
-        bull_put: { uses: ['hedge'], name: 'Bull Put Spread', dir: 'up', cat: 'Vertical spreads', tag: 'credit · capped loss', sub: 'Sell ATM put, buy a lower put as hedge — profits if the market holds or rises',
-            legs: (a, p) => [['BUY', 'PE', a - p.hedge], ['SELL', 'PE', a]] },
-        bear_call: { uses: ['hedge'], name: 'Bear Call Spread', dir: 'down', cat: 'Vertical spreads', tag: 'credit · capped loss', sub: 'Sell ATM call, buy a higher call as hedge — profits if the market holds or falls',
-            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['SELL', 'CE', a]] },
+        spread_pair: { name: 'Bull Put + Bear Call Spread', dir: 'flat', cat: 'Vertical spreads', tag: 'credit · capped loss · 1:3 hedges',
+            sub: 'Both credit spreads in one click: sell ATM call + put, buy as hedges the OTM call and put priced at ~⅓ of the ATM premium (₹100 against ₹300) — profits if the market holds',
+            legs: a => [['BUY', 'CE', 'third'], ['BUY', 'PE', 'third'], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
+        bull_put: { name: 'Bull Put Spread', dir: 'up', cat: 'Vertical spreads', tag: 'credit · capped loss · 1:3 hedge', sub: 'Sell ATM put, buy as hedge the lower put priced at ~⅓ of its premium — profits if the market holds or rises',
+            legs: a => [['BUY', 'PE', 'third'], ['SELL', 'PE', a]] },
+        bear_call: { name: 'Bear Call Spread', dir: 'down', cat: 'Vertical spreads', tag: 'credit · capped loss · 1:3 hedge', sub: 'Sell ATM call, buy as hedge the higher call priced at ~⅓ of its premium — profits if the market holds or falls',
+            legs: a => [['BUY', 'CE', 'third'], ['SELL', 'CE', a]] },
         bull_call: { uses: ['hedge'], name: 'Bull Call Spread', dir: 'up', cat: 'Vertical spreads', tag: 'debit · capped both ways', sub: 'Buy ATM call, sell a higher call to cut the cost',
             legs: (a, p) => [['BUY', 'CE', a], ['SELL', 'CE', a + p.hedge]] },
         bear_put: { uses: ['hedge'], name: 'Bear Put Spread', dir: 'down', cat: 'Vertical spreads', tag: 'debit · capped both ways', sub: 'Buy ATM put, sell a lower put to cut the cost',
@@ -233,7 +233,7 @@
         const a = atm();
         if (!a) return '';
         return STRATS[k].legs(a, params(k)).map(([t, ty, k2, x, e]) => {
-            const what = ty === 'FUT' ? (e === 'next' ? 'FUT (next)' : e === 'near' ? 'FUT (curr)' : 'FUT') : `${k2 === 'half' ? '½-prem' : k2 === 'double' ? '2×-prem ITM' : k2} ${ty}${e === 'm' ? ' (M)' : e === 'n' ? ' (next)' : ''}`;
+            const what = ty === 'FUT' ? (e === 'next' ? 'FUT (next)' : e === 'near' ? 'FUT (curr)' : 'FUT') : `${k2 === 'half' ? '½-prem' : k2 === 'third' ? '⅓-prem' : k2 === 'double' ? '2×-prem ITM' : k2} ${ty}${e === 'm' ? ' (M)' : e === 'n' ? ' (next)' : ''}`;
             return `<span class="${t === 'BUY' ? 'st-b' : 'st-s'}">${(x || 1) > 1 ? x + '× ' : ''}${t === 'BUY' ? 'B' : 'S'} ${what}</span>`;
         }).join('');
     }
@@ -325,9 +325,9 @@
                     out.push({ txn, symbol: f.symbol, token: f.token, strike: null, lots, ltp: f.ltp }); continue;
                 }
                 const ch = e === 'm' ? chM : e === 'n' ? chN : chW;
-                if (k === 'half' || k === 'double') {
+                if (k === 'half' || k === 'third' || k === 'double') {
                     // ratio leg: half = OTM strike at ~½ the ATM premium · double = ITM strike at ~2× the ATM premium
-                    const atmLeg = pick(ch, a, ty), so = (ty === 'CE') === (k === 'half'), fct = k === 'half' ? 0.5 : 2;
+                    const atmLeg = pick(ch, a, ty), so = (ty === 'CE') === (k !== 'double'), fct = k === 'half' ? 0.5 : k === 'third' ? 1 / 3 : 2;
                     const otm = ch.strikes.filter(s => (so ? s > a : s < a) && ch.symbols[`${s}${ty}`])
                         .sort((x, y) => Math.abs(x - a) - Math.abs(y - a)).slice(0, 40);
                     const q = await post('quote', { symbols: [atmLeg.symbol, ...otm.map(s => ch.symbols[`${s}${ty}`])] });
@@ -335,7 +335,7 @@
                     if (!atmPx) throw new Error('no ATM price');
                     const best = otm.map(s => ({ s, px: (q.legs[ch.symbols[`${s}${ty}`]] || {}).ltp }))
                         .filter(o => o.px > 0).reduce((b, o) => !b || Math.abs(o.px - atmPx * fct) < Math.abs(b.px - atmPx * fct) ? o : b, null);
-                    if (!best) throw new Error(`no ${k === 'half' ? 'OTM' : 'ITM'} prices`);
+                    if (!best) throw new Error(`no ${k === 'double' ? 'ITM' : 'OTM'} prices`);
                     out.push({ txn, ...pick(ch, best.s, ty), lots: lots * (mult || 1), ltp: best.px });
                     continue;
                 }

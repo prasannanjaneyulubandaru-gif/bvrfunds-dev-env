@@ -2,7 +2,7 @@
 // against its last 20 sessions (range compared with what is normal by this time of day) and what the ATM straddle
 // prices in per day. 🟢 calm · 🟡 slightly volatile · 🔴 volatile. Refreshes every minute while the tab is open.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
     const $ = id => document.getElementById(id);
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const P = { box: null, timer: null, data: null, filter: 'all', sort: 'signal' };

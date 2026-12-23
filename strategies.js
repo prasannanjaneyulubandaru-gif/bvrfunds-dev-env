@@ -2,7 +2,7 @@
 // basket (buys/hedges first — lower margin) for the index / expiry / lots chosen
 // at the top of the page. Nothing is placed until you press Deploy All.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
     const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
     const IDX_TOKEN = { NIFTY: 256265, BANKNIFTY: 260105, SENSEX: 265 };
     const DEF = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 800, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 1500, in: 100, out: 300 } };

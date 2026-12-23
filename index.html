@@ -15,7 +15,7 @@
     <script>window.segOf = s => /^(SENSEX|BANKEX)/.test(String(s || '')) ? 'BFO' : 'NFO';   // SENSEX F&O is on BFO</script>
     <script>
     // NIFTY 50 F&O stocks (liquidity order, lot, strike gap) — fetched once, shared by every page
-    window.bvrStocks = () => window._bvrStk || (window._bvrStk = fetch((['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top') + '/api/trading/stock-list',
+    window.bvrStocks = () => window._bvrStk || (window._bvrStk = fetch((['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : location.origin) + '/api/trading/stock-list',
         { headers: { 'X-User-ID': sessionStorage.getItem('user_id') } }).then(r => r.json()).then(d => d.success ? d.stocks : []).catch(() => { window._bvrStk = null; return []; }));
     // Stocks ▾ dropdown after an index button group: picking a stock clears the buttons, a button clears the dropdown
     window.bvrStockSel = (segId, onPick) => {
@@ -1322,10 +1322,27 @@
             </details>
             <div class="text-center mb-8">
                 <h1 class="logo-text text-4xl mb-2">BVR Funds</h1>
-                <p class="text-gray-600">Kite Connect Trading Platform</p>
+                <p class="text-gray-600">Kite · Angel One Trading Platform</p>
             </div>
             <div class="bg-white rounded-2xl shadow-lg border-2 border-gray-100 p-8">
-                <h2 class="text-2xl font-bold text-gray-900 mb-6">Login to Continue</h2>
+                <h2 class="text-2xl font-bold text-gray-900 mb-4">Login to Continue</h2>
+                <div class="grid grid-cols-2 gap-2 mb-6" id="brokerPick">
+                    <button type="button" data-broker="kite" class="py-2 rounded-lg text-sm font-semibold border-2" style="border-color:var(--primary);color:#fff;background:var(--primary)">Kite (Zerodha)</button>
+                    <button type="button" data-broker="angel" class="py-2 rounded-lg text-sm font-semibold border-2" style="border-color:var(--primary);color:var(--primary)">Angel One</button>
+                </div>
+                <form id="angelForm" class="space-y-5 hidden" autocomplete="off">
+                    <div><label class="block text-sm font-semibold text-gray-700 mb-2">SmartAPI key</label>
+                        <input type="text" id="agKey" placeholder="From smartapi.angelone.in → My apps" class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/></div>
+                    <div><label class="block text-sm font-semibold text-gray-700 mb-2">Client code</label>
+                        <input type="text" id="agClient" placeholder="e.g. A123456" class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/></div>
+                    <div><label class="block text-sm font-semibold text-gray-700 mb-2">PIN</label>
+                        <input type="password" id="agPin" autocomplete="current-password" placeholder="Your Angel One login PIN" class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/></div>
+                    <div><label class="block text-sm font-semibold text-gray-700 mb-2">TOTP</label>
+                        <input type="text" id="agTotp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code from your authenticator" class="input-focus w-full px-4 py-3 border-2 border-gray-200 rounded-lg text-gray-900"/></div>
+                    <button type="submit" class="btn-primary w-full text-white font-semibold py-3 rounded-lg">Login with Angel One</button>
+                    <p class="text-xs text-gray-500">The PIN and code are sent once to open the session and are not saved. The session ends at midnight.</p>
+                </form>
+                <div id="angelPanel" class="hidden space-y-3"></div>
                 <form id="loginForm" class="space-y-5">
                     <div>
                         <label class="block text-sm font-semibold text-gray-700 mb-2">API Key</label>
@@ -1354,6 +1371,7 @@
         </div>
     </div>
 
+    <script src="angel_login.js?v=20261223m"></script>
     <!-- TOKEN PROCESSING PAGE -->
     <div id="tokenPage" class="hidden min-h-screen flex items-center justify-center bg-gray-50">
         <div class="w-full max-w-md p-8">
@@ -1880,27 +1898,27 @@
     </div>
 
     <!-- JavaScript Modules — load order matters -->
-    <script src="depth.js?v=20261211s"></script>
-    <script src="basket_manager.js?v=20261211s"></script>
-    <script src="emergency_actions.js?v=20261201q"></script>
-    <script src="login.js?v=20261201q"></script>
-    <script src="server_controls.js?v=20261201q"></script>
-    <script src="exit_rules.js?v=20261223a"></script>
-    <script src="manage_positions.js?v=20261223a"></script>
-    <script src="logout_handler.js?v=20261201q"></script>
-    <script src="dashboard.js?v=20261209a"></script>
-    <script src="ticker.js?v=20261211s"></script>
-    <script src="lock.js?v=20261201q"></script>
-    <script src="insights.js?v=20261209a"></script>
-    <script src="simulate.js?v=20261216d"></script>
-    <script src="schedules.js?v=20261223e"></script>
-    <script src="lab.js?v=20261222b"></script>
-    <script src="pulse.js?v=20261220d"></script>
-    <script src="backtest.js?v=20261219f"></script>
-    <script src="strategies.js?v=20261223b"></script>
-    <script src="engine_deploy.js?v=20261210b"></script>
-    <script src="rules_deploy.js?v=20261219c"></script>
-    <script src="trading_page.js?v=20261217a"></script>  <!-- ★ NEW -->
+    <script src="depth.js?v=20261223m"></script>
+    <script src="basket_manager.js?v=20261223m"></script>
+    <script src="emergency_actions.js?v=20261223m"></script>
+    <script src="login.js?v=20261223m"></script>
+    <script src="server_controls.js?v=20261223m"></script>
+    <script src="exit_rules.js?v=20261223m"></script>
+    <script src="manage_positions.js?v=20261223m"></script>
+    <script src="logout_handler.js?v=20261223m"></script>
+    <script src="dashboard.js?v=20261223m"></script>
+    <script src="ticker.js?v=20261223m"></script>
+    <script src="lock.js?v=20261223m"></script>
+    <script src="insights.js?v=20261223m"></script>
+    <script src="simulate.js?v=20261223m"></script>
+    <script src="schedules.js?v=20261223m"></script>
+    <script src="lab.js?v=20261223m"></script>
+    <script src="pulse.js?v=20261223m"></script>
+    <script src="backtest.js?v=20261223m"></script>
+    <script src="strategies.js?v=20261223m"></script>
+    <script src="engine_deploy.js?v=20261223m"></script>
+    <script src="rules_deploy.js?v=20261223m"></script>
+    <script src="trading_page.js?v=20261223m"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────
@@ -2204,7 +2222,7 @@
     // Alt+1…5 (Option+1…5 on Mac) jumps to a page; Alt+←/→ steps through them; Alt+M opens the menu.
     // e.code is used so Mac's Option characters (¡ ™ £ …) don't get in the way.
     (function () {
-        const order = () => [...document.querySelectorAll('#sidebar .menu-item[data-page]')];
+        const order = () => [...document.querySelectorAll('#sidebar .menu-item[data-page]')].filter(m => m.style.display !== 'none');   // hidden pages (Angel One) are skipped
         const go = el => { if (el) el.click(); };
         document.addEventListener('keydown', e => {
             if (!e.altKey || e.ctrlKey || e.metaKey) return;

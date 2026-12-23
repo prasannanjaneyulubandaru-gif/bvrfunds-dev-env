@@ -1,7 +1,7 @@
 // Header index ticker (NIFTY 50 / NIFTY BANK) with day change, green/red like Kite.
 // Also adds the change to the spot chip on the Option Chain page. Read-only.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
     const LABEL = { NIFTY: 'NIFTY 50', BANKNIFTY: 'NIFTY BANK', SENSEX: 'SENSEX' };
     window.IDX = window.IDX || {};
     const f2 = v => Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

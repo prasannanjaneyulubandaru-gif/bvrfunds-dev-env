@@ -2,7 +2,7 @@
 const CONFIG = {
     backendUrl: window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
         ? 'http://localhost:5050'
-        : 'https://bvrfunds.top'
+        : location.origin
 };
 
 // State management
@@ -204,7 +204,7 @@ function checkAuthStatus() {
                     state.userId = userId;
                     loadProfile();
                     showView('app');
-                    showPage('insights');
+                    showPage(sessionStorage.getItem('broker') === 'angel' ? 'dashboard' : 'insights');
                 } else {
                     console.log('Session invalid on backend - showing login');
                     sessionStorage.clear();
@@ -220,7 +220,7 @@ function checkAuthStatus() {
                             state.userId = userId;
                             loadProfile();
                             showView('app');
-                            showPage('insights');
+                            showPage(sessionStorage.getItem('broker') === 'angel' ? 'dashboard' : 'insights');
                         } else {
                             console.log('Session invalid after retry — clearing');
                             sessionStorage.clear();
@@ -307,7 +307,7 @@ async function completeLogin(requestToken) {
             await loadProfile();
             window.history.replaceState({}, document.title, window.location.pathname);
             showView('app');
-            showPage('insights');
+            showPage(sessionStorage.getItem('broker') === 'angel' ? 'dashboard' : 'insights');
         } else {
             throw new Error(data.error || 'Failed to generate session');
         }

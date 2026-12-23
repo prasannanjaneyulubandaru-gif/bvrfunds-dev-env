@@ -2,7 +2,7 @@
 // The backend switches only this one token to the feed's full mode while the
 // window is open and back to LTP mode when it closes. Read-only, places no orders.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
     const MD = { timer: null, cur: null, box: null };
     const uid = () => sessionStorage.getItem('user_id');
     const n2 = v => v == null || v === '' ? '—' : Number(v).toFixed(2);

@@ -1,7 +1,7 @@
 // Option Lab → Backtest: deploy a strategy at a past moment (expiry + date + time), then replay it
 // minute by minute with steps of 1 / 5 / 10 / 15 / 60 minutes. Never places orders.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
     const $ = id => document.getElementById(id);
     const call = (path, body) => fetch(`${API}/api/${path}`, { method: body ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());

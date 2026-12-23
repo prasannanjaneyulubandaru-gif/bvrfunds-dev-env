@@ -2,7 +2,7 @@
 // The server watches MTM every second and runs Exit All if MTM falls to the exit level.
 const LOCK_CONFIG = {
     backendUrl: window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        ? 'http://localhost:5050' : 'https://bvrfunds.top'
+        ? 'http://localhost:5050' : location.origin
 };
 const lockState = { timer: null, last: null };
 const _lk$ = n => `${n < 0 ? '-' : ''}₹${Math.abs(Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;

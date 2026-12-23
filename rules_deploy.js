@@ -1,7 +1,7 @@
 // 🎯 Deploy with rules — places the basket now, exactly as it is, and watches it with optional exit rules:
 // the shared Exit panel (exit_rules.js): time, index range, P&L ≥ / ≤, kill switch, profit lock, trailing lock.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : 'https://bvrfunds.top';
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
     const $ = id => document.getElementById(id);
     let busy = false, done = false;
     window.rdOpen = function () {

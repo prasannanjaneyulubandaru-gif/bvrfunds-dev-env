@@ -1,7 +1,7 @@
 // Insights page — key events + India VIX (hourly) and price action (every 30 min / on demand)
 const INSIGHTS_CONFIG = {
     backendUrl: window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        ? 'http://localhost:5050' : 'https://bvrfunds.top'
+        ? 'http://localhost:5050' : location.origin
 };
 const insightsState = { timer: null, tab: 'today', last: null };
 

@@ -385,7 +385,7 @@
         else if (kind === 'move') body.trigger = { kind, pct: +$('scMovePct').value, pull: +$('scMovePull').value, dir: $('scMoveDir').value, until: $('scMoveUntil').value };
         else if ($('scOp').value === 'between') body.trigger = { kind, op: 'between', low: +$('scLevel').value, high: +$('scHigh').value };
         else body.trigger = { kind, op: $('scOp').value, level: +$('scLevel').value };
-        body.repeat = !now && ['time', 'recover', 'move'].includes(kind) ? repGet('sc') : null;
+        body.repeat = !now && ['time', 'reversal', 'move'].includes(kind) ? repGet('sc') : null;
         try { body.exit = ExitRules.get('sc'); } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; return; }
         body.trail = { on: false };
         const t = body.trigger;

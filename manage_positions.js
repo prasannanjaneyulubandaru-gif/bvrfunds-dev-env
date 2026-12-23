@@ -350,10 +350,12 @@ function displayPositions(positions) {
 
 function _updateLivePnl() {
     const totals = { CE: 0, PE: 0, FUT: 0, STK: 0 };
-    let total = 0;
+    let total = 0, openTotal = 0;
+    const onlyOpen = !!document.getElementById('positionsList')?.classList.contains('pos-only-open');
     positionsState.positions.forEach((p, idx) => {
         const v = _livePnl(p);
-        totals[_posGroup(p)] += v;
+        if (!_isClosed(p)) openTotal += v;
+        if (!onlyOpen || !_isClosed(p)) totals[_posGroup(p)] += v;   // "Only open": group totals = open legs only
         total += v;
         _setPnl(document.getElementById(`pospnl-${idx}`), v);
         const ltp = positionsState.livePrices[p.instrument_token];
@@ -362,6 +364,9 @@ function _updateLivePnl() {
     });
     Object.keys(totals).forEach(k => _setPnl(document.getElementById(`grppnl-${k}`), totals[k]));
     _setPnl(document.getElementById('posTotalPnl'), total);
+    const ow = document.getElementById('posOpenWrap');
+    if (ow) ow.style.display = onlyOpen ? '' : 'none';
+    if (onlyOpen) _setPnl(document.getElementById('posOpenPnl'), openTotal);
 }
 
 async function _subscribePositionTokens(force = false) {
@@ -1556,6 +1561,7 @@ window._exOpen = _exOpen; window._exGo = _exGo;
 function posOnlyOpen(on) {
     try { localStorage.setItem('bvr_pos_only_open', on ? '1' : ''); } catch (e) { /* */ }
     const l = document.getElementById('positionsList'); if (l) l.classList.toggle('pos-only-open', !!on);
+    try { if (positionsState.positions.length) _updateLivePnl(); } catch (e) { /* */ }
 }
 window.posOnlyOpen = posOnlyOpen;
 (function () { let on = false; try { on = !!localStorage.getItem('bvr_pos_only_open'); } catch (e) { /* */ }

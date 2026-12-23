@@ -67,7 +67,7 @@
         <div class="scStratBox">
           <div class="sc-card sc-mt">
             <div class="sc-sec0">Entry</div>
-            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Opposing candles'], ['move', 'Move from close']], 'time')}</div>
+            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Opposing candles']], 'time')}</div>
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
                 <span>Watches <span class="scIdxName">NIFTY</span></span><select id="scRevTf"><option value="30" selected>30-min</option><option value="60">60-min</option></select>
                 <span>candles from 09:15 (closed candles only) · enters when a candle closes in the opposite colour and takes back</span>
@@ -75,13 +75,6 @@
                 <input id="scRevUntil" type="time" min="10:15" max="15:20" value="14:00"><span>then</span>
                 <select id="scRevEnd"><option value="skip">skip the day</option><option value="deploy">deploy anyway</option></select>
                 <span class="text-xs text-gray-500">Telegram heads-up 5 min before a candle that is on course closes · one entry a day</span></div>
-            <div class="sc-row hidden" id="scMoveRow"><span class="sc-badge sc-b-x">volatile</span>
-                <span>From 09:00 (pre-open included), arms when <span class="scIdxName">NIFTY</span> is</span>
-                <input id="scMovePct" type="number" min="0.1" max="5" step="0.05" value="0.75" style="width:70px"><span>% from the previous close</span>
-                <select id="scMoveDir"><option value="both">either way</option><option value="up">up only</option><option value="down">down only</option></select>
-                <span>then enters on a</span><input id="scMovePull" type="number" min="0" max="2" step="0.05" value="0.1" style="width:64px"><span>% pull-back from the day's high / low · until</span>
-                <input id="scMoveUntil" type="time" min="09:20" max="15:20" value="15:00">
-                <span class="text-xs text-gray-500">orders go out from 09:15 · one entry a day</span></div>
             <div class="sc-row" id="scTimeRow"><label>Time</label><input id="scAt" type="time" min="09:15" max="15:29" step="1" value="09:20"><span class="text-xs text-gray-500">seconds allowed, e.g. 09:15:30</span></div>
             <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="scRep" onchange="repUi('sc')"> 🔁 Repeat on</label>
                 <span id="scRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="scDay" value="${i}" checked> ${d}</label>`).join('')}
@@ -137,8 +130,8 @@
         segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
             $('scRevRow').classList.toggle('hidden', v !== 'reversal');
-            const w = ['reversal', 'move'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
-            $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); $('scMoveRow').classList.toggle('hidden', v !== 'move'); });
+            const w = ['reversal'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
+            $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
         ExitRules.wire('sc');
         $('prIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('prIdx').children].forEach(x => x.classList.toggle('on', x === b)); PR_UND = b.dataset.v; prDraw(); };
@@ -178,11 +171,10 @@
         const e = [...d.events].reverse().find(v => /🏁/.test(v.msg));
         return { date, at, d, why: e ? e.msg.replace(/^🏁\s*/, '').replace(/ · P&L.*$/, '') : (x.at ? `time ${x.at}` : 'day end (15:29)') };
     }
-    // the Entry card's watch trigger (range recovery / move from close) decides the entry minute in backtests too
+    // the Entry card's watch trigger (opposing candles) decides the entry minute in backtests too
     function sbTrig() {
         const k = segVal('scTrig');
         if (k === 'reversal') return { kind: k, tf: +$('scRevTf').value, cover: +$('scRevCover').value, until: $('scRevUntil').value, at_end: $('scRevEnd').value };
-        if (k === 'move') return { kind: k, pct: +$('scMovePct').value, pull: +$('scMovePull').value, dir: $('scMoveDir').value, until: $('scMoveUntil').value };
         return null;
     }
     const SB = { on: false, stop: false };
@@ -384,14 +376,13 @@
         if (now) body.trigger = { kind, at: 'now' };
         else if (kind === 'time') body.trigger = { kind, at: $('scAt').value };
         else if (kind === 'reversal') body.trigger = { kind, tf: +$('scRevTf').value, cover: +$('scRevCover').value, until: $('scRevUntil').value, at_end: $('scRevEnd').value };
-        else if (kind === 'move') body.trigger = { kind, pct: +$('scMovePct').value, pull: +$('scMovePull').value, dir: $('scMoveDir').value, until: $('scMoveUntil').value };
         else if ($('scOp').value === 'between') body.trigger = { kind, op: 'between', low: +$('scLevel').value, high: +$('scHigh').value };
         else body.trigger = { kind, op: $('scOp').value, level: +$('scLevel').value };
-        body.repeat = !now && ['time', 'reversal', 'move'].includes(kind) ? repGet('sc') : null;
+        body.repeat = !now && ['time', 'reversal'].includes(kind) ? repGet('sc') : null;
         try { body.exit = ExitRules.get('sc'); } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; return; }
         body.trail = { on: false };
         const t = body.trigger;
-        const when = now ? 'NOW' : (body.repeat ? (['reversal', 'move'].includes(t.kind) ? `every ${body.repeat.days.length === 5 ? 'weekday' : body.repeat.days.map(d => DN[d]).join(', ')}, ` : repTxt(body.repeat) + ' ') : '') + (['reversal', 'move'].includes(t.kind) ? trigTxt(t, S.index) : '') || (t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
+        const when = now ? 'NOW' : (body.repeat ? (['reversal'].includes(t.kind) ? `every ${body.repeat.days.length === 5 ? 'weekday' : body.repeat.days.map(d => DN[d]).join(', ')}, ` : repTxt(body.repeat) + ' ') : '') + (['reversal'].includes(t.kind) ? trigTxt(t, S.index) : '') || (t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
             : `when ${S.index} is ${t.op === 'gte' ? 'at or above' : 'at or below'} ${t.level}`);
         body.paper = segVal('scPaper') === 'paper';
         if (body.paper) body.trail = { on: false };
@@ -516,7 +507,7 @@
         const sel = window.getSelection && window.getSelection();      // don't redraw while you are selecting text in the list
         if (sel && !sel.isCollapsed && sel.anchorNode && el.contains(sel.anchorNode)) return;
         if (!items || !items.length) { el.innerHTML = 'None yet.'; return; }
-        const trig = t => ['reversal', 'move'].includes(t.kind) ? '🎯 ' + trigTxt(t) : t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
+        const trig = t => ['reversal'].includes(t.kind) ? '🎯 ' + trigTxt(t) : t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
         const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
             x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`, x.range === 'points' && `entry −${x.down ?? '—'} / +${x.up ?? '—'} pts`,
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
@@ -557,7 +548,7 @@
                 ${['pending', 'open', 'repeat'].includes(s.status) ? `${s.result && s.result.atm == null && (s.result.filled || []).length ? '' : `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button>`}<button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</span></div>
             <div class="sc-item-r">${(s.harvest || {}).on ? '' : `<span class="sc-badge ${s.paper ? 'sc-b-c' : 'sc-b-x'}">${s.paper ? '📝 PAPER' : '⚡ LIVE'}</span> `}${s.result && s.result.atm == null && (s.result.filled || []).length && !s.repeat
-                ? `👀 Watches ${dayTxt(s.day)} ${(s.day === new Date().toISOString().slice(0, 10) && s.trigger.at > '09:15') ? 'from ' + s.trigger.at.slice(0, 5) : 'from 09:15'} to 15:30 (that day only)` : `Entry ${s.repeat && !['reversal', 'move'].includes((s.trigger || {}).kind) ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)}`} → Exit ${exitTxt(s.exit, s.result)} · Trail ${s.trail && s.trail.on ? `${s.trail.trail_points} pts${s.trail.hedges ? ' +hedges' : ''}` : 'off'}
+                ? `👀 Watches ${dayTxt(s.day)} ${(s.day === new Date().toISOString().slice(0, 10) && s.trigger.at > '09:15') ? 'from ' + s.trigger.at.slice(0, 5) : 'from 09:15'} to 15:30 (that day only)` : `Entry ${s.repeat && !['reversal'].includes((s.trigger || {}).kind) ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)}`} → Exit ${exitTxt(s.exit, s.result)} · Trail ${s.trail && s.trail.on ? `${s.trail.trail_points} pts${s.trail.hedges ? ' +hedges' : ''}` : 'off'}
                 ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
                 s.result.atm == null ? `Watching from ${s.index} ${(+s.result.spot).toFixed(1)} · ` + (s.result.filled || []).map(l => `${l.side === 'BUY' ? 'L' : 'S'} ${l.qty} ${esc(l.symbol)} @ ${l.avg}`).join(' · ') :
@@ -694,7 +685,6 @@
             clickSeg('scTrig', t.kind);
             if (t.kind === 'time') $('scAt').value = t.at;
             else if (t.kind === 'reversal') { $('scRevTf').value = t.tf; $('scRevCover').value = t.cover; $('scRevUntil').value = t.until; $('scRevEnd').value = t.at_end; }
-            else if (t.kind === 'move') { $('scMovePct').value = t.pct; $('scMovePull').value = t.pull; $('scMoveDir').value = t.dir || 'both'; $('scMoveUntil').value = t.until; }
             else { $('scOp').value = t.op; $('scOp').onchange(); $('scLevel').value = t.op === 'between' ? t.low : t.level; if (t.op === 'between') $('scHigh').value = t.high; }
             repSet('sc', s.repeat, t.at);
             const x = s.exit || {};
@@ -851,9 +841,7 @@
     };
     function trigTxt(t, idx) {
         const n = idx ? idx + ' ' : '';
-        return t.kind === 'reversal'
-            ? `when a ${t.tf}-min ${n}candle closes opposite and takes back ${t.cover}% of the one before (until ${t.until}, then ${t.at_end === 'deploy' ? 'deploy anyway' : 'skip'})`
-            : `when ${n}moves ${t.pct}% from prev close (${t.dir === 'up' ? 'up' : t.dir === 'down' ? 'down' : 'either way'}) then pulls back ${t.pull}% (until ${t.until})`;
+        return `when a ${t.tf}-min ${n}candle closes opposite and takes back ${t.cover}% of the one before (until ${t.until}, then ${t.at_end === 'deploy' ? 'deploy anyway' : 'skip'})`;
     }
     window.scFireNow = async id => {
         const s = (S.items || []).find(x => x.id === id);

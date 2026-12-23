@@ -81,6 +81,9 @@
             legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         short_strangle: { uses: ['wing', 'hedge'], name: 'Short Strangle', dir: 'flat', cat: 'Premium selling', tag: 'hedged · a.k.a. iron condor', sub: 'Sell OTM CE + PE, buy hedges further out',
             legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
+        spread_pair: { uses: ['hedge'], name: 'Bull Put + Bear Call Spread', dir: 'flat', cat: 'Vertical spreads', tag: 'credit · capped loss · either side',
+            sub: 'Both credit spreads in one click: sell ATM call + put, buy a call above and a put below as hedges — profits if the market holds (same legs as a hedged Short Straddle / iron fly)',
+            legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         bull_put: { uses: ['hedge'], name: 'Bull Put Spread', dir: 'up', cat: 'Vertical spreads', tag: 'credit · capped loss', sub: 'Sell ATM put, buy a lower put as hedge — profits if the market holds or rises',
             legs: (a, p) => [['BUY', 'PE', a - p.hedge], ['SELL', 'PE', a]] },
         bear_call: { uses: ['hedge'], name: 'Bear Call Spread', dir: 'down', cat: 'Vertical spreads', tag: 'credit · capped loss', sub: 'Sell ATM call, buy a higher call as hedge — profits if the market holds or falls',
@@ -118,7 +121,7 @@
     };
     // What the panel shows (kept in this browser until you change it)
     const PANEL_KEY = 'bvr_strat_panel';
-    const DEFAULT_PANEL = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder', 'call_rocket', 'put_rocket', 'rocket_pair', 'call_rocket_itm', 'put_rocket_itm', 'rocket_pair_itm', 'straddle_calendar', 'bull_collar', 'bear_collar', 'bull_shield', 'bear_shield',
+    const DEFAULT_PANEL = ['spread_pair', 'ladder_pair', 'bear_put_ladder', 'bull_call_ladder', 'call_rocket', 'put_rocket', 'rocket_pair', 'call_rocket_itm', 'put_rocket_itm', 'rocket_pair_itm', 'straddle_calendar', 'bull_collar', 'bear_collar', 'bull_shield', 'bear_shield',
         'short_straddle', 'short_strangle', 'bull_put', 'bear_call'];
     function panel() {
         try { const v = JSON.parse(localStorage.getItem(PANEL_KEY));
@@ -136,6 +139,10 @@
                     const R = ['call_rocket', 'put_rocket', 'rocket_pair', 'call_rocket_itm', 'put_rocket_itm', 'rocket_pair_itm'], rest = v.filter(k => !R.includes(k));
                     const at = Math.max(...['ladder_pair', 'bear_put_ladder', 'bull_call_ladder'].map(k => rest.indexOf(k))) + 1;
                     const nv = rest.slice(0, at).concat(R, rest.slice(at));
+                    localStorage.setItem(PANEL_KEY, JSON.stringify(nv)); savePref('strat_panel', nv); return nv.filter(k => STRATS[k]);
+                }
+                if (!v.includes('spread_pair') && v.includes('bull_put') && v.includes('bear_call')) {    // the two credit spreads become one card, at the top
+                    const nv = ['spread_pair'].concat(v.filter(k => !['spread_pair', 'bull_put', 'bear_call'].includes(k)));
                     localStorage.setItem(PANEL_KEY, JSON.stringify(nv)); savePref('strat_panel', nv); return nv.filter(k => STRATS[k]);
                 }
                 if (!localStorage.getItem('bvr_ladders_pinned')) {      // one time: put the new options-only ladders on the panel

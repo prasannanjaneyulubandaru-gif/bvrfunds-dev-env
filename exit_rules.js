@@ -25,12 +25,12 @@
                 <span class="text-xs text-gray-500">only that leg closes (its hedge stays) · the rest keep every other rule</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExPHiOn"> If P&amp;L is at or above ₹</label><input id="${p}ExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
                 <label class="sc-chk"><input type="checkbox" id="${p}ExPLoOn"> at or below ₹</label><input id="${p}ExPLo" type="number" step="100" value="-1000" style="width:100px" disabled></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
-                <label>exit if it falls back to</label><input id="${p}ExLkF" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="1" style="width:80px" disabled><span>%</span>
+                <label>exit if it falls back to</label><input id="${p}ExLkF" type="number" step="0.25" value="0.5" style="width:80px" disabled><span>%</span>
                 <span id="${p}ExLkRs" class="text-xs text-gray-500"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExTlOn"> Trailing lock: once P&amp;L reaches</label><input id="${p}ExTlA" type="number" step="0.25" min="0" value="2" style="width:80px" disabled><span>%</span>
-                <label>lock</label><input id="${p}ExTlL" type="number" step="0.25" value="1" style="width:80px" disabled><span>%</span>
-                <label>· every further</label><input id="${p}ExTlS" type="number" step="0.25" min="0.05" value="0.5" style="width:80px" disabled><span>% raises the lock by that much</span>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExTlOn"> Trailing lock: once P&amp;L reaches</label><input id="${p}ExTlA" type="number" step="0.25" min="0" value="1" style="width:80px" disabled><span>%</span>
+                <label>lock</label><input id="${p}ExTlL" type="number" step="0.25" value="0.5" style="width:80px" disabled><span>%</span>
+                <label>· every further</label><input id="${p}ExTlS" type="number" step="0.25" min="0.05" value="0.25" style="width:80px" disabled><span>% raises the lock by that much</span>
                 <span id="${p}ExTlRs" class="text-xs text-gray-500"></span></div>
             <div class="text-xs text-gray-500">P&amp;L = total of ${o.from === 'now' ? 'these positions from your averages' : 'the legs it filled'} · % = of capital, the margin <b>Required</b> for these legs (<span id="${p}ExCap">—</span>)</div>`;
     }

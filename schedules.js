@@ -69,7 +69,7 @@
             <div class="sc-sec0">Entry</div>
             <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Opposing candles'], ['move', 'Move from close']], 'time')}</div>
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
-                <span>Watches <span class="scIdxName">NIFTY</span></span><select id="scRevTf"><option value="60">60-min</option><option value="30">30-min</option></select>
+                <span>Watches <span class="scIdxName">NIFTY</span></span><select id="scRevTf"><option value="30" selected>30-min</option><option value="60">60-min</option></select>
                 <span>candles from 09:15 (closed candles only) · enters when a candle closes in the opposite colour and takes back</span>
                 <input id="scRevCover" type="number" min="10" max="200" step="5" value="70" style="width:64px"><span>% of the previous candle · watch until</span>
                 <input id="scRevUntil" type="time" min="10:15" max="15:20" value="14:00"><span>then</span>
@@ -136,7 +136,9 @@
         $('scStrat').onclick = picker;
         segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
-            $('scRevRow').classList.toggle('hidden', v !== 'reversal'); $('scMoveRow').classList.toggle('hidden', v !== 'move'); });
+            $('scRevRow').classList.toggle('hidden', v !== 'reversal');
+            const w = ['reversal', 'move'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
+            $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); $('scMoveRow').classList.toggle('hidden', v !== 'move'); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
         ExitRules.wire('sc');
         $('prIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('prIdx').children].forEach(x => x.classList.toggle('on', x === b)); PR_UND = b.dataset.v; prDraw(); };

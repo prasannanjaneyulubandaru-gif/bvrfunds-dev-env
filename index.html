@@ -1941,6 +1941,15 @@
         html.ik .text-gray-400, html.ik .text-gray-500 { color: #BFCBE3 !important; }
         html.ik .sc-tab.on, html.ik .sc-seg button.on { background: #E3262F; color: #fff; border-color: #E3262F; }
         html.ik #prOut .hv-card.hv-done { opacity: 1; }
+            /* segmented toggles: visible dividers between options */
+        [data-theme="krishna"] .sc-seg { border-color: #C3CEE2; background: #fff; }
+        [data-theme="krishna"] .sc-seg button + button { border-left: 1px solid #C3CEE2; }
+        [data-theme="krishna"] .sc-seg button:not(.on):hover { background: #EEF3FC; color: #1B3F8B; }
+        [data-theme="krishna"] .sc-seg button.on { background: #1B3F8B; color: #fff; }
+        [data-theme="ironman"] .sc-seg { border-color: #E2C2C4; background: #fff; }
+        [data-theme="ironman"] .sc-seg button + button { border-left: 1px solid #E2C2C4; }
+        [data-theme="ironman"] .sc-seg button:not(.on):hover { background: #FDF3F3; color: #B3121A; }
+        [data-theme="ironman"] .sc-seg button.on { background: #B3121A; color: #fff; }
     </style>
 </head>
 <body class="min-h-screen">

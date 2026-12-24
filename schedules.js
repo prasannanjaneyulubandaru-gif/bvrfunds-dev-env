@@ -481,7 +481,7 @@
         const o = $('prOut'); if (!o) return;
         const f = $('prFrom').value, t = $('prTo').value, cnt = m => PR.filter(r => r.mode === m).length;
         $('prTabs').innerHTML = [['live', '⚡ Live'], ['paper', '📝 Paper']].map(([m, l]) =>
-            `<button type="button" class="sc-x ${PR_MODE === m ? 'sc-ed' : ''}" style="flex:1;padding:8px;font-weight:700;${PR_MODE === m ? 'border-color:var(--k-14b8a6, #14b8a6);background:#134e4a' : ''}" onclick="prMode('${m}')">${l} <small class="text-gray-400">${cnt(m)}</small></button>`).join('');
+            `<button type="button" class="sc-x ${PR_MODE === m ? 'sc-ed' : ''}" style="flex:1;padding:8px;font-weight:700;${PR_MODE === m ? 'border-color:var(--k-14b8a6, #14b8a6);background:var(--pr-on, #134e4a);color:var(--pr-on-t, inherit)' : ''}" onclick="prMode('${m}')">${l} <small class="text-gray-400">${cnt(m)}</small></button>`).join('');
         const R = PR.filter(r => r.mode === PR_MODE && (!f || r.day >= f) && (!t || r.day <= t) && (!PR_UND || r.index === PR_UND));
         if (!R.length) { o.innerHTML = `<div class="text-gray-400" style="padding:10px 0">No finished ${PR_MODE} runs${PR_UND ? ' for ' + esc(PR_UND) : ''}${f || t ? ' in these dates' : ' yet'}.</div>`; $('prSum').textContent = ''; return; }
         const tot = R.reduce((a, r) => a + r.pnl, 0), w = R.filter(r => r.pnl > 0).length;
@@ -489,10 +489,10 @@
         const days = {}; R.forEach((r, i) => (days[r.day] = days[r.day] || []).push([r, i]));
         o.innerHTML = Object.keys(days).sort().reverse().map(day => {
             const rows = days[day], dt = rows.reduce((a, [r]) => a + r.pnl, 0);
-            return `<div style="border-top:1px solid #1f3a4d;padding:10px 0">
+            return `<div style="border-top:1px solid var(--pr-bar-b, #1f3a4d);padding:10px 0">
                 <div class="sc-row" style="margin:0"><b>${dayTxt(day)}</b><span style="flex:1"></span>${prRs(dt)}</div>
                 ${rows.map(([r, i]) => { const k = prKey(r, i), on = !PR_SHUT.has(k);
-                    return `<div onclick="prTog('${k}')" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:7px 10px;margin-top:6px;border-radius:8px;background:#0f1b2d;border:1px solid #1f3a4d">
+                    return `<div onclick="prTog('${k}')" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:7px 10px;margin-top:6px;border-radius:8px;background:var(--pr-bar, #0f1b2d);border:1px solid var(--pr-bar-b, #1f3a4d)" class="pr-bar">
                         <span>${on ? '▾' : '▸'}</span><b>${esc(r.index || '')}</b><span class="text-gray-300">${esc(r.name || '')}</span><span style="flex:1"></span>${prRs(r.pnl)}</div>
                         ${on ? prCards(r) : ''}`; }).join('')}</div>`; }).join('');
     };

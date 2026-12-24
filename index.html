@@ -10,7 +10,8 @@
             var t = null, b = null;
             try { b = sessionStorage.getItem('access_token') ? (sessionStorage.getItem('access_token') === 'angel' ? 'angel' : 'kite') : (localStorage.getItem('bvr_broker') || 'kite'); try { sessionStorage.setItem('broker', b); } catch (e) {} if (!sessionStorage.getItem('access_token')) sessionStorage.removeItem('broker'); t = localStorage.getItem('bvr_theme_' + b); } catch (e) {}
             t = t || 'auto';
-            if (t === 'auto') t = b === 'angel' ? 'krishna' : 'burgundy';     // theme follows the broker of this tab
+            if (['burgundy','kesari','ironkrishna'].indexOf(t) >= 0) t = 'auto';
+            if (t === 'auto') t = b === 'angel' ? 'krishna' : 'dark';     // theme follows the broker of this tab
             if (t === 'ironkrishna') { document.documentElement.classList.add('ik'); t = 'dark'; } if (t !== 'light') document.documentElement.setAttribute('data-theme', t);
             document.title = (b === 'angel' ? 'Angel One' : 'Kite') + ' · BVR Funds';
             try { if (localStorage.getItem('bvr_hdr_min') === '1') document.documentElement.classList.add('hdr-min'); } catch (e) {}
@@ -2033,7 +2034,7 @@
         </div>
     </div>
 
-    <script src="angel_login.js?v=20261224k"></script>
+    <script src="angel_login.js?v=20261224l"></script>
     <!-- TOKEN PROCESSING PAGE -->
     <div id="tokenPage" class="hidden min-h-screen flex items-center justify-center bg-gray-50">
         <div class="w-full max-w-md p-8">
@@ -2583,14 +2584,15 @@
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────
-        const THEMES = [['auto', 'Auto by broker', 'linear-gradient(90deg,#1B3F8B 50%,#7B1E3A 50%)'],
-                        ['krishna', 'Krishna blue', '#1B3F8B'], ['burgundy', 'Burgundy', '#7B1E3A'], ['ironman', 'Iron Man', 'linear-gradient(90deg,#B3121A 50%,#C9A227 50%)'], ['ironkrishna', 'Iron Krishna', 'linear-gradient(90deg,#0A1838 60%,#E3262F 60%)'], ['kesari', 'Kesari', '#E8740C'],
+        const THEMES = [['auto', 'Auto by broker', 'linear-gradient(90deg,#1B3F8B 50%,#0f1f33 50%)'],
+                        ['krishna', 'Blue', '#1B3F8B'], ['ironman', 'Iron Man', 'linear-gradient(90deg,#B3121A 50%,#C9A227 50%)'],
                         ['light', 'Light', '#ffffff'], ['dark', 'Dark', '#0f1f33']];
         function themeBroker() { try { const tk = sessionStorage.getItem('access_token'); if (tk) return tk === 'angel' ? 'angel' : 'kite'; return localStorage.getItem('bvr_broker') || 'kite'; } catch (e) { return 'kite'; } }   // a logged-in tab follows its own session
         function themeChoice() { try { return localStorage.getItem('bvr_theme_' + themeBroker()) || 'auto'; } catch (e) { return 'auto'; } }   // each broker keeps its own theme
         function getTheme() {          // the theme in effect for this tab
             let t = themeChoice();
-            if (t === 'auto') t = themeBroker() === 'angel' ? 'krishna' : 'burgundy';
+            if (['burgundy','kesari','ironkrishna'].includes(t)) t = 'auto';
+            if (t === 'auto') t = themeBroker() === 'angel' ? 'krishna' : 'dark';
             return t;
         }
 
@@ -2617,7 +2619,7 @@
             pop.id = 'setPop';
             pop.innerHTML = '<div class="sp-h">Theme</div>' + THEMES.map(([k, l, c]) =>
                 `<button class="${k === cur ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw" style="background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')
-                + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Each broker remembers its own theme · Auto: Krishna blue on Angel One, Burgundy on Kite</div>';
+                + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Each broker remembers its own theme · Auto: Blue on Angel One, Dark on Kite</div>';
             document.body.appendChild(pop);
             const r = anchor.getBoundingClientRect();
             pop.style.top = (r.bottom + 6) + 'px';

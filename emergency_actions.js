@@ -174,15 +174,15 @@ async function exitAllPositions() {
             const cancelFailedCount = (data.cancel_failed    || []).length;
 
             let html = `
-                <div style="background:#f0fdf4;border:2px solid #bbf7d0;border-radius:8px;padding:14px;margin-bottom:12px;">
+                <div style="background:var(--k-f0fdf4, #f0fdf4);border:2px solid var(--k-bbf7d0, #bbf7d0);border-radius:8px;padding:14px;margin-bottom:12px;">
                     <div style="font-weight:700;font-size:15px;color:#166534;margin-bottom:12px;">✓ Operation Complete</div>
 
-                    <div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #bbf7d0;">
-                        <div style="font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;
+                    <div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--k-bbf7d0, #bbf7d0);">
+                        <div style="font-size:10px;font-weight:700;color:var(--k-15803d, #15803d);text-transform:uppercase;
                                     letter-spacing:.06em;margin-bottom:6px;">Phase 1 — Pending Orders Cancelled</div>
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center;">
                             <div>
-                                <div style="font-size:20px;font-weight:700;color:#16a34a;">${cancelledCount}</div>
+                                <div style="font-size:20px;font-weight:700;color:var(--k-16a34a, #16a34a);">${cancelledCount}</div>
                                 <div style="font-size:11px;color:#6b7280;">Cancelled</div>
                             </div>
                             <div>
@@ -193,7 +193,7 @@ async function exitAllPositions() {
                     </div>
 
                     <div>
-                        <div style="font-size:10px;font-weight:700;color:#15803d;text-transform:uppercase;
+                        <div style="font-size:10px;font-weight:700;color:var(--k-15803d, #15803d);text-transform:uppercase;
                                     letter-spacing:.06em;margin-bottom:6px;">Phase 2 — Positions Exited</div>
                         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;">
                             <div>
@@ -201,7 +201,7 @@ async function exitAllPositions() {
                                 <div style="font-size:11px;color:#6b7280;">Total</div>
                             </div>
                             <div>
-                                <div style="font-size:20px;font-weight:700;color:#16a34a;">${data.closed_positions.length}</div>
+                                <div style="font-size:20px;font-weight:700;color:var(--k-16a34a, #16a34a);">${data.closed_positions.length}</div>
                                 <div style="font-size:11px;color:#6b7280;">Closed</div>
                             </div>
                             <div>
@@ -229,7 +229,7 @@ async function exitAllPositions() {
                 html += `<div style="font-size:10px;font-weight:700;color:#6b7280;text-transform:uppercase;margin:8px 0 2px;">Positions Exited</div>`;
                 data.closed_positions.forEach(pos => {
                     const pnlColor = pos.pnl >= 0 ? '#16a34a' : '#dc2626';
-                    html += `<div style="background:#f0fdf4;border:2px solid #bbf7d0;border-radius:6px;padding:8px 10px;">
+                    html += `<div style="background:var(--k-f0fdf4, #f0fdf4);border:2px solid var(--k-bbf7d0, #bbf7d0);border-radius:6px;padding:8px 10px;">
                                  <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
                                      <span style="font-family:monospace;font-weight:600;font-size:12px;">${pos.tradingsymbol}</span>
                                      <span style="font-weight:700;font-size:11px;color:${pnlColor};">P&L: ₹${pos.pnl.toFixed(2)}</span>
@@ -320,7 +320,7 @@ async function cancelAllOrders() {
                             <div style="font-size:11px;color:#6b7280;">Total</div>
                         </div>
                         <div>
-                            <div style="font-size:22px;font-weight:700;color:#16a34a;">${data.cancelled_orders.length}</div>
+                            <div style="font-size:22px;font-weight:700;color:var(--k-16a34a, #16a34a);">${data.cancelled_orders.length}</div>
                             <div style="font-size:11px;color:#6b7280;">Cancelled</div>
                         </div>
                         <div>
@@ -333,10 +333,10 @@ async function cancelAllOrders() {
             `;
 
             data.cancelled_orders.forEach(order => {
-                html += `<div style="background:#f0fdf4;border:2px solid #bbf7d0;border-radius:6px;padding:8px 10px;">
+                html += `<div style="background:var(--k-f0fdf4, #f0fdf4);border:2px solid var(--k-bbf7d0, #bbf7d0);border-radius:6px;padding:8px 10px;">
                              <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
                                  <span style="font-family:monospace;font-weight:600;font-size:12px;">${order.tradingsymbol}</span>
-                                 <span style="font-weight:700;font-size:11px;color:#16a34a;">CANCELLED</span>
+                                 <span style="font-weight:700;font-size:11px;color:var(--k-16a34a, #16a34a);">CANCELLED</span>
                              </div>
                              <div style="font-size:11px;color:#6b7280;">Order ID: ${order.order_id} • Qty: ${order.quantity} • ${order.order_type}</div>
                          </div>`;

@@ -369,10 +369,10 @@ function selectTrailMode(index, mode) {
         hiddenVal.value = 'auto';
         if (descEl) descEl.innerHTML = '<span style="color:#f97316;font-weight:600;">Auto Trail active</span> — SL moves automatically';
     } else {
-        manualBtn.style.cssText = `flex:1;padding:4px 0;border:1px solid #16a34a;border-radius:4px;font-size:10px;font-weight:700;background:#16a34a;color:#fff;cursor:pointer;`;
+        manualBtn.style.cssText = `flex:1;padding:4px 0;border:1px solid var(--k-16a34a, #16a34a);border-radius:4px;font-size:10px;font-weight:700;background:var(--k-16a34a, #16a34a);color:#fff;cursor:pointer;`;
         autoBtn.style.cssText   = dimStyle;
         hiddenVal.value = 'manual';
-        if (descEl) descEl.innerHTML = '<span style="color:#16a34a;font-weight:600;">Manual Trail active</span> — SL placed at entry, adjust via +/- buttons';
+        if (descEl) descEl.innerHTML = '<span style="color:var(--k-16a34a, #16a34a);font-weight:600;">Manual Trail active</span> — SL placed at entry, adjust via +/- buttons';
     }
 }
 window.selectTrailMode = selectTrailMode;

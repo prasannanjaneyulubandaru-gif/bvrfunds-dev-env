@@ -215,8 +215,8 @@
                 <div>Day total <b>${sg(r.total)}</b> · ${rs((r.total || 0) * (S.lot || 1))}/lot</div>
                 <div>Theory (time only) <b>${f1(r.theory)}</b></div>
                 <div>NIFTY ${f1(r.spot_open)} → ${f1(r.spot_close)} · IV ${f2(r.iv)}% · ${f1(r.days_left)} days left</div>`; } };
-        return `<div class="lb-legend"><span><i style="background:#14b8a6"></i>close</span><span><i style="background:#f59e0b"></i>overnight</span>
-                <span><i style="background:#f87171"></i>intraday down</span><span><i style="background:#4ade80"></i>intraday up</span>
+        return `<div class="lb-legend"><span><i style="background:var(--k-14b8a6, #14b8a6)"></i>close</span><span><i style="background:#f59e0b"></i>overnight</span>
+                <span><i style="background:#f87171"></i>intraday down</span><span><i style="background:var(--k-4ade80, #4ade80)"></i>intraday up</span>
                 <span><i style="background:#94a3b8"></i>theory (time decay only, dashed)</span></div>
             <div class="lb-wrap" id="lbDay"><svg viewBox="0 0 ${W} ${H}" class="lb-svg">${grid}${bars}
                 <path d="${theo}" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
@@ -228,7 +228,7 @@
         const slots = [...new Set(d.hourly.map(h => h.slot.slice(0, 5)))].sort();
         const days = d.days;
         const esc = t => String(t).replace(/"/g, '&quot;');
-        const paint = v => { const a = Math.min(Math.abs(v) / 25, 1); return v < 0 ? `rgba(248,113,113,${0.15 + a * 0.55})` : `rgba(74,222,128,${0.15 + a * 0.55})`; };
+        const paint = v => { const a = Math.min(Math.abs(v) / 25, 1); return v < 0 ? `rgba(248,113,113,${0.15 + a * 0.55})` : `rgba(var(--kr-74-222-128, 74,222,128),${0.15 + a * 0.55})`; };
         const cell = h => { if (!h) return '<td></td>';
             const tip = `${h.day} ${h.slot}\nStraddle ${h.s1} → ${h.s2} (${h.total > 0 ? '+' : ''}${h.total})\nTime ${h.time ?? '—'} · IV ${h.iv ?? '—'} · Move ${h.move ?? '—'}\nNIFTY ${h.spot1} → ${h.spot2} · avg IV ${h.avg_iv ?? '—'}%`;
             return `<td class="lb-hc" style="background:${paint(h.total)}" title="${esc(tip)}">${h.total > 0 ? '+' : ''}${h.total.toFixed(1)}</td>`; };

@@ -463,7 +463,7 @@ function selectPosition(position, cardElement) {
     document.getElementById('selectedPositionInfo').innerHTML = `
         <div class="pm-info">
             <div style="font-size:13px; font-weight:700; color:#f1f5f9;">
-                <span style="color:#22c55e;">●</span>
+                <span style="color:var(--k-22c55e, #22c55e);">●</span>
                 <span style="color:${sideColor};">${side}</span>
                 ${position.tradingsymbol}
                 <span style="color:#64748b; font-weight:400;">${position.exchange}</span>
@@ -1466,13 +1466,13 @@ function _engBar() {
     if (!bar) {
         bar = document.createElement('div');
         bar.id = 'engBar';
-        bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;display:flex;gap:8px;align-items:center;background:#0f1b2d;border:1px solid #14b8a6;border-radius:12px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw';
+        bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;display:flex;gap:8px;align-items:center;background:#0f1b2d;border:1px solid var(--k-14b8a6, #14b8a6);border-radius:12px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw';
         // lives inside the Manage Positions page, so it disappears with it on other tabs
         (document.getElementById('managePositionsPage') || document.body).appendChild(bar);
     }
     bar.innerHTML = `<span style="color:#94a3b8;font-size:12px">${sel.size} selected · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}-click or hold to add</span>
         <button onclick="_exOpen()" style="background:#1e3a5f;color:#e2e8f0;font-weight:700;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;cursor:pointer">🎯 Exit rules</button>
-        <button onclick="_engDeploy()" ${engDis ? `disabled title="${sel.size < 2 ? 'select two or more option positions' : 'engine works on NIFTY / BANKNIFTY / SENSEX options only'}"` : ''} style="opacity:${engDis ? .45 : 1};background:#14b8a6;color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
+        <button onclick="_engDeploy()" ${engDis ? `disabled title="${sel.size < 2 ? 'select two or more option positions' : 'engine works on NIFTY / BANKNIFTY / SENSEX options only'}"` : ''} style="opacity:${engDis ? .45 : 1};background:var(--k-14b8a6, #14b8a6);color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
         <button onclick="_engClear()" style="background:none;border:1px solid #1f3a4d;color:#94a3b8;border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
 }
 function _engToggle(el) {
@@ -1547,7 +1547,7 @@ async function _exGo() {
         try { d = JSON.parse(t); } catch (e) { throw new Error(r.status === 404 ? 'Server does not have Exit rules yet — pull the backend and restart bvrfunds' : `Server error ${r.status}`); }
         if (!d.success) throw new Error(d.error);
         const be = (d.breakevens || []).map(v => v == null ? '—' : Math.round(v)).join(' / ');
-        $('exMsg').innerHTML = `<span style="color:#4ade80">✓ Watching from ${(+d.spot).toFixed(1)} · breakevens ${be}. See Schedules → Live (🚪 Exit now / ⏹ Stop watching there).</span>`;
+        $('exMsg').innerHTML = `<span style="color:var(--k-4ade80, #4ade80)">✓ Watching from ${(+d.spot).toFixed(1)} · breakevens ${be}. See Schedules → Live (🚪 Exit now / ⏹ Stop watching there).</span>`;
         _engClear();
         positionsState.exDone = true;
         const b = $('exGoBtn'); b.textContent = '✓ Watching — close'; b.style.background = '#15803d';

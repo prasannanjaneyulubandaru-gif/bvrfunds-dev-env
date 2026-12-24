@@ -17,11 +17,11 @@
         s.textContent = `.ld-wrap { overflow-x: auto; } .ld-t { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
         .ld-t th, .ld-t td { padding: 6px 8px; text-align: right; border-bottom: 1px solid rgba(148,163,184,.12); }
         .ld-t th { color: #94a3b8; font-weight: 600; cursor: pointer; position: sticky; top: 0; background: var(--card-bg, #111827); }
-        .ld-t th.on { color: #14b8a6; } .ld-t tr:hover td { background: rgba(20,184,166,.06); }
+        .ld-t th.on { color: var(--k-14b8a6, #14b8a6); } .ld-t tr:hover td { background: rgba(var(--kr-20-184-166, 20,184,166),.06); }
         .ld-t td.l, .ld-t th.l { text-align: left; } .ld-step { display: inline-flex; align-items: center; gap: 4px; }
         .ld-step button { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 6px; }
         .ld-step b { min-width: 34px; text-align: center; } .ld-note { font-size: 12px; color: #94a3b8; margin-top: 8px; }
-        .ld-sim { font-size: 12px; padding: 2px 8px; border: 1px solid #14b8a6; border-radius: 6px; color: #14b8a6; }`;
+        .ld-sim { font-size: 12px; padding: 2px 8px; border: 1px solid var(--k-14b8a6, #14b8a6); border-radius: 6px; color: var(--k-14b8a6, #14b8a6); }`;
         document.head.appendChild(s);
     }
     const call = (u, b) => fetch(`${API}/api/${u}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify(b) })

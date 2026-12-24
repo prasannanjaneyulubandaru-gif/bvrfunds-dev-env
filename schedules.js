@@ -279,7 +279,7 @@
             const x = d.hv || {}, lv = [[x.pnl_hi, '#22c55e', 'target'], [x.pnl_lo, '#ef4444', 'stop']].filter(([v]) => v != null)
                 .map(([v, c, l]) => { const yv = Y(v); return yv > 4 && yv < H2 - 22 ? `<line x1="${pl}" x2="${W - pr}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-dasharray="4 4" opacity=".55"/><text x="${pl + 4}" y="${yv - 3}" font-size="10" fill="${c}">${l} ₹${v}</text>` : ''; }).join('');
             const end = `<circle cx="${X(n - 1)}" cy="${Y(P[n - 1])}" r="5" fill="#ef4444"><title>${esc(r.why)}</title></circle>`;
-            chart = `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Net P&amp;L (left)</span><span><i style="background:#22d3ee"></i>CE P&amp;L</span><span><i style="background:#f472b6"></i>PE P&amp;L</span><span><i style="background:#f59e0b"></i>${f.index} (right)</span><span><i style="background:#ef4444"></i>exit</span></div>
+            chart = `<div class="lb-legend"><span><i style="background:var(--k-14b8a6, #14b8a6)"></i>Net P&amp;L (left)</span><span><i style="background:#22d3ee"></i>CE P&amp;L</span><span><i style="background:#f472b6"></i>PE P&amp;L</span><span><i style="background:#f59e0b"></i>${f.index} (right)</span><span><i style="background:#ef4444"></i>exit</span></div>
                 <div class="lb-wrap" id="sbC" style="position:relative" onmousemove="sbHover(event)" onmouseleave="sbHover(null)" ontouchmove="sbHover(event)">
                 <div id="sbTip" style="display:none;position:absolute;top:6px;pointer-events:none;background:#0b1424;border:1px solid #1f3a4d;border-radius:8px;padding:6px 10px;font-family:monospace;font-size:12px;white-space:nowrap;z-index:2"></div>
                 <div id="sbLine" style="display:none;position:absolute;top:0;bottom:0;width:1px;background:rgba(148,163,184,.6);pointer-events:none"></div>
@@ -481,7 +481,7 @@
         const o = $('prOut'); if (!o) return;
         const f = $('prFrom').value, t = $('prTo').value, cnt = m => PR.filter(r => r.mode === m).length;
         $('prTabs').innerHTML = [['live', '⚡ Live'], ['paper', '📝 Paper']].map(([m, l]) =>
-            `<button type="button" class="sc-x ${PR_MODE === m ? 'sc-ed' : ''}" style="flex:1;padding:8px;font-weight:700;${PR_MODE === m ? 'border-color:#14b8a6;background:#134e4a' : ''}" onclick="prMode('${m}')">${l} <small class="text-gray-400">${cnt(m)}</small></button>`).join('');
+            `<button type="button" class="sc-x ${PR_MODE === m ? 'sc-ed' : ''}" style="flex:1;padding:8px;font-weight:700;${PR_MODE === m ? 'border-color:var(--k-14b8a6, #14b8a6);background:#134e4a' : ''}" onclick="prMode('${m}')">${l} <small class="text-gray-400">${cnt(m)}</small></button>`).join('');
         const R = PR.filter(r => r.mode === PR_MODE && (!f || r.day >= f) && (!t || r.day <= t) && (!PR_UND || r.index === PR_UND));
         if (!R.length) { o.innerHTML = `<div class="text-gray-400" style="padding:10px 0">No finished ${PR_MODE} runs${PR_UND ? ' for ' + esc(PR_UND) : ''}${f || t ? ' in these dates' : ' yet'}.</div>`; $('prSum').textContent = ''; return; }
         const tot = R.reduce((a, r) => a + r.pnl, 0), w = R.filter(r => r.pnl > 0).length;

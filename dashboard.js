@@ -202,7 +202,7 @@ function displayPnlSummary(data) {
     const availableMargin = data.available_margin || 0;
     const displayAvailableMargin = dashboardState.privacyMode ? maskValue(availableMargin, 'currency') : `₹${availableMargin.toFixed(2)}`;
     
-    const T = window.T || { isDark:()=>false, cardBg:()=>'#fff', cardBorder:()=>'#e5e7eb', textPrimary:()=>'#111827', textSecondary:()=>'#4b5563', textMuted:()=>'#9ca3af', profitBg:()=>'#f0fdf4', profitBorder:()=>'#bbf7d0', profitText:()=>'#16a34a', lossBg:()=>'#fef2f2', lossBorder:()=>'#fecaca', lossText:()=>'#dc2626' };
+    const T = window.T || { isDark:()=>false, cardBg:()=>'#fff', cardBorder:()=>'#e5e7eb', textPrimary:()=>'#111827', textSecondary:()=>'#4b5563', textMuted:()=>'#9ca3af', profitBg:()=>document.documentElement.getAttribute('data-theme')==='krishna'?'#EEF3FC':'#f0fdf4', profitBorder:()=>document.documentElement.getAttribute('data-theme')==='krishna'?'#C7D6F2':'#bbf7d0', profitText:()=>document.documentElement.getAttribute('data-theme')==='krishna'?'#2456B8':'#16a34a', lossBg:()=>'#fef2f2', lossBorder:()=>'#fecaca', lossText:()=>'#dc2626' };
     const card = (label, value, valueColor, bgColor, borderColor, sub = '', tip = '') =>
         `<div title="${tip}" style="background:${bgColor};border:1px solid ${borderColor};border-radius:6px;padding:6px 10px;display:flex;flex-direction:column;min-width:0;flex:1 1 0;">
             <div style="font-size:8px;color:${T.textMuted()};text-transform:uppercase;letter-spacing:.05em;">${label}</div>
@@ -449,7 +449,7 @@ function displayDashboardOrders(orders) {
 
 function getOrderStatusStyle(status) {
     const styles = {
-        'COMPLETE':        'background:#dcfce7;color:#166534;',
+        'COMPLETE':        'background:var(--k-dcfce7, #dcfce7);color:#166534;',
         'OPEN':            'background:#dbeafe;color:#1e40af;',
         'PENDING':         'background:#fef9c3;color:#854d0e;',
         'CANCELLED':       'background:#f3f4f6;color:#6b7280;',
@@ -459,7 +459,7 @@ function getOrderStatusStyle(status) {
     // dark-mode aware overrides
     if (window.T && window.T.isDark()) {
         const dark = {
-            'COMPLETE':        'background:rgba(34,197,94,0.2);color:#22c55e;',
+            'COMPLETE':        'background:rgba(var(--kr-34-197-94, 34,197,94),0.2);color:var(--k-22c55e, #22c55e);',
             'OPEN':            'background:rgba(96,165,250,0.2);color:#60a5fa;',
             'PENDING':         'background:rgba(251,191,36,0.2);color:#fbbf24;',
             'CANCELLED':       'background:rgba(100,116,139,0.2);color:#94a3b8;',

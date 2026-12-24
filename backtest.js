@@ -271,7 +271,7 @@
         (B.hov = B.hov || {})[id] = { X: q => X(vis[q]), n, W, idx: vis, text: q => { const k = vis[q]; return tipAt(k) +
             (ce || pe ? `<div>${ce ? `CE <b>${rupee(ce[k])}</b>` : ''}${ce && pe ? ' · ' : ''}${pe ? `PE <b>${rupee(pe[k])}</b>` : ''}</div>` : '') +
             `<div style="margin-top:4px;opacity:.85">NIFTY move <b>${pts(mv[k] ?? 0)}</b> · max up <b>${pts(hi[k])}</b> · max down <b>${pts(lo[k])}</b></div>`; } };
-        return `<div class="lb-legend"><span><i style="background:#14b8a6"></i>Net P&L (left, ₹)</span>${ce ? '<span><i style="background:#22d3ee"></i>CE P&L</span>' : ''}${pe ? '<span><i style="background:#f472b6"></i>PE P&L</span>' : ''}<span><i style="background:#f59e0b"></i>${B.index} move since entry (right, pts)</span>
+        return `<div class="lb-legend"><span><i style="background:var(--k-14b8a6, #14b8a6)"></i>Net P&L (left, ₹)</span>${ce ? '<span><i style="background:#22d3ee"></i>CE P&L</span>' : ''}${pe ? '<span><i style="background:#f472b6"></i>PE P&L</span>' : ''}<span><i style="background:#f59e0b"></i>${B.index} move since entry (right, pts)</span>
                 <span><i style="background:#f59e0b;opacity:.35"></i>highest / lowest move so far</span>
                 <span style="margin-left:auto">At cursor: max up <b class="text-green-400">${pts(hi[i])}</b> · max down <b class="text-red-400">${pts(lo[i])}</b> · now <b>${pts(mv[i] ?? 0)}</b></span></div>
             <div class="lb-wrap" id="${id}"><svg viewBox="0 0 ${W} ${H}" class="lb-svg" preserveAspectRatio="none">${lt}${rt}

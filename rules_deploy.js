@@ -42,7 +42,7 @@
             try { d = JSON.parse(t); } catch (e) { throw new Error(r.status === 404 ? 'Server does not have Deploy with rules yet — pull the backend and restart bvrfunds' : `Server error ${r.status}`); }
             if (!d.success) throw new Error(d.error || 'failed');
             done = true;
-            $('rdMsg').innerHTML = '<span style="color:#4ade80">✓ Deploying in ~2 s — follow it under Schedules → ⚡ Live (🚪 Exit now / ⏹ Stop watching there).</span>';
+            $('rdMsg').innerHTML = '<span style="color:var(--k-4ade80, #4ade80)">✓ Deploying in ~2 s — follow it under Schedules → ⚡ Live (🚪 Exit now / ⏹ Stop watching there).</span>';
             const b = $('rdGo'); b.textContent = '✓ Deployed — close'; b.style.background = '#15803d';
         } catch (e) { $('rdMsg').innerHTML = `<span style="color:#f87171">${e.message}</span>`; }
         finally { busy = false; }

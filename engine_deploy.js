@@ -17,7 +17,7 @@
         #edModal .ed-legs { font-family: ui-monospace, monospace; font-size: 12px; color: #94a3b8; margin-bottom: 10px; }
         #edModal .ed-seg { display: inline-flex; border: 1px solid #1f3a4d; border-radius: 8px; overflow: hidden; margin: 4px 0 10px; }
         #edModal .ed-seg button { padding: 7px 14px; background: transparent; color: #94a3b8; font-weight: 600; border: 0; cursor: pointer; }
-        #edModal .ed-seg button.on { background: #14b8a6; color: #042f2e; }
+        #edModal .ed-seg button.on { background: var(--k-14b8a6, #14b8a6); color: #042f2e; }
         #edModal .ed-seg button:disabled { opacity: .35; cursor: not-allowed; }
         #edModal .ed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0; }
         #edModal input[type=number], #edModal select { background: #13263b; border: 1px solid #1f3a4d; color: #e2e8f0; border-radius: 6px; padding: 4px 6px; width: 72px; }
@@ -96,7 +96,7 @@
                                            product: orders[0].product, exit_after, harvest: h }) });
             const d = await r.json();
             if (!d.success) throw new Error(d.error || 'failed');
-            $('edMsg').innerHTML = `<span style="color:#4ade80">✓ Deploying — follow it under Schedules → ${paper ? '📝 Paper' : '⚡ Live'}</span>`;
+            $('edMsg').innerHTML = `<span style="color:var(--k-4ade80, #4ade80)">✓ Deploying — follow it under Schedules → ${paper ? '📝 Paper' : '⚡ Live'}</span>`;
             if (SRC && window._engClear) window._engClear();
             setTimeout(edClose, 2500);
         } catch (e) { $('edMsg').innerHTML = `<span style="color:#f87171">${String(e.message).replace(/</g, '&lt;')}</span>`; }

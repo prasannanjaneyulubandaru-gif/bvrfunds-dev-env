@@ -71,9 +71,9 @@
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
                 <span><b>Recovery watch</b> on <span class="scIdxName">NIFTY</span> — the first layer that fires enters, once a day</span></div>
             <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRev30" checked> ① 30-min candles</label>
-                <span>a closed candle in the opposite colour takes back</span><input id="scRev30c" type="number" min="10" max="200" step="5" value="70" style="width:64px"><span>% of the one before</span></div>
+                <span>a closed candle in the opposite colour takes back</span><input id="scRev30c" type="number" min="10" max="200" step="5" value="70" style="width:64px"><span>% to</span><input id="scRev30x" type="number" min="20" max="1000" step="10" value="150" style="width:70px" title="above this the second candle is a breakout, not a recovery — no deploy"><span>% of the one before</span></div>
             <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRev60" checked> ② 60-min candles</label>
-                <span>same rule on hourly candles</span><input id="scRev60c" type="number" min="10" max="200" step="5" value="70" style="width:64px"><span>%</span></div>
+                <span>same rule on hourly candles</span><input id="scRev60c" type="number" min="10" max="200" step="5" value="70" style="width:64px"><span>% to</span><input id="scRev60x" type="number" min="20" max="1000" step="10" value="150" style="width:70px" title="above this the second candle is a breakout, not a recovery — no deploy"><span>%</span></div>
             <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRevD" checked> ③ Day range</label>
                 <span>from</span><input id="scRevDf" type="time" min="09:20" max="15:15" value="11:15"><span>enters the moment it is back</span>
                 <input id="scRevDp" type="number" min="10" max="90" step="5" value="50" style="width:64px"><span>% of the day's range from the latest extreme (live, no candle close)</span></div>
@@ -844,11 +844,11 @@
         } catch (e) { $('nbMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
         finally { NB.busy = false; }
     };
-    function revGet() { return { kind: 'reversal', until: $('scRevUntil').value, at_end: $('scRevEnd').value, layers: { c30: { on: $('scRev30').checked, cover: +$('scRev30c').value }, c60: { on: $('scRev60').checked, cover: +$('scRev60c').value }, day: { on: $('scRevD').checked, from: $('scRevDf').value, pct: +$('scRevDp').value } } }; }
+    function revGet() { return { kind: 'reversal', until: $('scRevUntil').value, at_end: $('scRevEnd').value, layers: { c30: { on: $('scRev30').checked, cover: +$('scRev30c').value, cap: +$('scRev30x').value }, c60: { on: $('scRev60').checked, cover: +$('scRev60c').value, cap: +$('scRev60x').value }, day: { on: $('scRevD').checked, from: $('scRevDf').value, pct: +$('scRevDp').value } } }; }
     function revSet(t) {
         const L = t.layers || { c30: { on: t.tf == 30, cover: t.cover }, c60: { on: t.tf == 60, cover: t.cover }, day: { on: false } };
-        $('scRev30').checked = !!L.c30.on; $('scRev30c').value = L.c30.cover || 70;
-        $('scRev60').checked = !!L.c60.on; $('scRev60c').value = L.c60.cover || 70;
+        $('scRev30').checked = !!L.c30.on; $('scRev30c').value = L.c30.cover || 70; $('scRev30x').value = L.c30.cap || 150;
+        $('scRev60').checked = !!L.c60.on; $('scRev60c').value = L.c60.cover || 70; $('scRev60x').value = L.c60.cap || 150;
         $('scRevD').checked = !!L.day.on; $('scRevDf').value = L.day.from || '11:15'; $('scRevDp').value = L.day.pct || 50;
         $('scRevUntil').value = t.until || '14:00'; $('scRevEnd').value = t.at_end || 'skip';
     }

@@ -8,7 +8,7 @@
         // Apply saved theme before first paint (default: dark) to avoid a light flash
         (function () {
             var t = null, b = null;
-            try { t = localStorage.getItem('bvr_theme'); b = sessionStorage.getItem('broker'); } catch (e) {}
+            try { b = sessionStorage.getItem('broker') || localStorage.getItem('bvr_broker') || 'kite'; t = localStorage.getItem('bvr_theme_' + b); } catch (e) {}
             t = t || 'auto';
             if (t === 'auto') t = b === 'angel' ? 'krishna' : 'burgundy';     // theme follows the broker of this tab
             if (t !== 'light') document.documentElement.setAttribute('data-theme', t);
@@ -1846,7 +1846,7 @@
         </div>
     </div>
 
-    <script src="angel_login.js?v=20261224i"></script>
+    <script src="angel_login.js?v=20261224j"></script>
     <!-- TOKEN PROCESSING PAGE -->
     <div id="tokenPage" class="hidden min-h-screen flex items-center justify-center bg-gray-50">
         <div class="w-full max-w-md p-8">
@@ -2398,10 +2398,11 @@
         const THEMES = [['auto', 'Auto by broker', 'linear-gradient(90deg,#1B3F8B 50%,#7B1E3A 50%)'],
                         ['krishna', 'Krishna blue', '#1B3F8B'], ['burgundy', 'Burgundy', '#7B1E3A'], ['ironman', 'Iron Man', 'linear-gradient(90deg,#B3121A 50%,#C9A227 50%)'], ['kesari', 'Kesari', '#E8740C'],
                         ['light', 'Light', '#ffffff'], ['dark', 'Dark', '#0f1f33']];
-        function themeChoice() { try { return localStorage.getItem('bvr_theme') || 'auto'; } catch (e) { return 'auto'; } }
+        function themeBroker() { try { return sessionStorage.getItem('broker') || localStorage.getItem('bvr_broker') || 'kite'; } catch (e) { return 'kite'; } }
+        function themeChoice() { try { return localStorage.getItem('bvr_theme_' + themeBroker()) || 'auto'; } catch (e) { return 'auto'; } }   // each broker keeps its own theme
         function getTheme() {          // the theme in effect for this tab
             let t = themeChoice();
-            if (t === 'auto') { let b = null; try { b = sessionStorage.getItem('broker'); } catch (e) { /* */ } t = b === 'angel' ? 'krishna' : 'burgundy'; }
+            if (t === 'auto') t = themeBroker() === 'angel' ? 'krishna' : 'burgundy';
             return t;
         }
 
@@ -2412,7 +2413,7 @@
         }
 
         function setTheme(choice) {
-            try { localStorage.setItem('bvr_theme', choice); } catch (e) { /* */ }
+            try { localStorage.setItem('bvr_theme_' + themeBroker(), choice); } catch (e) { /* */ }
             applyTheme();
             if (window.DashboardModule) window.DashboardModule.refresh.pnl();
             document.getElementById('setPop')?.remove();
@@ -2427,7 +2428,7 @@
             pop.id = 'setPop';
             pop.innerHTML = '<div class="sp-h">Theme</div>' + THEMES.map(([k, l, c]) =>
                 `<button class="${k === cur ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw" style="background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')
-                + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Auto: Krishna blue on Angel One, Kesari on Kite</div>';
+                + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Each broker remembers its own theme · Auto: Krishna blue on Angel One, Burgundy on Kite</div>';
             document.body.appendChild(pop);
             const r = anchor.getBoundingClientRect();
             pop.style.top = (r.bottom + 6) + 'px';

@@ -8,7 +8,7 @@
         // Apply saved theme before first paint (default: dark) to avoid a light flash
         (function () {
             var t = null, b = null;
-            try { b = sessionStorage.getItem('broker') || localStorage.getItem('bvr_broker') || 'kite'; t = localStorage.getItem('bvr_theme_' + b); } catch (e) {}
+            try { b = sessionStorage.getItem('access_token') ? (sessionStorage.getItem('access_token') === 'angel' ? 'angel' : 'kite') : (localStorage.getItem('bvr_broker') || 'kite'); try { sessionStorage.setItem('broker', b); } catch (e) {} if (!sessionStorage.getItem('access_token')) sessionStorage.removeItem('broker'); t = localStorage.getItem('bvr_theme_' + b); } catch (e) {}
             t = t || 'auto';
             if (t === 'auto') t = b === 'angel' ? 'krishna' : 'burgundy';     // theme follows the broker of this tab
             if (t !== 'light') document.documentElement.setAttribute('data-theme', t);
@@ -2405,7 +2405,7 @@
         const THEMES = [['auto', 'Auto by broker', 'linear-gradient(90deg,#1B3F8B 50%,#7B1E3A 50%)'],
                         ['krishna', 'Krishna blue', '#1B3F8B'], ['burgundy', 'Burgundy', '#7B1E3A'], ['ironman', 'Iron Man', 'linear-gradient(90deg,#B3121A 50%,#C9A227 50%)'], ['kesari', 'Kesari', '#E8740C'],
                         ['light', 'Light', '#ffffff'], ['dark', 'Dark', '#0f1f33']];
-        function themeBroker() { try { return sessionStorage.getItem('broker') || localStorage.getItem('bvr_broker') || 'kite'; } catch (e) { return 'kite'; } }
+        function themeBroker() { try { const tk = sessionStorage.getItem('access_token'); if (tk) return tk === 'angel' ? 'angel' : 'kite'; return localStorage.getItem('bvr_broker') || 'kite'; } catch (e) { return 'kite'; } }   // a logged-in tab follows its own session
         function themeChoice() { try { return localStorage.getItem('bvr_theme_' + themeBroker()) || 'auto'; } catch (e) { return 'auto'; } }   // each broker keeps its own theme
         function getTheme() {          // the theme in effect for this tab
             let t = themeChoice();

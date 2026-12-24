@@ -50,7 +50,7 @@
     function cell(v, base) {
         if (v == null) return '<td class="pu-c">—</td>';
         const a = Math.min(0.55, 0.1 + Math.abs(v) / (base || 1) * 100 / 8);
-        return `<td class="pu-c" style="background:${v < 0 ? `rgba(220,70,85,${a})` : `rgba(30,160,100,${a})`}">${v > 0 ? '+' : ''}${(+v).toFixed(Math.abs(v) < 10 ? 1 : 0)}</td>`;
+        return `<td class="pu-c" style="background:${v < 0 ? `rgba(220,70,85,${a})` : `${document.documentElement.getAttribute('data-theme')==='krishna' ? `rgba(36,86,184,${a})` : `rgba(30,160,100,${a})`}`}">${v > 0 ? '+' : ''}${(+v).toFixed(Math.abs(v) < 10 ? 1 : 0)}</td>`;
     }
     function decay(r) {
         const d = r.decay;

@@ -221,7 +221,7 @@ function displayPnlSummary(data) {
         card('Gross P&L',      displayGrossPnl,       grossPnl >= 0 ? T.profitText() : T.lossText(),        T.cardBg(),   T.cardBorder(),
              `Today's M2M ${m2mText}`,
              "Same as Kite Positions total: P&L of every position (open + closed today) vs. its entry price. Today's M2M = change vs. yesterday's close.") +
-        card('Unrealised P&L', displayUnrealisedPnl,  data.unrealised_pnl >= 0 ? T.infoText() : T.warnText(), T.cardBg(), T.cardBorder()) +
+        card('Unrealised P&L', displayUnrealisedPnl,  (document.documentElement.getAttribute('data-theme')==='krishna' ? (data.unrealised_pnl >= 0 ? '#2456B8' : T.lossText()) : (data.unrealised_pnl >= 0 ? T.infoText() : T.warnText())), T.cardBg(), T.cardBorder()) +
         card('Brokerage',      displayBrokerage,      T.lossText(),      T.cardBg(),   T.cardBorder()) +
         card('Other Charges',  displayOtherCharges,   T.lossText(),      T.cardBg(),   T.cardBorder()) +
         card('Total Charges',  displayTotalCharges,   T.lossText(),      T.lossBg(),   T.lossBorder()) +

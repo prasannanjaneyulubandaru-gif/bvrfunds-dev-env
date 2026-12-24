@@ -18,7 +18,7 @@
         try { localStorage.setItem('bvr_broker', b); } catch (e) {}
         // theme follows the broker you click (only when the theme is on Auto)
         let ch = 'auto'; try { ch = localStorage.getItem('bvr_theme') || 'auto'; } catch (e) {}
-        if (ch === 'auto') document.documentElement.setAttribute('data-theme', b === 'angel' ? 'krishna' : 'kesari');
+        if (ch === 'auto') document.documentElement.setAttribute('data-theme', b === 'angel' ? 'krishna' : 'burgundy');
     }
 
     function err(m) { const e = $('errorMessage'); if (!e) return alert(m); e.querySelector('p').textContent = m; e.classList.remove('hidden'); }

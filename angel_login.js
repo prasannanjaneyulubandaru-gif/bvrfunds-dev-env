@@ -1,7 +1,7 @@
 // V2 · broker choice on the login page: Kite (existing redirect flow) or Angel One (key + client code + PIN + TOTP).
 // After an Angel One login this shows a read-only check (name, funds, positions); the rest of the app is still Kite-only.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : location.origin;
+    const API = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const $ = id => document.getElementById(id);
     const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const rs = v => v == null || v === '' ? '—' : '₹' + Math.round(+v).toLocaleString('en-IN');

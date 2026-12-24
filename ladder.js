@@ -1,7 +1,7 @@
 // 🪜 Ladder Lab (Option Lab) — pick one ladder, step the ITM / OTM range with − / +, and get one plain table of
 // every combination at live prices: debit, max loss, middle-zone P&L, breakevens, P&L at expiry moves, odds. Not a forecast.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const $ = id => document.getElementById(id);
     const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
     const DEF = { NIFTY: [50, 200, 100, 400], BANKNIFTY: [100, 400, 200, 800], SENSEX: [100, 400, 200, 800] };

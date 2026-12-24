@@ -1,6 +1,6 @@
 // Straddle Lab — how the ATM straddle decays and when it's cheapest to buy. Read-only.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const $ = id => document.getElementById(id);
     const call = (path, body) => fetch(`${API}/api/${path}`, { method: body ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());

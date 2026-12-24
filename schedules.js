@@ -2,7 +2,7 @@
 // exit it automatically (time and/or index leaving a range, e.g. the breakevens).
 // Strikes are resolved on the server when the entry fires. A schedule is for one trading day.
 (function () {
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const $ = id => document.getElementById(id);
     const uid = () => sessionStorage.getItem('user_id');
     const call = (path, method, body) => fetch(`${API}/api/${path}`, { method: method || 'GET',

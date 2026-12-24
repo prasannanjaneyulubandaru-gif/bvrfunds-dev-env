@@ -3,7 +3,7 @@
 const DASHBOARD_CONFIG = {
     backendUrl: window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' 
         ? 'http://localhost:5050' 
-        : location.origin,
+        : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top'),
     // The server caches Kite data per user and re-prices P&L from the live
     // feed, so 1 s polling here never multiplies Kite API calls.
     positionsRefreshInterval: 1000,  // 1 second

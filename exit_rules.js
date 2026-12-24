@@ -135,7 +135,7 @@
     async function fetchCap(p, legs) {
         setCap(p, null);
         try {
-            const API = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : location.origin;
+            const API = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
             const r = await fetch(`${API}/api/schedules/capital`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: JSON.stringify({ legs }) });
             const d = await r.json(); if (!d.success) throw new Error(d.error);
             setCap(p, d.required);

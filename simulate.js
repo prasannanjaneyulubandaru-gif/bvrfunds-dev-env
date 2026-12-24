@@ -20,7 +20,7 @@
     }
     document.addEventListener('input', e => { if (e.target && (e.target.id === 'simShift' || e.target.id === 'simDays')) _paintSliders(); });
 
-    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : location.origin;
+    const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const R = 0.065;                         // risk-free rate (approx. Indian T-bill)
     const RANGE = new Proxy({ NIFTY: 0.06, BANKNIFTY: 0.08, SENSEX: 0.06, ALL: 0.06 }, { get: (o, k) => o[k] ?? 0.12 });   // stocks: ±12%
     // ALL = combined view: every index assumed to move by the SAME %. The x-axis is a synthetic

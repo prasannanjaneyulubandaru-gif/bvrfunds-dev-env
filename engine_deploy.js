@@ -1,7 +1,7 @@
 // 🌾 Deploy with engine — places the basket now and runs Candle or Wing harvest on it.
 // It then shows under Schedules → ⚡ Live (or 📝 Paper) like any other run.
 (function () {
-    const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:5050' : location.origin;
+    const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const $ = id => document.getElementById(id);
     const TICKS = [1, 5, 10, 15, 20, 30, 40, 45, 50, 55, 60];
     let eng = 'candle', paper = false, SRC = null;

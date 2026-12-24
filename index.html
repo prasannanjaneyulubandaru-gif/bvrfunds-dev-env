@@ -13,7 +13,9 @@
             if (t === 'auto') t = b === 'angel' ? 'krishna' : 'burgundy';     // theme follows the broker of this tab
             if (t !== 'light') document.documentElement.setAttribute('data-theme', t);
             document.title = (b === 'angel' ? 'Angel One' : 'Kite') + ' · BVR Funds';
+            try { if (localStorage.getItem('bvr_hdr_min') === '1') document.documentElement.classList.add('hdr-min'); } catch (e) {}
         })();
+        function toggleHdr() { const on = document.documentElement.classList.toggle('hdr-min'); try { localStorage.setItem('bvr_hdr_min', on ? '1' : '0'); } catch (e) {} }
     </script>
     <script>window.segOf = s => /^(SENSEX|BANKEX)/.test(String(s || '')) ? 'BFO' : 'NFO';   // SENSEX F&O is on BFO</script>
     <script>
@@ -249,6 +251,10 @@
         [data-theme="krishna"] #profileInitials { color: #fff !important; }
         [data-theme="krishna"] #profileInitials { }
         [data-theme="krishna"] .from-orange-400.to-red-500 { background-image: linear-gradient(135deg, #2456B8, #1B3F8B) !important; }
+        /* top bar fold: hides index ticker, ⚙️, Exit All, Cancel All (menu, name and BB stay) */
+        #hdrFold { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: 14px; line-height: 1; transition: transform .2s; }
+        html.hdr-min #hdrFold { transform: rotate(180deg); }
+        html.hdr-min #idxTicker, html.hdr-min #setBtn, html.hdr-min #profileSection button[onclick="exitAllPositions()"], html.hdr-min #profileSection button[onclick="cancelAllOrders()"] { display: none !important; }
         /* the broker's colour band on top of every page, and its name in that colour */
         [data-theme="krishna"] #profileSection { border-bottom: 4px solid #1B3F8B !important; }
         [data-theme="kesari"] #profileSection { border-bottom: 4px solid #C85A00 !important; }
@@ -1949,6 +1955,7 @@
                         <div class="w-9 h-9 bg-gradient-to-br from-orange-400 to-red-500 rounded-full flex items-center justify-center">
                             <span class="text-white font-bold text-sm" id="profileInitials">-</span>
                         </div>
+                        <button id="hdrFold" onclick="toggleHdr()" title="Hide / show the index ticker and buttons" aria-label="Hide or show top bar">▾</button>
                     </div>
                 </div>
             </div>

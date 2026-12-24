@@ -204,7 +204,7 @@ function displayPnlSummary(data) {
     
     const T = window.T || { isDark:()=>false, cardBg:()=>'#fff', cardBorder:()=>'#e5e7eb', textPrimary:()=>'#111827', textSecondary:()=>'#4b5563', textMuted:()=>'#9ca3af', profitBg:()=>document.documentElement.getAttribute('data-theme')==='krishna'?'#EEF3FC':'#f0fdf4', profitBorder:()=>document.documentElement.getAttribute('data-theme')==='krishna'?'#C7D6F2':'#bbf7d0', profitText:()=>document.documentElement.getAttribute('data-theme')==='krishna'?'#2456B8':'#16a34a', lossBg:()=>'#fef2f2', lossBorder:()=>'#fecaca', lossText:()=>'#dc2626' };
     const card = (label, value, valueColor, bgColor, borderColor, sub = '', tip = '') =>
-        `<div title="${tip}" style="background:${bgColor};border:1px solid ${borderColor};border-radius:6px;padding:6px 10px;display:flex;flex-direction:column;min-width:0;flex:1 1 0;">
+        `<div title="${tip}" style="background:${bgColor};border:1px solid ${borderColor};${document.documentElement.getAttribute('data-theme')==='krishna' ? 'border-top:3px solid #1B3F8B;' : ''}border-radius:6px;padding:6px 10px;display:flex;flex-direction:column;min-width:0;flex:1 1 0;">
             <div style="font-size:8px;color:${T.textMuted()};text-transform:uppercase;letter-spacing:.05em;">${label}</div>
             <div style="font-size:12px;font-weight:700;color:${valueColor};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${value}</div>
             ${sub ? `<div style="font-size:9px;color:${T.textMuted()};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sub}</div>` : ''}
@@ -225,7 +225,7 @@ function displayPnlSummary(data) {
         card('Brokerage',      displayBrokerage,      T.lossText(),      T.cardBg(),   T.cardBorder()) +
         card('Other Charges',  displayOtherCharges,   T.lossText(),      T.cardBg(),   T.cardBorder()) +
         card('Total Charges',  displayTotalCharges,   T.lossText(),      T.lossBg(),   T.lossBorder()) +
-        card('Used Margin',    displayUsedMargin,     T.warnText(),      T.warnBg(),   T.warnBorder()) +
+        (document.documentElement.getAttribute('data-theme')==='krishna' ? card('Used Margin', displayUsedMargin, '#1B3F8B', T.cardBg(), T.cardBorder()) : card('Used Margin',    displayUsedMargin,     T.warnText(),      T.warnBg(),   T.warnBorder())) +
         card('Avail Margin',   displayAvailableMargin, availableMargin >= 0 ? T.infoText() : T.lossText(), availableMargin >= 0 ? T.infoBg() : T.lossBg(), availableMargin >= 0 ? T.infoBorder() : T.lossBorder());
 }
 

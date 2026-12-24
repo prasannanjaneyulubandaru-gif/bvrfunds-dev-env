@@ -136,9 +136,9 @@
             --profit: #2456B8; --profit-bg: #EEF3FC; --profit-border: #C7D6F2;
             --tp-buy: #2456B8; --tp-buy-bg: #EEF3FC; --tp-buy-border: #C7D6F2; }
         /* Krishna: no green anywhere — positives, buys and teal controls in Krishna blue (losses stay red) */
-                [data-theme="krishna"] .text-green-300, [data-theme="krishna"] .text-emerald-300, [data-theme="krishna"] .text-teal-300 { color: #A9C1EE !important; }
+                [data-theme="krishna"] .text-green-300, [data-theme="krishna"] .text-emerald-300, [data-theme="krishna"] .text-teal-300 { color: #2456B8 !important; }
         [data-theme="krishna"] .border-green-300, [data-theme="krishna"] .border-teal-300 { border-color: #A9C1EE !important; }
-        [data-theme="krishna"] .text-green-400, [data-theme="krishna"] .text-emerald-400, [data-theme="krishna"] .text-teal-400 { color: #5B83D6 !important; }
+        [data-theme="krishna"] .text-green-400, [data-theme="krishna"] .text-emerald-400, [data-theme="krishna"] .text-teal-400 { color: #2456B8 !important; }
         [data-theme="krishna"] .border-green-400, [data-theme="krishna"] .border-teal-400 { border-color: #5B83D6 !important; }
         [data-theme="krishna"] .text-green-500, [data-theme="krishna"] .text-emerald-500, [data-theme="krishna"] .text-teal-500 { color: #2456B8 !important; }
         [data-theme="krishna"] .border-green-500, [data-theme="krishna"] .border-teal-500 { border-color: #2456B8 !important; }
@@ -199,6 +199,46 @@
         [data-theme="krishna"] .btn-danger { background-color: #B3261E; } [data-theme="krishna"] .btn-danger:hover { background-color: #8C1D18; }
         [data-theme="krishna"] .btn-warning { background-color: #0F2A5F; } [data-theme="krishna"] .btn-warning:hover { background-color: #0A1E45; }
         [data-theme="krishna"] [style*="background:#DC2626"] { background: #B3261E !important; }
+        /* Krishna: no light text inside buttons/badges — dark text on light chips (expired schedules keep their fade) */
+        [data-theme="krishna"] .text-red-100, [data-theme="krishna"] .text-red-200, [data-theme="krishna"] .text-red-300, [data-theme="krishna"] .text-red-400 { color: #B91C1C !important; }
+        [data-theme="krishna"] .bg-red-700\/40, [data-theme="krishna"] .bg-red-700\/50, [data-theme="krishna"] .bg-red-700\/60, [data-theme="krishna"] .bg-red-800\/40, [data-theme="krishna"] .bg-red-800\/50, [data-theme="krishna"] .bg-red-800\/60, [data-theme="krishna"] .bg-red-900\/40, [data-theme="krishna"] .bg-red-900\/50, [data-theme="krishna"] .bg-red-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-rose-100, [data-theme="krishna"] .text-rose-200, [data-theme="krishna"] .text-rose-300, [data-theme="krishna"] .text-rose-400 { color: #B91C1C !important; }
+        [data-theme="krishna"] .bg-rose-700\/40, [data-theme="krishna"] .bg-rose-700\/50, [data-theme="krishna"] .bg-rose-700\/60, [data-theme="krishna"] .bg-rose-800\/40, [data-theme="krishna"] .bg-rose-800\/50, [data-theme="krishna"] .bg-rose-800\/60, [data-theme="krishna"] .bg-rose-900\/40, [data-theme="krishna"] .bg-rose-900\/50, [data-theme="krishna"] .bg-rose-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-yellow-100, [data-theme="krishna"] .text-yellow-200, [data-theme="krishna"] .text-yellow-300, [data-theme="krishna"] .text-yellow-400 { color: #854D0E !important; }
+        [data-theme="krishna"] .bg-yellow-700\/40, [data-theme="krishna"] .bg-yellow-700\/50, [data-theme="krishna"] .bg-yellow-700\/60, [data-theme="krishna"] .bg-yellow-800\/40, [data-theme="krishna"] .bg-yellow-800\/50, [data-theme="krishna"] .bg-yellow-800\/60, [data-theme="krishna"] .bg-yellow-900\/40, [data-theme="krishna"] .bg-yellow-900\/50, [data-theme="krishna"] .bg-yellow-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-amber-100, [data-theme="krishna"] .text-amber-200, [data-theme="krishna"] .text-amber-300, [data-theme="krishna"] .text-amber-400 { color: #92400E !important; }
+        [data-theme="krishna"] .bg-amber-700\/40, [data-theme="krishna"] .bg-amber-700\/50, [data-theme="krishna"] .bg-amber-700\/60, [data-theme="krishna"] .bg-amber-800\/40, [data-theme="krishna"] .bg-amber-800\/50, [data-theme="krishna"] .bg-amber-800\/60, [data-theme="krishna"] .bg-amber-900\/40, [data-theme="krishna"] .bg-amber-900\/50, [data-theme="krishna"] .bg-amber-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-orange-100, [data-theme="krishna"] .text-orange-200, [data-theme="krishna"] .text-orange-300, [data-theme="krishna"] .text-orange-400 { color: #9A3412 !important; }
+        [data-theme="krishna"] .bg-orange-700\/40, [data-theme="krishna"] .bg-orange-700\/50, [data-theme="krishna"] .bg-orange-700\/60, [data-theme="krishna"] .bg-orange-800\/40, [data-theme="krishna"] .bg-orange-800\/50, [data-theme="krishna"] .bg-orange-800\/60, [data-theme="krishna"] .bg-orange-900\/40, [data-theme="krishna"] .bg-orange-900\/50, [data-theme="krishna"] .bg-orange-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-blue-100, [data-theme="krishna"] .text-blue-200, [data-theme="krishna"] .text-blue-300, [data-theme="krishna"] .text-blue-400 { color: #1B3F8B !important; }
+        [data-theme="krishna"] .bg-blue-700\/40, [data-theme="krishna"] .bg-blue-700\/50, [data-theme="krishna"] .bg-blue-700\/60, [data-theme="krishna"] .bg-blue-800\/40, [data-theme="krishna"] .bg-blue-800\/50, [data-theme="krishna"] .bg-blue-800\/60, [data-theme="krishna"] .bg-blue-900\/40, [data-theme="krishna"] .bg-blue-900\/50, [data-theme="krishna"] .bg-blue-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-sky-100, [data-theme="krishna"] .text-sky-200, [data-theme="krishna"] .text-sky-300, [data-theme="krishna"] .text-sky-400 { color: #1B3F8B !important; }
+        [data-theme="krishna"] .bg-sky-700\/40, [data-theme="krishna"] .bg-sky-700\/50, [data-theme="krishna"] .bg-sky-700\/60, [data-theme="krishna"] .bg-sky-800\/40, [data-theme="krishna"] .bg-sky-800\/50, [data-theme="krishna"] .bg-sky-800\/60, [data-theme="krishna"] .bg-sky-900\/40, [data-theme="krishna"] .bg-sky-900\/50, [data-theme="krishna"] .bg-sky-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-indigo-100, [data-theme="krishna"] .text-indigo-200, [data-theme="krishna"] .text-indigo-300, [data-theme="krishna"] .text-indigo-400 { color: #1B3F8B !important; }
+        [data-theme="krishna"] .bg-indigo-700\/40, [data-theme="krishna"] .bg-indigo-700\/50, [data-theme="krishna"] .bg-indigo-700\/60, [data-theme="krishna"] .bg-indigo-800\/40, [data-theme="krishna"] .bg-indigo-800\/50, [data-theme="krishna"] .bg-indigo-800\/60, [data-theme="krishna"] .bg-indigo-900\/40, [data-theme="krishna"] .bg-indigo-900\/50, [data-theme="krishna"] .bg-indigo-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-slate-100, [data-theme="krishna"] .text-slate-200, [data-theme="krishna"] .text-slate-300, [data-theme="krishna"] .text-slate-400 { color: #334155 !important; }
+        [data-theme="krishna"] .bg-slate-700\/40, [data-theme="krishna"] .bg-slate-700\/50, [data-theme="krishna"] .bg-slate-700\/60, [data-theme="krishna"] .bg-slate-800\/40, [data-theme="krishna"] .bg-slate-800\/50, [data-theme="krishna"] .bg-slate-800\/60, [data-theme="krishna"] .bg-slate-900\/40, [data-theme="krishna"] .bg-slate-900\/50, [data-theme="krishna"] .bg-slate-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-purple-100, [data-theme="krishna"] .text-purple-200, [data-theme="krishna"] .text-purple-300, [data-theme="krishna"] .text-purple-400 { color: #6B21A8 !important; }
+        [data-theme="krishna"] .bg-purple-700\/40, [data-theme="krishna"] .bg-purple-700\/50, [data-theme="krishna"] .bg-purple-700\/60, [data-theme="krishna"] .bg-purple-800\/40, [data-theme="krishna"] .bg-purple-800\/50, [data-theme="krishna"] .bg-purple-800\/60, [data-theme="krishna"] .bg-purple-900\/40, [data-theme="krishna"] .bg-purple-900\/50, [data-theme="krishna"] .bg-purple-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-violet-100, [data-theme="krishna"] .text-violet-200, [data-theme="krishna"] .text-violet-300, [data-theme="krishna"] .text-violet-400 { color: #6B21A8 !important; }
+        [data-theme="krishna"] .bg-violet-700\/40, [data-theme="krishna"] .bg-violet-700\/50, [data-theme="krishna"] .bg-violet-700\/60, [data-theme="krishna"] .bg-violet-800\/40, [data-theme="krishna"] .bg-violet-800\/50, [data-theme="krishna"] .bg-violet-800\/60, [data-theme="krishna"] .bg-violet-900\/40, [data-theme="krishna"] .bg-violet-900\/50, [data-theme="krishna"] .bg-violet-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-green-100, [data-theme="krishna"] .text-green-200, [data-theme="krishna"] .text-green-300, [data-theme="krishna"] .text-green-400 { color: #2456B8 !important; }
+        [data-theme="krishna"] .bg-green-700\/40, [data-theme="krishna"] .bg-green-700\/50, [data-theme="krishna"] .bg-green-700\/60, [data-theme="krishna"] .bg-green-800\/40, [data-theme="krishna"] .bg-green-800\/50, [data-theme="krishna"] .bg-green-800\/60, [data-theme="krishna"] .bg-green-900\/40, [data-theme="krishna"] .bg-green-900\/50, [data-theme="krishna"] .bg-green-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-emerald-100, [data-theme="krishna"] .text-emerald-200, [data-theme="krishna"] .text-emerald-300, [data-theme="krishna"] .text-emerald-400 { color: #2456B8 !important; }
+        [data-theme="krishna"] .bg-emerald-700\/40, [data-theme="krishna"] .bg-emerald-700\/50, [data-theme="krishna"] .bg-emerald-700\/60, [data-theme="krishna"] .bg-emerald-800\/40, [data-theme="krishna"] .bg-emerald-800\/50, [data-theme="krishna"] .bg-emerald-800\/60, [data-theme="krishna"] .bg-emerald-900\/40, [data-theme="krishna"] .bg-emerald-900\/50, [data-theme="krishna"] .bg-emerald-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-teal-100, [data-theme="krishna"] .text-teal-200, [data-theme="krishna"] .text-teal-300, [data-theme="krishna"] .text-teal-400 { color: #1B3F8B !important; }
+        [data-theme="krishna"] .bg-teal-700\/40, [data-theme="krishna"] .bg-teal-700\/50, [data-theme="krishna"] .bg-teal-700\/60, [data-theme="krishna"] .bg-teal-800\/40, [data-theme="krishna"] .bg-teal-800\/50, [data-theme="krishna"] .bg-teal-800\/60, [data-theme="krishna"] .bg-teal-900\/40, [data-theme="krishna"] .bg-teal-900\/50, [data-theme="krishna"] .bg-teal-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-cyan-100, [data-theme="krishna"] .text-cyan-200, [data-theme="krishna"] .text-cyan-300, [data-theme="krishna"] .text-cyan-400 { color: #1B3F8B !important; }
+        [data-theme="krishna"] .bg-cyan-700\/40, [data-theme="krishna"] .bg-cyan-700\/50, [data-theme="krishna"] .bg-cyan-700\/60, [data-theme="krishna"] .bg-cyan-800\/40, [data-theme="krishna"] .bg-cyan-800\/50, [data-theme="krishna"] .bg-cyan-800\/60, [data-theme="krishna"] .bg-cyan-900\/40, [data-theme="krishna"] .bg-cyan-900\/50, [data-theme="krishna"] .bg-cyan-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .text-lime-100, [data-theme="krishna"] .text-lime-200, [data-theme="krishna"] .text-lime-300, [data-theme="krishna"] .text-lime-400 { color: #2456B8 !important; }
+        [data-theme="krishna"] .bg-lime-700\/40, [data-theme="krishna"] .bg-lime-700\/50, [data-theme="krishna"] .bg-lime-700\/60, [data-theme="krishna"] .bg-lime-800\/40, [data-theme="krishna"] .bg-lime-800\/50, [data-theme="krishna"] .bg-lime-800\/60, [data-theme="krishna"] .bg-lime-900\/40, [data-theme="krishna"] .bg-lime-900\/50, [data-theme="krishna"] .bg-lime-900\/60 { background-color: transparent !important; }
+        [data-theme="krishna"] .sc-badge { background: #E5E7EB; color: #1F2937; }
+        [data-theme="krishna"] .sc-b-o, [data-theme="krishna"] .sc-b-p { background: #DCE6F8; color: #1B3F8B; }
+        [data-theme="krishna"] .sc-b-f { background: #FEF3C7; color: #854D0E; }
+        [data-theme="krishna"] .sc-b-d { background: #DCE6F8; color: #1B3F8B; }
+        [data-theme="krishna"] .sc-b-x { background: #FEE2E2; color: #B91C1C; }
+        [data-theme="krishna"] .sc-tab { color: #1F2937; }
+        [data-theme="krishna"] .sc-tab.on { background: #1B3F8B; color: #fff; border-color: #1B3F8B; }
         /* the broker's colour band on top of every page, and its name in that colour */
         [data-theme="krishna"] #profileSection { border-bottom: 4px solid #1B3F8B !important; }
         [data-theme="kesari"] #profileSection { border-bottom: 4px solid #C85A00 !important; }
@@ -2005,7 +2045,7 @@
     <script src="exit_rules.js?v=20261224b"></script>
     <script src="manage_positions.js?v=20261224d"></script>
     <script src="logout_handler.js?v=20261224b"></script>
-    <script src="dashboard.js?v=20261224d"></script>
+    <script src="dashboard.js?v=20261224g"></script>
     <script src="ticker.js?v=20261224b"></script>
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>

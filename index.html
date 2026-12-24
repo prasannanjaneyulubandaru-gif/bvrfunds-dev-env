@@ -11,7 +11,7 @@
             try { b = sessionStorage.getItem('access_token') ? (sessionStorage.getItem('access_token') === 'angel' ? 'angel' : 'kite') : (localStorage.getItem('bvr_broker') || 'kite'); try { sessionStorage.setItem('broker', b); } catch (e) {} if (!sessionStorage.getItem('access_token')) sessionStorage.removeItem('broker'); t = localStorage.getItem('bvr_theme_' + b); } catch (e) {}
             t = t || 'auto';
             if (t === 'auto') t = b === 'angel' ? 'krishna' : 'burgundy';     // theme follows the broker of this tab
-            if (t !== 'light') document.documentElement.setAttribute('data-theme', t);
+            if (t === 'ironkrishna') { document.documentElement.classList.add('ik'); t = 'dark'; } if (t !== 'light') document.documentElement.setAttribute('data-theme', t);
             document.title = (b === 'angel' ? 'Angel One' : 'Kite') + ' · BVR Funds';
             try { if (localStorage.getItem('bvr_hdr_min') === '1') document.documentElement.classList.add('hdr-min'); } catch (e) {}
         })();
@@ -1921,6 +1921,25 @@
         [data-theme="ironkrishna"] { --th-primary: #B3121A; --th-profit: #2456B8; --th-profit-bg: #EEF3FC; --th-profit-bd: #C7D6F2; --th-loss: #DC2626; --th-up-rgb: 36,86,184; --th-dn-rgb: 220,70,85; }
         [data-theme="ironkrishna"] #profileInitials { color:#fff !important; } [data-theme="ironkrishna"] .from-orange-400.to-red-500 { background-image: linear-gradient(135deg, #B3121A, #1B3F8B) !important; }
         [data-theme="ironkrishna"] { --th-primary: #B3121A; --th-profit: #2456B8; --th-profit-bg: #EEF3FC; --th-profit-bd: #C7D6F2; --th-loss: #DC2626; --th-up-rgb: 36,86,184; --th-dn-rgb: 220,70,85; }
+            /* ── Iron Krishna: Krishna-navy background, white text, Iron Man red as the accent (rides on Dark) ── */
+        html.ik[data-theme="dark"] { --primary: #E3262F; --primary-hover: #B3121A; --primary-muted: rgba(227,38,47,0.16);
+            --app-bg: #0A1838; --sidebar-bg: #0D1F47; --surface: #112757; --surface2: #153066; --border: #23407A; --border-strong: #2E4F8F;
+            --text-primary: #FFFFFF; --text-secondary: #D3DCEE; --text-muted: #A9B8D6; --text-label: #BFCBE3;
+            --card-bg: #112757; --card-border: #23407A; --input-bg: #153066; --input-border: #2E4F8F; --input-text: #fff;
+            --modal-bg: #112757; --modal-border: #23407A; --modal-header: #fff;
+            --tp-accent: #E3262F; --tp-accent-light: rgba(227,38,47,0.10); --tp-accent-mid: rgba(227,38,47,0.2);
+            --k-00bfa5: #E3262F; --k-00a896: #B3121A; --k-14b8a6: #E3262F; --k-0d9488: #E3262F; --k-5eead4: #FF6B72;
+            --kr-0-191-165: 227,38,47; --kr-20-184-166: 227,38,47;
+            --pr-bar: #153066; --pr-bar-b: #2E4F8F; --pr-on: #E3262F; --pr-on-t: #fff; }
+        html.ik body, html.ik #mainContent { background: #0A1838; }
+        html.ik #profileSection { border-bottom: 4px solid #E3262F !important; }
+        html.ik #profileName { color: #fff !important; }
+        html.ik .from-orange-400.to-red-500 { background-image: linear-gradient(135deg, #E3262F, #B3121A) !important; }
+        html.ik .btn-danger { background-color: #E3262F; } html.ik .btn-danger:hover { background-color: #B3121A; }
+        html.ik .btn-warning { background-color: #fff; color: #0A1838 !important; } html.ik .btn-warning:hover { background-color: #D3DCEE; }
+        html.ik .text-gray-400, html.ik .text-gray-500 { color: #BFCBE3 !important; }
+        html.ik .sc-tab.on, html.ik .sc-seg button.on { background: #E3262F; color: #fff; border-color: #E3262F; }
+        html.ik #prOut .hv-card.hv-done { opacity: 1; }
     </style>
 </head>
 <body class="min-h-screen">
@@ -2014,7 +2033,7 @@
         </div>
     </div>
 
-    <script src="angel_login.js?v=20261224j"></script>
+    <script src="angel_login.js?v=20261224k"></script>
     <!-- TOKEN PROCESSING PAGE -->
     <div id="tokenPage" class="hidden min-h-screen flex items-center justify-center bg-gray-50">
         <div class="w-full max-w-md p-8">
@@ -2565,7 +2584,7 @@
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────
         const THEMES = [['auto', 'Auto by broker', 'linear-gradient(90deg,#1B3F8B 50%,#7B1E3A 50%)'],
-                        ['krishna', 'Krishna blue', '#1B3F8B'], ['burgundy', 'Burgundy', '#7B1E3A'], ['ironman', 'Iron Man', 'linear-gradient(90deg,#B3121A 50%,#C9A227 50%)'], ['ironkrishna', 'Iron Krishna', 'linear-gradient(90deg,#B3121A 50%,#1B3F8B 50%)'], ['kesari', 'Kesari', '#E8740C'],
+                        ['krishna', 'Krishna blue', '#1B3F8B'], ['burgundy', 'Burgundy', '#7B1E3A'], ['ironman', 'Iron Man', 'linear-gradient(90deg,#B3121A 50%,#C9A227 50%)'], ['ironkrishna', 'Iron Krishna', 'linear-gradient(90deg,#0A1838 60%,#E3262F 60%)'], ['kesari', 'Kesari', '#E8740C'],
                         ['light', 'Light', '#ffffff'], ['dark', 'Dark', '#0f1f33']];
         function themeBroker() { try { const tk = sessionStorage.getItem('access_token'); if (tk) return tk === 'angel' ? 'angel' : 'kite'; return localStorage.getItem('bvr_broker') || 'kite'; } catch (e) { return 'kite'; } }   // a logged-in tab follows its own session
         function themeChoice() { try { return localStorage.getItem('bvr_theme_' + themeBroker()) || 'auto'; } catch (e) { return 'auto'; } }   // each broker keeps its own theme
@@ -2577,8 +2596,9 @@
 
         function applyTheme(theme) {
             const t = theme || getTheme();
+            document.documentElement.classList.toggle('ik', t === 'ironkrishna');
             if (t === 'light') document.documentElement.removeAttribute('data-theme');
-            else document.documentElement.setAttribute('data-theme', t);
+            else document.documentElement.setAttribute('data-theme', t === 'ironkrishna' ? 'dark' : t);
         }
 
         function setTheme(choice) {
@@ -2613,7 +2633,7 @@
 
         // ── THEME HELPER — used by JS modules ─────────────────────
         window.T = {
-            isDark: () => getTheme() === 'dark',
+            isDark: () => getTheme() === 'dark' || getTheme() === 'ironkrishna',
             // card backgrounds
             cardBg:     () => window.T.isDark() ? '#162840' : '#ffffff',
             cardBorder: () => window.T.isDark() ? '#1e3a5a' : '#e5e7eb',

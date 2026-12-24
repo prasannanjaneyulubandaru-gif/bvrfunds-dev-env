@@ -19,6 +19,7 @@
         // theme follows the broker you click (only when the theme is on Auto)
         let ch = 'auto'; try { ch = localStorage.getItem('bvr_theme_' + b) || 'auto'; } catch (e) {}
         if (ch === 'auto') ch = b === 'angel' ? 'krishna' : 'burgundy';
+        document.documentElement.classList.toggle('ik', ch === 'ironkrishna'); if (ch === 'ironkrishna') ch = 'dark';
         if (ch === 'light') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', ch);
         document.title = (b === 'angel' ? 'Angel One' : 'Kite') + ' · BVR Funds';
     }

@@ -7,9 +7,12 @@
     <script>
         // Apply saved theme before first paint (default: dark) to avoid a light flash
         (function () {
-            var t = null;
-            try { t = localStorage.getItem('bvr_theme'); } catch (e) {}
-            if ((t || 'dark') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+            var t = null, b = null;
+            try { t = localStorage.getItem('bvr_theme'); b = sessionStorage.getItem('broker'); } catch (e) {}
+            t = t || 'auto';
+            if (t === 'auto') t = b === 'angel' ? 'krishna' : 'kesari';     // theme follows the broker of this tab
+            if (t !== 'light') document.documentElement.setAttribute('data-theme', t);
+            document.title = (b === 'angel' ? 'Angel One' : 'Kite') + ' · BVR Funds';
         })();
     </script>
     <script>window.segOf = s => /^(SENSEX|BANKEX)/.test(String(s || '')) ? 'BFO' : 'NFO';   // SENSEX F&O is on BFO</script>
@@ -111,6 +114,37 @@
             --tp-font: 'JetBrains Mono', 'Fira Mono', monospace;
             --tp-ui-font: 'DM Sans', 'Inter', sans-serif;
         }
+
+        /* ── BROKER THEMES (white base, like Light, with the broker's colour) ── */
+        [data-theme="krishna"] {      /* Angel One — Neela Krishna */
+            --primary: #1B3F8B; --primary-hover: #153170; --primary-muted: rgba(27,63,139,0.10);
+            --surface2: #F5F7FB; --border: #D6DEEC; --border-strong: #C3CEE2; --card-border: #D6DEEC;
+            --input-border: #C3CEE2; --modal-border: #D6DEEC;
+            --tp-bg: #F5F7FB; --tp-surface2: #F8FAFD; --tp-border: #D6DEEC; --tp-border-strong: #C3CEE2;
+            --tp-accent: #1B3F8B; --tp-accent-light: rgba(27,63,139,0.07); --tp-accent-mid: rgba(27,63,139,0.14);
+            --tp-itm: rgba(27,63,139,0.035); --brand-soft: #E8EEF9;
+        }
+        [data-theme="kesari"] {       /* Kite — Kesari */
+            --primary: #E8740C; --primary-hover: #C85A00; --primary-muted: rgba(232,116,12,0.10);
+            --surface2: #FBF8F4; --border: #EADFD2; --border-strong: #DCCBB8; --card-border: #EADFD2;
+            --input-border: #DCCBB8; --modal-border: #EADFD2;
+            --tp-bg: #FBF8F4; --tp-surface2: #FDFBF8; --tp-border: #EADFD2; --tp-border-strong: #DCCBB8;
+            --tp-accent: #E8740C; --tp-accent-light: rgba(232,116,12,0.07); --tp-accent-mid: rgba(232,116,12,0.14);
+            --tp-itm: rgba(232,116,12,0.035); --brand-soft: #FDF0E4;
+        }
+        /* the broker's colour band on top of every page, and its name in that colour */
+        [data-theme="krishna"] #profileSection { border-bottom: 4px solid #1B3F8B !important; }
+        [data-theme="kesari"] #profileSection { border-bottom: 4px solid #C85A00 !important; }
+        [data-theme="krishna"] #profileName { color: #1B3F8B !important; }
+        [data-theme="kesari"] #profileName { color: #C85A00 !important; }
+        /* settings menu */
+        #setBtn { font-size: 15px; line-height: 1; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text-primary); cursor: pointer; }
+        #setPop { position: fixed; z-index: 9999; min-width: 230px; background: var(--modal-bg); border: 1px solid var(--modal-border); border-radius: 12px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+        #setPop .sp-h { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--text-label); text-transform: uppercase; margin: 2px 4px 6px; }
+        #setPop button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 8px; border-radius: 8px; font-size: 13px; color: var(--text-primary); background: none; border: 0; cursor: pointer; text-align: left; }
+        #setPop button:hover { background: var(--surface2); }
+        #setPop button.on { background: var(--primary-muted); font-weight: 700; }
+        #setPop .sw { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); flex: none; }
 
         /* ── DARK THEME ── */
         [data-theme="dark"] {
@@ -1288,7 +1322,7 @@
             <span></span><span></span><span></span>
         </button>
         <span class="mobile-logo">BVR Funds</span>
-        <button id="mobile-theme-btn" onclick="toggleTheme()" style="background:none;border:1px solid var(--primary);color:var(--primary);border-radius:5px;font-size:10px;font-weight:700;padding:4px 8px;cursor:pointer;white-space:nowrap;">🌙 Dark</button>
+        <button id="mobile-theme-btn" onclick="openSettings(this)" aria-label="Settings" style="background:none;border:1px solid var(--primary);color:var(--primary);border-radius:5px;font-size:12px;padding:3px 7px;cursor:pointer;">⚙️</button>
         <div id="mobile-emergency">
             <button onclick="exitAllPositions()" style="background:#DC2626;color:#fff;">Exit All</button>
             <button onclick="cancelAllOrders()" style="background:#D97706;color:#fff;">Cancel All</button>
@@ -1371,7 +1405,7 @@
         </div>
     </div>
 
-    <script src="angel_login.js?v=20261224b"></script>
+    <script src="angel_login.js?v=20261224c"></script>
     <!-- TOKEN PROCESSING PAGE -->
     <div id="tokenPage" class="hidden min-h-screen flex items-center justify-center bg-gray-50">
         <div class="w-full max-w-md p-8">
@@ -1464,9 +1498,7 @@
                         <div class="idx-ticker hdr-idx" id="idxTicker"></div>
                     </div>
                     <div class="flex items-center gap-3">
-                        <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 py-1.5 rounded-lg font-semibold text-xs border transition-all" title="Toggle theme">
-                            🌙 Dark
-                        </button>
+                        <button id="setBtn" onclick="openSettings(this)" title="Settings" aria-label="Settings">⚙️</button>
                         <button onclick="exitAllPositions()" class="btn-danger text-white font-semibold px-3 py-1.5 rounded-lg text-xs">
                             Exit All
                         </button>
@@ -1901,7 +1933,7 @@
     <script src="depth.js?v=20261224b"></script>
     <script src="basket_manager.js?v=20261224b"></script>
     <script src="emergency_actions.js?v=20261224b"></script>
-    <script src="login.js?v=20261224b"></script>
+    <script src="login.js?v=20261224c"></script>
     <script src="server_controls.js?v=20261224b"></script>
     <script src="exit_rules.js?v=20261224b"></script>
     <script src="manage_positions.js?v=20261224b"></script>
@@ -1922,36 +1954,46 @@
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────
-        function getTheme() { return localStorage.getItem('bvr_theme') || 'dark'; }
-
-        function applyTheme(theme) {
-            document.documentElement.setAttribute('data-theme', theme === 'dark' ? 'dark' : '');
-            const btn = document.getElementById('themeToggleBtn');
-            if (btn) {
-                if (theme === 'dark') {
-                    btn.textContent = '☀️ Light';
-                    const mBtn = document.getElementById('mobile-theme-btn');
-                    if (mBtn) mBtn.textContent = '☀️ Light';
-                    btn.style.background = 'rgba(0,191,165,0.15)';
-                    btn.style.borderColor = '#00bfa5';
-                    btn.style.color = '#00bfa5';
-                } else {
-                    btn.textContent = '🌙 Dark';
-                    const mBtn = document.getElementById('mobile-theme-btn');
-                    if (mBtn) mBtn.textContent = '🌙 Dark';
-                    btn.style.background = 'rgba(254,74,3,0.08)';
-                    btn.style.borderColor = '#FE4A03';
-                    btn.style.color = '#FE4A03';
-                }
-            }
+        const THEMES = [['auto', 'Auto by broker', 'linear-gradient(90deg,#1B3F8B 50%,#E8740C 50%)'],
+                        ['krishna', 'Krishna blue', '#1B3F8B'], ['kesari', 'Kesari', '#E8740C'],
+                        ['light', 'Light', '#ffffff'], ['dark', 'Dark', '#0f1f33']];
+        function themeChoice() { try { return localStorage.getItem('bvr_theme') || 'auto'; } catch (e) { return 'auto'; } }
+        function getTheme() {          // the theme in effect for this tab
+            let t = themeChoice();
+            if (t === 'auto') { let b = null; try { b = sessionStorage.getItem('broker'); } catch (e) { /* */ } t = b === 'angel' ? 'krishna' : 'kesari'; }
+            return t;
         }
 
-        function toggleTheme() {
-            const next = getTheme() === 'dark' ? 'light' : 'dark';
-            localStorage.setItem('bvr_theme', next);
-            applyTheme(next);
-            // Re-render dynamic content so JS-injected cards pick up new theme
+        function applyTheme(theme) {
+            const t = theme || getTheme();
+            if (t === 'light') document.documentElement.removeAttribute('data-theme');
+            else document.documentElement.setAttribute('data-theme', t);
+        }
+
+        function setTheme(choice) {
+            try { localStorage.setItem('bvr_theme', choice); } catch (e) { /* */ }
+            applyTheme();
             if (window.DashboardModule) window.DashboardModule.refresh.pnl();
+            document.getElementById('setPop')?.remove();
+        }
+        function toggleTheme() { setTheme(getTheme() === 'dark' ? 'light' : 'dark'); }     // older callers
+
+        function openSettings(anchor) {
+            const old = document.getElementById('setPop');
+            if (old) { old.remove(); return; }
+            const cur = themeChoice();
+            const pop = document.createElement('div');
+            pop.id = 'setPop';
+            pop.innerHTML = '<div class="sp-h">Theme</div>' + THEMES.map(([k, l, c]) =>
+                `<button class="${k === cur ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw" style="background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')
+                + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Auto: Krishna blue on Angel One, Kesari on Kite</div>';
+            document.body.appendChild(pop);
+            const r = anchor.getBoundingClientRect();
+            pop.style.top = (r.bottom + 6) + 'px';
+            pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth)) + 'px';
+            setTimeout(() => document.addEventListener('click', function off(e) {
+                if (!pop.contains(e.target) && e.target !== anchor) { pop.remove(); document.removeEventListener('click', off); }
+            }), 0);
         }
 
         // Apply on load immediately

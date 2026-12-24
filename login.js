@@ -299,6 +299,8 @@ async function completeLogin(requestToken) {
         if (response.ok && data.success) {
             sessionStorage.setItem('access_token', data.access_token);
             sessionStorage.setItem('user_id', data.user_id);
+            sessionStorage.setItem('broker', 'kite');
+            try { if (window.applyTheme) applyTheme(); document.title = 'Kite · BVR Funds'; } catch (e) { /* */ }
             state.accessToken = data.access_token;
             state.userId = data.user_id;
             

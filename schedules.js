@@ -67,14 +67,19 @@
         <div class="scStratBox">
           <div class="sc-card sc-mt">
             <div class="sc-sec0">Entry</div>
-            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Opposing candles']], 'time')}</div>
+            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Recovery watch']], 'time')}</div>
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
-                <span>Watches <span class="scIdxName">NIFTY</span></span><select id="scRevTf"><option value="30" selected>30-min</option><option value="60">60-min</option></select>
-                <span>candles from 09:15 (closed candles only) · enters when a candle closes in the opposite colour and takes back</span>
-                <input id="scRevCover" type="number" min="10" max="200" step="5" value="70" style="width:64px"><span>% of the previous candle · watch until</span>
-                <input id="scRevUntil" type="time" min="10:15" max="15:20" value="14:00"><span>then</span>
+                <span><b>Recovery watch</b> on <span class="scIdxName">NIFTY</span> — the first layer that fires enters, once a day</span></div>
+            <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRev30" checked> ① 30-min candles</label>
+                <span>a closed candle in the opposite colour takes back</span><input id="scRev30c" type="number" min="10" max="200" step="5" value="70" style="width:64px"><span>% of the one before</span></div>
+            <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRev60" checked> ② 60-min candles</label>
+                <span>same rule on hourly candles</span><input id="scRev60c" type="number" min="10" max="200" step="5" value="70" style="width:64px"><span>%</span></div>
+            <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRevD" checked> ③ Day range</label>
+                <span>from</span><input id="scRevDf" type="time" min="09:20" max="15:15" value="11:15"><span>enters the moment it is back</span>
+                <input id="scRevDp" type="number" min="10" max="90" step="5" value="50" style="width:64px"><span>% of the day's range from the latest extreme (live, no candle close)</span></div>
+            <div class="sc-row hidden scRevL"><span>Watch until</span><input id="scRevUntil" type="time" min="09:45" max="15:20" value="14:00"><span>then</span>
                 <select id="scRevEnd"><option value="skip">skip the day</option><option value="deploy">deploy anyway</option></select>
-                <span class="text-xs text-gray-500">Telegram heads-up 5 min before a candle that is on course closes · one entry a day</span></div>
+                <span class="text-xs text-gray-500">candle layers: Telegram heads-up 5 min before a close that is on course · day range deploys at once</span></div>
             <div class="sc-row" id="scTimeRow"><label>Time</label><input id="scAt" type="time" min="09:15" max="15:29" step="1" value="09:20"><span class="text-xs text-gray-500">seconds allowed, e.g. 09:15:30</span></div>
             <div class="sc-row sc-rep"><label class="sc-chk"><input type="checkbox" id="scRep" onchange="repUi('sc')"> 🔁 Repeat on</label>
                 <span id="scRepW" class="sc-inline sc-dim">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => `<label class="sc-chk"><input type="checkbox" class="scDay" value="${i}" checked> ${d}</label>`).join('')}
@@ -129,7 +134,7 @@
         $('scStrat').onclick = picker;
         segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
-            $('scRevRow').classList.toggle('hidden', v !== 'reversal');
+            $('scRevRow').classList.toggle('hidden', v !== 'reversal'); document.querySelectorAll('.scRevL').forEach(e => e.classList.toggle('hidden', v !== 'reversal'));
             const w = ['reversal'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
             $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
@@ -174,7 +179,7 @@
     // the Entry card's watch trigger (opposing candles) decides the entry minute in backtests too
     function sbTrig() {
         const k = segVal('scTrig');
-        if (k === 'reversal') return { kind: k, tf: +$('scRevTf').value, cover: +$('scRevCover').value, until: $('scRevUntil').value, at_end: $('scRevEnd').value };
+        if (k === 'reversal') return revGet();
         return null;
     }
     const SB = { on: false, stop: false };
@@ -375,7 +380,7 @@
         const kind = now ? 'time' : segVal('scTrig');
         if (now) body.trigger = { kind, at: 'now' };
         else if (kind === 'time') body.trigger = { kind, at: $('scAt').value };
-        else if (kind === 'reversal') body.trigger = { kind, tf: +$('scRevTf').value, cover: +$('scRevCover').value, until: $('scRevUntil').value, at_end: $('scRevEnd').value };
+        else if (kind === 'reversal') body.trigger = revGet();
         else if ($('scOp').value === 'between') body.trigger = { kind, op: 'between', low: +$('scLevel').value, high: +$('scHigh').value };
         else body.trigger = { kind, op: $('scOp').value, level: +$('scLevel').value };
         body.repeat = !now && ['time', 'reversal'].includes(kind) ? repGet('sc') : null;
@@ -684,7 +689,7 @@
             const t = s.trigger || {};
             clickSeg('scTrig', t.kind);
             if (t.kind === 'time') $('scAt').value = t.at;
-            else if (t.kind === 'reversal') { $('scRevTf').value = t.tf; $('scRevCover').value = t.cover; $('scRevUntil').value = t.until; $('scRevEnd').value = t.at_end; }
+            else if (t.kind === 'reversal') revSet(t);
             else { $('scOp').value = t.op; $('scOp').onchange(); $('scLevel').value = t.op === 'between' ? t.low : t.level; if (t.op === 'between') $('scHigh').value = t.high; }
             repSet('sc', s.repeat, t.at);
             const x = s.exit || {};
@@ -839,9 +844,19 @@
         } catch (e) { $('nbMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
         finally { NB.busy = false; }
     };
+    function revGet() { return { kind: 'reversal', until: $('scRevUntil').value, at_end: $('scRevEnd').value, layers: { c30: { on: $('scRev30').checked, cover: +$('scRev30c').value }, c60: { on: $('scRev60').checked, cover: +$('scRev60c').value }, day: { on: $('scRevD').checked, from: $('scRevDf').value, pct: +$('scRevDp').value } } }; }
+    function revSet(t) {
+        const L = t.layers || { c30: { on: t.tf == 30, cover: t.cover }, c60: { on: t.tf == 60, cover: t.cover }, day: { on: false } };
+        $('scRev30').checked = !!L.c30.on; $('scRev30c').value = L.c30.cover || 70;
+        $('scRev60').checked = !!L.c60.on; $('scRev60c').value = L.c60.cover || 70;
+        $('scRevD').checked = !!L.day.on; $('scRevDf').value = L.day.from || '11:15'; $('scRevDp').value = L.day.pct || 50;
+        $('scRevUntil').value = t.until || '14:00'; $('scRevEnd').value = t.at_end || 'skip';
+    }
     function trigTxt(t, idx) {
         const n = idx ? idx + ' ' : '';
-        return `when a ${t.tf}-min ${n}candle closes opposite and takes back ${t.cover}% of the one before (until ${t.until}, then ${t.at_end === 'deploy' ? 'deploy anyway' : 'skip'})`;
+        const L = t.layers || { c30: { on: t.tf == 30, cover: t.cover }, c60: { on: t.tf == 60, cover: t.cover }, day: { on: false } };
+        const ls = [L.c30.on && `30-min ${L.c30.cover}%`, L.c60.on && `60-min ${L.c60.cover}%`, L.day.on && `day range ${L.day.pct}% from ${L.day.from}`].filter(Boolean);
+        return `recovery watch on ${n}(${ls.join(' · ')}) until ${t.until}, then ${t.at_end === 'deploy' ? 'deploy anyway' : 'skip'}`;
     }
     window.scFireNow = async id => {
         const s = (S.items || []).find(x => x.id === id);

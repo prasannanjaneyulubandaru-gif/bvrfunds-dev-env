@@ -29,6 +29,9 @@
     // Leg: [side, type, strike, lots ×, expiry tag]  ·  tags: (none) selected expiry, 'm' monthly, 'n' next expiry,
     //       'near'/'next' futures.  p.in / p.out = butterfly ITM / OTM distances.
     const STRATS = {
+        spread_pair: { name: 'Bull Put + Bear Call Spread', dir: 'flat', cat: 'Vertical spreads', tag: 'credit · capped loss · 1:3 hedges',
+            sub: 'Both credit spreads in one click: sell ATM call + put, buy as hedges the OTM call and put priced at ~⅓ of the ATM premium (₹100 against ₹300) — profits if the market holds',
+            legs: a => [['BUY', 'CE', 'third'], ['BUY', 'PE', 'third'], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         // options-only versions of Shield + Fly: same payoff at expiry, margin ≈ the premium paid (no future)
         bear_put_ladder: { uses: ['in', 'out'], name: 'Bear Put Ladder', dir: 'down', cat: 'Spreads', tag: 'options only · margin ≈ premium',
             sub: 'Same payoff as Bear Shield + Put Fly without the future: buy ITM put, sell 1 ATM put, buy OTM put — profit grows below the OTM strike, loss capped at the debit',
@@ -81,9 +84,6 @@
             legs: (a, p) => [['BUY', 'CE', a + p.hedge], ['BUY', 'PE', a - p.hedge], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         short_strangle: { uses: ['wing', 'hedge'], name: 'Short Strangle', dir: 'flat', cat: 'Premium selling', tag: 'hedged · a.k.a. iron condor', sub: 'Sell OTM CE + PE, buy hedges further out',
             legs: (a, p) => [['BUY', 'CE', a + p.wing + p.hedge], ['BUY', 'PE', a - p.wing - p.hedge], ['SELL', 'CE', a + p.wing], ['SELL', 'PE', a - p.wing]] },
-        spread_pair: { name: 'Bull Put + Bear Call Spread', dir: 'flat', cat: 'Vertical spreads', tag: 'credit · capped loss · 1:3 hedges',
-            sub: 'Both credit spreads in one click: sell ATM call + put, buy as hedges the OTM call and put priced at ~⅓ of the ATM premium (₹100 against ₹300) — profits if the market holds',
-            legs: a => [['BUY', 'CE', 'third'], ['BUY', 'PE', 'third'], ['SELL', 'CE', a], ['SELL', 'PE', a]] },
         bull_put: { name: 'Bull Put Spread', dir: 'up', cat: 'Vertical spreads', tag: 'credit · capped loss · 1:3 hedge', sub: 'Sell ATM put, buy as hedge the lower put priced at ~⅓ of its premium — profits if the market holds or rises',
             legs: a => [['BUY', 'PE', 'third'], ['SELL', 'PE', a]] },
         bear_call: { name: 'Bear Call Spread', dir: 'down', cat: 'Vertical spreads', tag: 'credit · capped loss · 1:3 hedge', sub: 'Sell ATM call, buy as hedge the higher call priced at ~⅓ of its premium — profits if the market holds or falls',

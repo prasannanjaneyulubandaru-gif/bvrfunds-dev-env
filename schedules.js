@@ -481,7 +481,7 @@
         const o = $('prOut'); if (!o) return;
         const f = $('prFrom').value, t = $('prTo').value, cnt = m => PR.filter(r => r.mode === m).length;
         $('prTabs').innerHTML = [['live', '⚡ Live'], ['paper', '📝 Paper']].map(([m, l]) =>
-            `<button type="button" class="sc-x ${PR_MODE === m ? 'sc-ed' : ''}" style="flex:1;padding:8px;font-weight:700;${PR_MODE === m ? 'border-color:var(--k-14b8a6, #14b8a6);background:var(--pr-on, #134e4a);color:var(--pr-on-t, inherit)' : ''}" onclick="prMode('${m}')">${l} <small class="text-gray-400">${cnt(m)}</small></button>`).join('');
+            `<button type="button" class="pr-tab" style="flex:1;padding:8px;font-weight:700;border-radius:6px;border:1px solid ${PR_MODE === m ? 'var(--primary)' : 'var(--border)'};background:${PR_MODE === m ? 'var(--primary)' : 'transparent'};color:${PR_MODE === m ? '#fff' : 'var(--text-primary)'}" onclick="prMode('${m}')">${l} <small style="color:inherit;opacity:.8">${cnt(m)}</small></button>`).join('');
         const R = PR.filter(r => r.mode === PR_MODE && (!f || r.day >= f) && (!t || r.day <= t) && (!PR_UND || r.index === PR_UND));
         if (!R.length) { o.innerHTML = `<div class="text-gray-400" style="padding:10px 0">No finished ${PR_MODE} runs${PR_UND ? ' for ' + esc(PR_UND) : ''}${f || t ? ' in these dates' : ' yet'}.</div>`; $('prSum').textContent = ''; return; }
         const tot = R.reduce((a, r) => a + r.pnl, 0), w = R.filter(r => r.pnl > 0).length;

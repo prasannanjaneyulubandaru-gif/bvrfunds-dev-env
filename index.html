@@ -8,7 +8,7 @@
         // Apply saved theme before first paint (default: dark) to avoid a light flash
         (function () {
             var t = null, b = null;
-            try { b = sessionStorage.getItem('access_token') ? (sessionStorage.getItem('access_token') === 'angel' ? 'angel' : 'kite') : (localStorage.getItem('bvr_broker') || 'kite'); try { sessionStorage.setItem('broker', b); } catch (e) {} if (!sessionStorage.getItem('access_token')) sessionStorage.removeItem('broker'); t = localStorage.getItem('bvr_theme_' + b); } catch (e) {}
+            try { var u = sessionStorage.getItem('user_id') || ''; b = u ? (/^ANGEL:/i.test(u) ? 'angel' : 'kite') : (localStorage.getItem('bvr_broker') || 'kite'); t = localStorage.getItem('bvr_theme_' + b); } catch (e) {}
             t = t || 'auto';
             if (['burgundy','kesari','ironkrishna'].indexOf(t) >= 0) t = 'auto';
             if (t === 'auto') t = b === 'angel' ? 'krishna' : 'dark';     // theme follows the broker of this tab
@@ -2587,7 +2587,7 @@
         const THEMES = [['auto', 'Auto by broker', 'linear-gradient(90deg,#1B3F8B 50%,#0f1f33 50%)'],
                         ['krishna', 'Blue', '#1B3F8B'], ['ironman', 'Iron Man', 'linear-gradient(90deg,#B3121A 50%,#C9A227 50%)'],
                         ['light', 'Light', '#ffffff'], ['dark', 'Dark', '#0f1f33']];
-        function themeBroker() { try { const tk = sessionStorage.getItem('access_token'); if (tk) return tk === 'angel' ? 'angel' : 'kite'; return localStorage.getItem('bvr_broker') || 'kite'; } catch (e) { return 'kite'; } }   // a logged-in tab follows its own session
+        function themeBroker() { try { const u = sessionStorage.getItem('user_id'); if (u) return /^ANGEL:/i.test(u) ? 'angel' : 'kite'; return localStorage.getItem('bvr_broker') || 'kite'; } catch (e) { return 'kite'; } }   // a logged-in tab follows its own session
         function themeChoice() { try { return localStorage.getItem('bvr_theme_' + themeBroker()) || 'auto'; } catch (e) { return 'auto'; } }   // each broker keeps its own theme
         function getTheme() {          // the theme in effect for this tab
             let t = themeChoice();

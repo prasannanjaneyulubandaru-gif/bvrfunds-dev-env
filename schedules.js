@@ -465,9 +465,10 @@
     const prKey = (r, i) => (r.id || `${r.day}|${r.name}|${i}`).replace(/['"\\]/g, '');
     window.prTog = k => { if (PR_SHUT.has(k)) PR_SHUT.delete(k); else PR_SHUT.add(k); prDraw(); };
     function prCards(r) {
-        if (!r.legs || !r.legs.length) return `<div class="text-xs text-gray-500" style="margin:6px 0 10px">No leg detail saved for this day — only the total${r.why ? ' · ' + esc(r.why) : ''}</div>`;
+        if (!r.legs || !r.legs.length) return `<div class="text-xs text-gray-500" style="margin:6px 0 10px"><button class="sc-x sc-ed" style="font-size:11px" onclick="event.stopPropagation();prParams(${(window._PRR = window._PRR || []).push(r) - 1})">ⓘ Parameters</button> No leg detail saved for this day — only the total${r.why ? ' · ' + esc(r.why) : ''}</div>`;
         const sg = l => l.side === 'SELL' ? -1 : 1;
-        return `<div class="text-xs text-gray-400" style="margin:6px 0">${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}${r.entered ? 'entered ' + esc(r.entered) + ' → ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}${r.mode === 'live' ? ' · exit prices are the LTP at the exit (your Kite fills may differ slightly)' : ''}</div>
+        const pi = (window._PRR = window._PRR || []).push(r) - 1;
+        return `<div class="text-xs text-gray-400" style="margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="sc-x sc-ed" style="font-size:11px" onclick="event.stopPropagation();prParams(${pi})">ⓘ Parameters</button><span>${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}${r.entered ? 'entered ' + esc(r.entered) + ' → ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}${r.mode === 'live' ? ' · exit prices are the LTP at the exit (your Kite fills may differ slightly)' : ''}</span></div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
             const pm = l.exit != null && l.entry ? sg(l) * (l.exit - l.entry) / l.entry * 100 : null;
             const sym = esc(l.symbol.replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
@@ -478,6 +479,7 @@
                 <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('')}</div>`;
     }
     window.prDraw = () => {
+        window._PRR = [];
         const o = $('prOut'); if (!o) return;
         const f = $('prFrom').value, t = $('prTo').value, cnt = m => PR.filter(r => r.mode === m).length;
         $('prTabs').innerHTML = [['live', '⚡ Live'], ['paper', '📝 Paper']].map(([m, l]) =>
@@ -505,6 +507,50 @@
         try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (e) { done(false); } };
     let SC_TAB = (() => { try { return localStorage.getItem('sc_tab') || 'rep'; } catch (e) { return 'rep'; } })();
     window.scTab = k => { SC_TAB = k; try { localStorage.setItem('sc_tab', k); } catch (e) {} list(S.items); };
+    const trig = t => !t ? '—' : trig_(t);
+    const trig_ = t => ['reversal'].includes(t.kind) ? '🎯 ' + trigTxt(t) : t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
+    const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
+            x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`, x.range === 'points' && `entry −${x.down ?? '—'} / +${x.up ?? '—'} pts`,
+            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
+            x.lock_arm != null && `🔒 ₹${x.lock_arm}→₹${x.lock_floor}`, x.lock_pct_arm != null && `🔒 ${x.lock_pct_arm}%→${x.lock_pct_floor}%`, x.kill_pct != null && `🛑 −${x.kill_pct}%`,
+            x.tl_arm != null && `📈 ${x.tl_arm}%/${x.tl_lock}% +${x.tl_step}%`].filter(Boolean).join(' · ');
+
+    // 📋 Parameters modal: a schedule's settings, or what a finished run landed and exited with
+    const EXPR = { nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', nextm: 'next monthly', mix: 'hedges this month · sells next month', date: 'fixed date' };
+    function pmShow(title, secs) {
+        let m = $('pmModal'); if (m) m.remove();
+        m = document.createElement('div'); m.id = 'pmModal';
+        m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+        m.onclick = e => { if (e.target === m) m.remove(); };
+        m.innerHTML = `<div style="background:var(--bg-card,#fff);color:var(--text-primary);border:1px solid var(--border);border-top:4px solid var(--primary);border-radius:12px;max-width:760px;width:100%;max-height:86vh;overflow:auto;padding:18px 20px">
+            <div class="sc-row" style="margin:0 0 10px"><b style="font-size:16px">${title}</b><span style="flex:1"></span><button class="sc-x" onclick="document.getElementById('pmModal').remove()">✕</button></div>
+            ${secs.filter(x => x[1]).map(([h, b]) => `<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px"><div style="font-weight:800;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--primary);margin-bottom:6px">${h}</div><div style="font-size:13px;line-height:1.6">${b}</div></div>`).join('')}</div>`;
+        document.body.appendChild(m);
+        document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { m.remove(); document.removeEventListener('keydown', k); } });
+    }
+    const kv = o => o && Object.keys(o).length ? Object.entries(o).map(([k, v]) => `${esc(k)} <b>${esc(String(v))}</b>`).join(' · ') : '';
+    window.scParams = id => { const s = (S.items || []).find(x => x.id === id); if (!s) return;
+        const hv = (s.harvest || {}).on ? s.harvest : null;
+        pmShow(`📋 ${esc(s.name)} · ${esc(s.index)}`, [
+            ['Contract', `${s.lots} lot · ${esc(s.product)} · ${s.repeat ? esc(EXPR[s.repeat.exp_rule] || ('expiry #' + ((s.repeat.exp_pos || 0) + 1))) : 'expiry ' + esc(s.expiry || '')}${s.repeat ? ' · ' + esc(repTxt(s.repeat)) : ' · ' + esc(dayTxt(s.day))}`],
+            ['Mode', `${s.paper || (hv && hv.paper) ? '📝 Paper' : '⚡ Live'}${hv ? ' · engine ' + esc(hv.mode || '') : ''}`],
+            ['Entry', s.repeat && !['reversal'].includes((s.trigger || {}).kind) ? '🔁 ' + esc(s.repeat.times.join(', ')) : esc(trig(s.trigger))],
+            ['Exit', esc(exitTxt(s.exit, s.result))],
+            ['Trail', s.trail && s.trail.on ? `${s.trail.trail_points} pts · step ${s.trail.trail_step || '—'}%${s.trail.hedges ? ' · +hedges' : ''} · 👀 watch, exits with Smart exit` : 'off'],
+            ['Strategy settings', kv(s.params)]]); };
+    window.prParams = i => { const r = (window._PRR || [])[i]; if (!r) return; const p = r.params;
+        if (!p) { pmShow(`📋 ${esc(r.index || '')} ${esc(r.name || '')} · ${esc(r.day)}`, [['Parameters', 'Not recorded — this run finished before parameters were saved with results.']]); return; }
+        const n = v => v == null ? '—' : (+v).toFixed(2);
+        pmShow(`📋 ${esc(r.index || '')} ${esc(r.name || '')} · ${esc(dayTxt(r.day))}`, [
+            ['Contract', `${p.lots ?? '—'} lot · ${esc(p.product || '')} · expiry ${esc(p.expiry || r.expiry || '')}${p.exp_rule ? ' (' + esc(EXPR[p.exp_rule] || p.exp_rule) + ')' : ''}`],
+            ['Landed', `${r.entered ? 'at <b>' + esc(r.entered) + '</b> · ' : ''}${p.entry_spot != null ? `${esc(r.index)} <b>${n(p.entry_spot)}</b>` : ''}${p.atm != null ? ` · ATM <b>${p.atm}</b>` : ''}${p.breakevens ? ` · breakevens <b>${p.breakevens.map(v => v == null ? '—' : Math.round(v)).join(' / ')}</b>` : ''}`],
+            ['Entry rule', esc(trig(p.trigger)) + (p.trigger_note ? `<br>🎯 fired: <b>${esc(p.trigger_note)}</b>` : '')],
+            ['Exited', `${p.exit_at ? 'at <b>' + esc(String(p.exit_at).slice(11, 19)) + '</b> · ' : ''}why: <b>${esc(p.exit_why || r.why || '—')}</b>${p.exit_spot != null ? ` · ${esc(r.index)} <b>${n(p.exit_spot)}</b>${p.entry_spot != null ? ` (${p.exit_spot - p.entry_spot >= 0 ? '+' : ''}${(p.exit_spot - p.entry_spot).toFixed(1)} pts)` : ''}` : ''} · P&L ${prRs(r.pnl)}`],
+            ['Exit rules', esc(exitTxt(p.exit, { breakevens: p.breakevens }))],
+            ['Trail', p.trail && p.trail.on ? `${p.trail.trail_points} pts${p.trail.hedges ? ' · +hedges' : ''}` : 'off'],
+            ['Strategy settings', kv(p.params)],
+            ['Engine log', p.events ? p.events.map(e => `${esc(e.t)} ${esc(e.msg)}`).join('<br>') : '']]); };
+
     function list(items) {
         const el = $('scList');
         if (!el) return;
@@ -512,12 +558,6 @@
         const sel = window.getSelection && window.getSelection();      // don't redraw while you are selecting text in the list
         if (sel && !sel.isCollapsed && sel.anchorNode && el.contains(sel.anchorNode)) return;
         if (!items || !items.length) { el.innerHTML = 'None yet.'; return; }
-        const trig = t => ['reversal'].includes(t.kind) ? '🎯 ' + trigTxt(t) : t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
-        const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
-            x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`, x.range === 'points' && `entry −${x.down ?? '—'} / +${x.up ?? '—'} pts`,
-            x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
-            x.lock_arm != null && `🔒 ₹${x.lock_arm}→₹${x.lock_floor}`, x.lock_pct_arm != null && `🔒 ${x.lock_pct_arm}%→${x.lock_pct_floor}%`, x.kill_pct != null && `🛑 −${x.kill_pct}%`,
-            x.tl_arm != null && `📈 ${x.tl_arm}%/${x.tl_lock}% +${x.tl_step}%`].filter(Boolean).join(' · ');
         const badge = { pending: 'sc-b-p', firing: 'sc-b-f', open: 'sc-b-o', closing: 'sc-b-f', closed: 'sc-b-d', done: 'sc-b-d', failed: 'sc-b-x', cancelled: 'sc-b-c', expired: 'sc-b-c' };
         const label = { open: 'open · watching exit', repeat: '🔁 repeating' };
         badge.repeat = 'sc-b-o'; badge.stopped = 'sc-b-c';
@@ -544,16 +584,17 @@
         const bb = (k, t, n, cls) => n ? `<button class="sc-x ${cls || 'sc-ed'}" onclick="scBulk('${k}')">${t} (${n})</button>` : '';
         const bulk = `<div class="sc-row" style="justify-content:flex-end;gap:6px">${exw.length > 1 ? `<button class="sc-x" onclick="scStopExitWatches()">⏹ Stop all ${exw.length} exit-rule watches</button>` : ''}
             ${bb('pause', '⏸️ Pause all', B.pause.length)}${bb('resume', '▶️ Resume all', B.resume.length)}${bb('stop', '⏹ Stop all', B.stop.length, '')}${bb('del', '🗑 Delete all finished', B.del.length, 'sc-del')}</div>`;
+        el.classList.toggle('sc-grid', SC_TAB === 'rep');
         el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
-                <span class="sc-acts">${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>` : ''}
+                <span class="sc-acts"><button class="sc-x sc-ed" onclick="scParams('${s.id}')" title="Entry, exit, trail and strategy settings">ⓘ Parameters</button>${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>` : ''}
                 ${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}
                 ${s.status === 'open' ? `<button class="sc-x sc-ed" onclick="scExitNow('${s.id}')" title="Exit every leg this schedule holds now (smart exit when it is on)">🚪 Exit now</button>` : ''}
                 ${['pending', 'open', 'repeat'].includes(s.status) ? `${s.result && s.result.atm == null && (s.result.filled || []).length ? '' : `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button>`}<button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</span></div>
             <div class="sc-item-r">${(s.harvest || {}).on ? '' : `<span class="sc-badge ${s.paper ? 'sc-b-c' : 'sc-b-x'}">${s.paper ? '📝 PAPER' : '⚡ LIVE'}</span> `}${s.result && s.result.atm == null && (s.result.filled || []).length && !s.repeat
-                ? `👀 Watches ${dayTxt(s.day)} ${(s.day === new Date().toISOString().slice(0, 10) && s.trigger.at > '09:15') ? 'from ' + s.trigger.at.slice(0, 5) : 'from 09:15'} to 15:30 (that day only)` : `Entry ${s.repeat && !['reversal'].includes((s.trigger || {}).kind) ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)}`} → Exit ${exitTxt(s.exit, s.result)} · Trail ${s.trail && s.trail.on ? `${s.trail.trail_points} pts${s.trail.hedges ? ' +hedges' : ''}` : 'off'}
+                ? `👀 Watches ${dayTxt(s.day)} ${(s.day === new Date().toISOString().slice(0, 10) && s.trigger.at > '09:15') ? 'from ' + s.trigger.at.slice(0, 5) : 'from 09:15'} to 15:30 (that day only)` : `Entry ${(s.trigger || {}).kind === 'reversal' ? '🎯 recovery watch' : s.repeat ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)}`} → Exit ${[(s.exit || {}).at && '⏰ ' + s.exit.at, (s.exit || {}).range === 'breakeven' && 'BE', (s.exit || {}).kill_pct != null && '🛑 −' + s.exit.kill_pct + '%'].filter(Boolean).join(' · ') || (s.exit ? 'rules' : 'manual')}${s.trail && s.trail.on ? ' · 👀 trail' : ''}
                 ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
             ${(s.dist || []).length ? `<div class="sc-res" style="line-height:1.55">${s.dist.map(c => `<div style="color:${c.hit ? '#ef4444' : 'inherit'};font-weight:${c.hit ? 800 : 500}">${esc(c.text)}</div>`).join('')}</div>` : ''}
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :

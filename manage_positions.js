@@ -224,7 +224,7 @@ function _positionCardHtml(position, idx) {
         <div class="flex items-center justify-between">
             <div>
                 <div class="font-semibold text-xs">
-                    <span class="mono">${position.exchange}:${position.tradingsymbol}</span>
+                    <span class="mono">${position.exchange}:${window.symTxt(position.tradingsymbol)}</span>
                     <span class="pos-closed-tag">CLOSED</span>
                 </div>
                 <div class="text-xs text-gray-500 mt-0.5">
@@ -250,7 +250,7 @@ function _positionCardHtml(position, idx) {
         <div class="flex items-center justify-between">
             <div>
                 <div class="font-semibold text-xs">
-                    ${engChk}<span class="mono">${position.exchange}:${position.tradingsymbol}</span>
+                    ${engChk}<span class="mono">${position.exchange}:${window.symTxt(position.tradingsymbol)}</span>
                 </div>
                 <div class="text-xs text-gray-600 mt-0.5">
                     <span class="${sideColor} font-semibold">${side} ${Math.abs(position.quantity)}</span>

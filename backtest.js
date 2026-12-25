@@ -5,10 +5,10 @@
     const $ = id => document.getElementById(id);
     const call = (path, body) => fetch(`${API}/api/${path}`, { method: body ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
-    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
+    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100, BANKEX: 100 };
     // distances kept per underlying (never carried from one underlying to another)
     const BP = () => ((B.pmap = B.pmap || {})[B.index] = B.pmap[B.index] || {});
-    const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 2500, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 2500, in: 100, out: 300 } };
+    const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 2500, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 2500, in: 100, out: 300 }, BANKEX: { wing: 500, hedge: 2500, in: 100, out: 200 } };
     Object.values(DEFP).forEach(d => { d.rbuy = 0; d.rsell = d.in * 4; });   // rockets: buy at ATM, sell 4 ITM steps
     const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM', rbuy: 'Buy OTM', rsell: 'Sell ITM' };
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
@@ -44,7 +44,7 @@
         box.innerHTML = `
         <div class="sc-card sc-mt">
             <div class="sc-row">
-                <div class="sc-seg" id="btIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
+                <div class="sc-seg" id="btIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button><button data-v="BANKEX">BANKEX</button></div>
                 <label>Expiry</label><select id="btExp"></select>
                 <label>Entry</label><input id="btDate" type="date" max="${today}" value="${today}"><input id="btTime" type="time" min="09:15" max="15:39" value="09:20">
                 <label>Lots</label><input id="btLots" type="number" min="1" value="1" style="width:60px">

@@ -7,10 +7,10 @@
     const uid = () => sessionStorage.getItem('user_id');
     const call = (path, method, body) => fetch(`${API}/api/${path}`, { method: method || 'GET',
         headers: { 'Content-Type': 'application/json', 'X-User-ID': uid() }, body: body ? JSON.stringify(body) : undefined }).then(r => r.json());
-    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
+    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100, BANKEX: 100 };
     // strategy distances are kept per underlying, so one underlying's values never carry over to another
     // stocks list monthly contracts only — their expiry rule is locked to Monthly
-    const IDXS = ['NIFTY', 'BANKNIFTY', 'SENSEX'];
+    const IDXS = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
     function expRuleUi(v, ids) {
         ids.forEach(id => { const el = $(id); if (!el) return;
             if (el.dataset.orig == null) el.dataset.orig = el.innerHTML;
@@ -23,7 +23,7 @@
                 const w = $(id + 'Warn'); if (w) w.classList.toggle('hidden', el.value !== 'mix'); } });
     }
     const P = () => ((S.pmap = S.pmap || {})[S.index] = S.pmap[S.index] || {});
-    const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 2500, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 2500, in: 100, out: 300 } };
+    const DEFP = { NIFTY: { wing: 200, hedge: 500, in: 50, out: 100 }, BANKNIFTY: { wing: 500, hedge: 2500, in: 100, out: 200 }, SENSEX: { wing: 600, hedge: 2500, in: 100, out: 300 }, BANKEX: { wing: 500, hedge: 2500, in: 100, out: 200 } };
     Object.values(DEFP).forEach(d => { d.rbuy = 0; d.rsell = d.in * 4; });   // rockets: buy at ATM, sell 4 ITM steps
     const LBL = { wing: 'Wings ±', hedge: 'Hedge +', in: 'ITM', out: 'OTM', rbuy: 'Buy OTM', rsell: 'Sell ITM' };
     const DIR = { up: '▲ Bullish', down: '▼ Bearish', flat: '◆ Neutral', move: '⇕ Big move' };
@@ -56,7 +56,7 @@
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-card sc-mt scStratBox">
             <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>
-                ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], 'NIFTY')}
+                ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX'], ['BANKEX', 'BANKEX']], 'NIFTY')}
                 <label>Expiry</label><select id="scExp"></select>
                 <label>Lots</label><input id="scLots" type="number" min="1" value="1" style="width:64px">
                 <label>Product</label><select id="scProd"><option>NRML</option><option>MIS</option></select>
@@ -122,7 +122,7 @@
         <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📊 Results</summary>
             <div class="sc-row" id="prTabs"></div>
             <div class="sc-row"><input id="prFrom" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 8)}01"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
-                ${seg('prIdx', [['', 'All'], ['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], '')}
+                ${seg('prIdx', [['', 'All'], ['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX'], ['BANKEX', 'BANKEX']], '')}
                 <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Trading month</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
                 <span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>

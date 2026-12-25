@@ -3,8 +3,8 @@
 (function () {
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const $ = id => document.getElementById(id);
-    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
-    const DEF = { NIFTY: [50, 200, 100, 400], BANKNIFTY: [100, 400, 200, 800], SENSEX: [100, 400, 200, 800] };
+    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100, BANKEX: 100 };
+    const DEF = { NIFTY: [50, 200, 100, 400], BANKNIFTY: [100, 400, 200, 800], SENSEX: [100, 400, 200, 800], BANKEX: [100, 400, 200, 800] };
     const NAMES = { bear: 'Bear Put Ladder', bull: 'Bull Call Ladder', pair: 'Both ladders' };
     const BEYOND = { bear: 'grows below OTM put', bull: 'grows above OTM call', pair: 'grows beyond either OTM' };
     const S = { index: 'NIFTY', kind: 'bear', d: null, sort: 'itm', dir: 1, r: null };
@@ -37,7 +37,7 @@
             <div class="sc-card sc-mt"><div class="sc-row">
                 <div class="sc-seg" id="ldKind"><button class="on" data-v="bear">Bear Put Ladder</button><button data-v="bull">Bull Call Ladder</button><button data-v="pair">Both ladders</button></div></div>
               <div class="sc-row sc-mt">
-                <div class="sc-seg" id="ldIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
+                <div class="sc-seg" id="ldIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button><button data-v="BANKEX">BANKEX</button></div>
                 <label>Expiry</label><select id="ldExp"></select>
                 <label>Lots</label><input id="ldLots" type="number" min="1" value="1" style="width:60px"></div>
               <div class="sc-row sc-mt">${stepper('ldI0', 'ITM from')}${stepper('ldI1', 'to')}<span style="width:16px"></span>${stepper('ldO0', 'OTM from')}${stepper('ldO1', 'to')}

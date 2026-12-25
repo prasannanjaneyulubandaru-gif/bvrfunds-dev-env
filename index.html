@@ -18,7 +18,9 @@
         })();
         function toggleHdr() { const on = document.documentElement.classList.toggle('hdr-min'); try { localStorage.setItem('bvr_hdr_min', on ? '1' : '0'); } catch (e) {} }
     </script>
-    <script>window.segOf = s => /^(SENSEX|BANKEX)/.test(String(s || '')) ? 'BFO' : 'NFO';   // SENSEX F&O is on BFO</script>
+    <script>window.segOf = s => /^(SENSEX|BANKEX|B:)/.test(String(s || '')) ? 'BFO' : 'NFO';   // SENSEX / BANKEX and B:-aliased BSE stock F&O are on BFO
+    window.symTxt = s => String(s || '').replace(/^B:/, '');
+    window.exTag = s => `<span class="ex-tag ex-${window.segOf(s).toLowerCase()}">${window.segOf(s)}</span>`;</script>
     <script>
     // NIFTY 50 F&O stocks (liquidity order, lot, strike gap) — fetched once, shared by every page
     window.bvrStocks = () => window._bvrStk || (window._bvrStk = fetch((['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : location.origin) + '/api/trading/stock-list',
@@ -1973,6 +1975,11 @@
         [data-theme="ironman"] .sc-card { border-top: 3px solid #B3121A; }
         [data-theme="ironman"] #scNow { background: #B3121A; color: #fff; }
         [data-theme="ironman"] #scGo { background: #A67C00; color: #fff; }
+            /* NFO / BFO tags */
+        .ex-tag { display: inline-block; font-size: 9px; font-weight: 800; letter-spacing: .04em; padding: 1px 5px; border-radius: 4px; margin-left: 5px; vertical-align: middle; }
+        .ex-nfo { background: rgba(37,99,235,.14); color: #1d4ed8; } .ex-bfo { background: rgba(217,119,6,.16); color: #b45309; }
+        [data-theme="dark"] .ex-nfo { color: #93c5fd; } [data-theme="dark"] .ex-bfo { color: #fcd34d; }
+        #tpExch button[disabled] { opacity: .45; cursor: not-allowed; }
     </style>
 </head>
 <body class="min-h-screen">
@@ -2241,6 +2248,7 @@
                             <button data-instrument="NIFTY" class="tp-toggle-active">NIFTY</button>
                             <button data-instrument="BANKNIFTY">BANKNIFTY</button>
                             <button data-instrument="SENSEX">SENSEX</button>
+                            <button data-instrument="BANKEX">BANKEX</button>
                         </div>
                         <select id="tpStock" class="tp-stock" title="NIFTY 50 stock F&O, most liquid first"><option value="">Stocks ▾</option></select>
                         <div class="tp-topbar-sep"></div>
@@ -2254,9 +2262,9 @@
                             <button data-bias="BEARISH">▼ Bearish</button>
                         </div>
                         <div class="tp-topbar-sep"></div>
-                        <div class="tp-lots-wrap">
-                            <span class="tp-topbar-label">Lots</span>
-                            <input id="tp-lots-input" type="number" min="1" value="1" class="tp-input-lots"/>
+                        <div class="tp-toggle-group" id="tpExch" title="Exchange: indices are fixed (NIFTY / BANKNIFTY on NSE, SENSEX / BANKEX on BSE); stocks can be NSE or BSE F&O">
+                            <button data-exch="NFO" class="tp-toggle-active">NFO</button>
+                            <button data-exch="BFO">BFO</button>
                         </div>
                         <div class="tp-topbar-sep"></div>
                         <div class="tp-expiry-wrap">
@@ -2478,6 +2486,7 @@
                             <button class="sim-btn sim-und" data-und="NIFTY" onclick="simSetUnd('NIFTY')">NIFTY</button>
                             <button class="sim-btn sim-und" data-und="BANKNIFTY" onclick="simSetUnd('BANKNIFTY')">BANKNIFTY</button>
                             <button class="sim-btn sim-und" data-und="SENSEX" onclick="simSetUnd('SENSEX')">SENSEX</button>
+                            <button class="sim-btn sim-und" data-und="BANKEX" onclick="simSetUnd('BANKEX')">BANKEX</button>
                             <button class="sim-btn sim-und" data-und="ALL" onclick="simSetUnd('ALL')" title="All indices together, assuming they all move by the same %">🔗 Combined</button>
                             <span id="simSpot" class="mono ml-1" style="color:var(--text-secondary)"></span>
                         </div>
@@ -2598,21 +2607,21 @@
     <script src="login.js?v=20261224c"></script>
     <script src="server_controls.js?v=20261224b"></script>
     <script src="exit_rules.js?v=20261224b"></script>
-    <script src="manage_positions.js?v=20261225f"></script>
+    <script src="manage_positions.js?v=20261225i"></script>
     <script src="logout_handler.js?v=20261224b"></script>
-    <script src="dashboard.js?v=20261224i"></script>
-    <script src="ticker.js?v=20261224b"></script>
+    <script src="dashboard.js?v=20261225i"></script>
+    <script src="ticker.js?v=20261225h"></script>
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
-    <script src="simulate.js?v=20261225c"></script>
-    <script src="schedules.js?v=20261225d"></script>
-    <script src="lab.js?v=20261225g"></script>
+    <script src="simulate.js?v=20261225h"></script>
+    <script src="schedules.js?v=20261225h"></script>
+    <script src="lab.js?v=20261225h"></script>
     <script src="pulse.js?v=20261225g"></script>
-    <script src="backtest.js?v=20261224d"></script>
-    <script src="strategies.js?v=20261224b"></script>
+    <script src="backtest.js?v=20261225h"></script>
+    <script src="strategies.js?v=20261225h"></script>
     <script src="engine_deploy.js?v=20261225e"></script>
     <script src="rules_deploy.js?v=20261225e"></script>
-    <script src="trading_page.js?v=20261224b"></script>  <!-- ★ NEW -->
+    <script src="trading_page.js?v=20261225i"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

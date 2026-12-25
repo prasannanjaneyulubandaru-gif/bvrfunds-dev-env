@@ -41,11 +41,20 @@ function _handleSessionExpired() {
     setTimeout(() => window.location.reload(), 500);
 }
 
-const INDEX_TOKENS = { NIFTY: 256265, BANKNIFTY: 260105, SENSEX: 265 };   // SENSEX: BSE index, options on BFO
+const INDEX_TOKENS = { NIFTY: 256265, BANKNIFTY: 260105, SENSEX: 265, BANKEX: 274441 };   // SENSEX: BSE index, options on BFO
 // spot token of the current underlying: index token, or the stock's NSE token (sent with the option chain)
 const spotTok = () => INDEX_TOKENS[TradingState.instrument] || (TradingState.optionChainData || {}).spot_token;
 const isStock = () => !INDEX_TOKENS[TradingState.instrument];
 const MAX_EXPIRIES = 6;
+// NFO / BFO toggle state: indices fixed by exchange, stocks follow the B: alias
+function _syncExch() {
+    const inst = String(TradingState.instrument || ''), stock = isStock();
+    const ex = window.segOf(stock ? (inst.startsWith('B:') ? 'B:x' : 'x') : inst + '0');
+    document.querySelectorAll('[data-exch]').forEach(b => {
+        b.classList.toggle('tp-toggle-active', b.dataset.exch === ex);
+        b.disabled = !stock || (b.dataset.exch === 'BFO' && !(((TradingState.stockInfo || {})[TradingState.stockBase] || {}).bse));
+    });
+}
 
 // ─── INIT ─────────────────────────────────────────────────────
 function initTradingPage() {
@@ -79,9 +88,22 @@ function bindTopBarControls() {
     document.querySelectorAll('[data-instrument]').forEach(btn => {
         btn.addEventListener('click', () => {
             TradingState.instrument = btn.dataset.instrument;
+            TradingState.stockBase = null;
             document.querySelectorAll('[data-instrument]').forEach(b =>
                 b.classList.toggle('tp-toggle-active', b === btn));
             const sel = document.getElementById('tpStock'); if (sel) { sel.value = ''; sel.classList.remove('tp-stock-on'); }
+            _syncExch();
+            onStateChange();
+        });
+    });
+    // NFO / BFO: fixed for indices; for a stock it picks NSE (RELIANCE) or BSE (B:RELIANCE) F&O
+    document.querySelectorAll('[data-exch]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (btn.disabled || !TradingState.stockBase) return;
+            const base = TradingState.stockBase, info = (TradingState.stockInfo || {})[base] || {};
+            if (btn.dataset.exch === 'BFO' && !info.bse) { alert(`${base} has no F&O on BSE`); return; }
+            TradingState.instrument = (btn.dataset.exch === 'BFO' ? 'B:' : '') + base;
+            _syncExch();
             onStateChange();
         });
     });
@@ -90,7 +112,10 @@ function bindTopBarControls() {
     if (sel) {
         sel.addEventListener('change', () => {
             if (!sel.value) return;
-            TradingState.instrument = sel.value;
+            TradingState.stockBase = sel.value;
+            const keepBse = String(TradingState.instrument || '').startsWith('B:') && ((TradingState.stockInfo || {})[sel.value] || {}).bse;
+            TradingState.instrument = (keepBse ? 'B:' : '') + sel.value;
+            _syncExch();
             document.querySelectorAll('[data-instrument]').forEach(b => b.classList.remove('tp-toggle-active'));
             sel.classList.add('tp-stock-on');
             onStateChange();
@@ -98,7 +123,8 @@ function bindTopBarControls() {
         fetch(`${TRADING_CONFIG.backendUrl}/api/trading/stock-list`, { headers: { 'X-User-ID': sessionStorage.getItem('user_id') } })
             .then(r => r.json()).then(d => {
                 if (!d.success) return;
-                sel.innerHTML = '<option value="">Stocks ▾</option>' + d.stocks.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}</option>`).join('');
+                TradingState.stockInfo = Object.fromEntries(d.stocks.map(x => [x.symbol, x]));
+                sel.innerHTML = '<option value="">Stocks ▾</option>' + d.stocks.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}${x.bse ? ' · NSE+BSE' : ''}</option>`).join('');
             }).catch(() => {});
     }
 
@@ -121,13 +147,7 @@ function bindTopBarControls() {
         });
     });
 
-    const lotsInput = document.getElementById('tp-lots-input');
-    if (lotsInput) {
-        lotsInput.value = TradingState.lots;
-        lotsInput.addEventListener('change', () => {
-            TradingState.lots = Math.max(1, parseInt(lotsInput.value) || 1);
-        });
-    }
+    _syncExch();
 
     const expirySelect = document.getElementById('tp-expiry-select');
     if (expirySelect) {
@@ -470,7 +490,7 @@ function renderFuturesPanel(data) {
         <div class="tp-future-card oc-fut" data-token="${fut.token}" data-ltp="${ltp}" data-close="${fut.close ?? ''}"
              onclick="this.classList.toggle('oc-tap')">
             <div class="oc-row">
-                <div class="oc-name ${c.cls}"><span class="tp-strike-val">${fut.symbol}</span>
+                <div class="oc-name ${c.cls}"><span class="tp-strike-val">${window.symTxt(fut.symbol)}</span>${window.exTag(fut.symbol)}
                     <span class="oc-type" title="${formatExpiry(fut.expiry)}">FUT · ${short[fut.label] || fut.label}</span></div>
                 <div class="oc-nums">${_ocNums(ltp, fut.close)}</div>
                 <div class="oc-act">
@@ -542,8 +562,8 @@ function renderBasket() {
             <div class="bk-top">
                 <span class="bk-side">${isBuy ? 'B' : 'S'}</span>
                 <span class="bk-name" title="${sym} · leg ${pos + 1} in deploy order · right-click to move">
-                    ${isOption ? `<b>${strikeTxt}</b> ${kind}` : `<b>${under}</b> FUT`}
-                    <small>${isOption ? under : sym}</small></span>
+                    ${isOption ? `<b>${strikeTxt}</b> ${kind}` : `<b>${window.symTxt(under)}</b> FUT`}
+                    <small>${window.symTxt(isOption ? under : sym)}</small>${window.exTag(sym)}</span>
                 <span class="tp-basket-ltp-val bk-ltp" data-token="${item.token || ''}">${ltpTxt}</span>
                 <button class="tp-basket-remove" title="Remove" onclick="tpRemoveBasketItem('${sym}','${txn}')">✕</button>
             </div>

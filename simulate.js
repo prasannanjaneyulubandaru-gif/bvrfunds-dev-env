@@ -22,11 +22,11 @@
 
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const R = 0.065;                         // risk-free rate (approx. Indian T-bill)
-    const RANGE = new Proxy({ NIFTY: 0.06, BANKNIFTY: 0.08, SENSEX: 0.06, ALL: 0.06 }, { get: (o, k) => o[k] ?? 0.12 });   // stocks: ±12%
+    const RANGE = new Proxy({ NIFTY: 0.06, BANKNIFTY: 0.08, SENSEX: 0.06, BANKEX: 0.08, ALL: 0.06 }, { get: (o, k) => o[k] ?? 0.12 });   // stocks: ±12%
     // ALL = combined view: every index assumed to move by the SAME %. The x-axis is a synthetic
     // index at 100 (so x = 100 + % move); each leg is valued at its own index × x / 100.
     const isAll = () => S.und === 'ALL';
-    const UNDS = ['NIFTY', 'BANKNIFTY', 'SENSEX'];
+    const UNDS = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
     const undsOn = () => [...new Set(S.legs.filter(l => l.on).map(l => l.underlying))];
     const fx = x => isAll() ? `${x >= 100 ? '+' : ''}${(x - 100).toFixed(2)}%` : (+x).toFixed(0);
     const fxLevels = x => undsOn().map(u => S.spots[u] ? `${u} ${(S.spots[u] * x / 100).toFixed(0)}` : '').filter(Boolean).join(' · ');
@@ -87,7 +87,7 @@
     const nearestExpiry = () => active().map(l => l.expiry).sort()[0];
     function fallbackIv(l) {
         const same = S.legs.filter(x => x.underlying === l.underlying && x.iv);
-        return same.length ? same.reduce((a, x) => a + x.iv, 0) / same.length : (l.underlying === 'BANKNIFTY' ? 0.14 : ['NIFTY', 'SENSEX'].includes(l.underlying) ? 0.12 : 0.25);
+        return same.length ? same.reduce((a, x) => a + x.iv, 0) / same.length : (['BANKNIFTY', 'BANKEX'].includes(l.underlying) ? 0.14 : ['NIFTY', 'SENSEX'].includes(l.underlying) ? 0.12 : 0.25);
     }
     function refreshIv() {
         const now = Date.now();
@@ -108,7 +108,7 @@
 
     async function addSymbols(rows, source) {
         if (!rows.length) return 0;
-        const q = await post('quote', { symbols: rows.map(r => r.symbol), underlyings: ['NIFTY', 'BANKNIFTY', 'SENSEX'] });
+        const q = await post('quote', { symbols: rows.map(r => r.symbol), underlyings: ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'] });
         Object.assign(S.spots, q.spots);
         let added = 0;
         rows.forEach(r => {
@@ -405,7 +405,7 @@
             ${futs}<div class="sim-sub" style="margin-top:6px">@ target = Black-Scholes price at ${S.und} ${tgt.toFixed(0)} on ${when}, using each strike's current IV. The added leg's entry is that price.</div></div>`;
         const r = box.querySelector('.sim-add-atm'); if (r && !A.scrolled) { A.scrolled = true; const w = box.querySelector('.sim-add-wrap'); w.scrollTop = r.offsetTop - w.clientHeight / 2; }
     }
-    window.simAddOpen = () => { if (isAll()) { msg('Pick NIFTY, BANKNIFTY or SENSEX to add a leg (Combined shows the legs you already have)'); return; } if (!S.spots[S.und]) { msg('Load a leg or pick NIFTY / BANKNIFTY first'); } S.add = Object.assign(S.add || {}, { scrolled: false }); addLoad(null); };
+    window.simAddOpen = () => { if (isAll()) { msg('Pick NIFTY, BANKNIFTY, SENSEX or BANKEX to add a leg (Combined shows the legs you already have)'); return; } if (!S.spots[S.und]) { msg('Load a leg or pick NIFTY / BANKNIFTY first'); } S.add = Object.assign(S.add || {}, { scrolled: false }); addLoad(null); };
     window.simAddClose = () => { if (S.add) S.add.open = false; addUi(); };
     window.simAddExp = e => { S.add.scrolled = false; addLoad(e); };
     window.S_addLots = v => { S.add.lots = Math.max(1, parseInt(v) || 1); };
@@ -491,7 +491,7 @@
     // ── controls ─────────────────────────────────────────────────────
     window.simSetUnd = async u => { if (u === 'ALL' && S.add) S.add.open = false; S.und = u; S.shift = 0; await refreshSpot(); refreshMargin(); render(); };
     window.simInput = () => { S.shift = +$('simShift').value; S.days = +$('simDays').value; render(); };
-    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100 };
+    const STEP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100, BANKEX: 100 };
     // ± button: move the target by 0.25% of spot each click
     window.simSpotStep = dir => {
         if (!S.spots[S.und]) return;

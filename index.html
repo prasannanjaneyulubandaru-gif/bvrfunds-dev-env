@@ -2354,6 +2354,7 @@
                                         onclick="tpDeployBasket()" disabled>
                                     Deploy All
                                 </button>
+                                <button onclick="openOrderExec()" style="width:100%;margin:-2px 0 6px;font-size:11px;color:var(--text-muted);background:none;border:0;cursor:pointer" title="Smart entry / exit settings">⚙ Order execution — LIMIT at the book, no MARKET</button>
                                 <button class="tp-clear-btn" style="width:100%;margin-bottom:6px;border-color:#3b82f6;color:#93c5fd" onclick="rdOpen()" title="Place the basket now and exit it on optional rules: time, index range, P&L">🎯 Deploy with rules</button>
                                 <div style="display:flex;gap:6px">
                                 <button class="tp-clear-btn" style="flex:1" onclick="simulateBasket()" title="Open the basket in the simulator (payoff, Greeks)">
@@ -2424,6 +2425,7 @@
                                 </div>
                                 <label class="flex items-center gap-1 text-xs text-gray-400 cursor-pointer" title="ON: thin legs exit with a LIMIT at the best bid/ask, re-priced, then MARKET after ~3 s; liquid legs go MARKET. OFF: every leg MARKET. Order is always shorts → futures → longs.">
                                     <input type="checkbox" id="smartExitToggle" onchange="setSmartExit(this.checked)"> Smart exit</label>
+                                <button onclick="openOrderExec()" title="Smart entry / exit settings" style="font-size:12px;padding:0 4px">⚙</button>
                                 <label class="flex items-center gap-1 text-xs text-gray-400 cursor-pointer" title="Hide positions closed today">
                                     <input type="checkbox" id="posOnlyOpen" onchange="posOnlyOpen(this.checked)"> Only open</label>
                                 <button id="refreshPositionsBtn" class="px-2 py-0.5 bg-blue-500 text-white rounded hover:bg-blue-600 font-semibold text-xs">Refresh</button>
@@ -2671,6 +2673,47 @@
             p = IX.filter(x => p.includes(x)).concat(p.filter(x => !IX.includes(x)));
             window.bvrSetPins(p); spPinsPaint();
         }
+        // Settings → Order execution: Smart entry / Smart exit parameters (saved on the server, per account)
+        async function openOrderExec() {
+            document.getElementById('setPop')?.remove();
+            const API = (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : location.origin);
+            const H = { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') || '' };
+            let d; try { d = await (await fetch(API + '/api/positions/order-exec', { headers: H })).json(); } catch (e) { return alert('Could not load settings'); }
+            if (!d.success) return alert(d.error || 'Could not load settings');
+            const s = d.settings, m = document.createElement('div'); m.id = 'oxModal';
+            m.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px';
+            const row = (lbl, id, val, unit, hint) => `<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="flex:1">${lbl}${hint ? `<br><small style="color:var(--text-muted)">${hint}</small>` : ''}</span><input id="${id}" value="${val}" style="width:90px;padding:5px 8px;border:1px solid var(--input-border, var(--border));border-radius:6px;background:var(--input-bg, #fff);color:var(--input-text, var(--text-primary))"><span style="width:18px">${unit}</span></label>`;
+            m.innerHTML = `<div style="background:var(--card-bg, #fff);color:var(--text-primary);border:1px solid var(--border);border-radius:12px;padding:16px 18px;max-width:520px;width:100%;max-height:92vh;overflow:auto">
+                <div style="display:flex;justify-content:space-between;align-items:center"><b>⚙️ Order execution</b><button onclick="document.getElementById('oxModal').remove()" style="background:none;border:0;font-size:18px;color:var(--text-muted)">✕</button></div>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:4px">LIMIT orders priced from market depth — never MARKET. Slippage is measured from the first quote of each strike.</div>
+                <div class="sp-h" style="margin-top:14px">Smart entry <small style="font-weight:500">(Deploy All, Deploy with rules, live schedules)</small></div>
+                <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="oxEOn" ${s.entry_on ? 'checked' : ''}> On — buys in parallel, then sells in parallel</label>
+                ${row('Slippage cap', 'oxECap', s.entry_cap, '%', 'of that strike\'s premium')}
+                ${row('Give up after', 'oxEWait', s.entry_wait, 's', 'a buy not filled → nothing sold, filled buys reversed · a sell not filled → schedules reverse all, manual keeps & alerts')}
+                <div class="sp-h" style="margin-top:14px">Smart exit <small style="font-weight:500">(Exit All, Exit all CE/PE, locks, schedules, 15:29)</small></div>
+                <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="oxXOn" ${d.exit_on ? 'checked' : ''}> On — shorts → futures → longs (off = plain MARKET)</label>
+                ${row('Slippage cap', 'oxXCap', s.exit_cap, '%', 'start')}
+                ${row('Widen to', 'oxXWiden', (s.exit_widen || []).join(', '), '%', 'steps, comma-separated — an exit is never abandoned')}
+                ${row('Widen after', 'oxXWait', s.exit_wait, 's', 'at each step; after the last, the order stays live and you get an alert')}
+                <div class="sp-h" style="margin-top:14px">Both</div>
+                ${row('Re-price every', 'oxRep', s.reprice, 's', 'the unfilled rest moves to the current book, inside the cap')}
+                <div id="oxMsg" style="font-size:12px;margin-top:10px"></div>
+                <button id="oxSave" style="margin-top:12px;width:100%;background:var(--primary);color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px">Save</button></div>`;
+            m.onclick = e => { if (e.target === m) m.remove(); };
+            document.body.appendChild(m);
+            document.getElementById('oxSave').onclick = async () => {
+                const v = id => document.getElementById(id).value;
+                const body = { entry_on: document.getElementById('oxEOn').checked, exit_on: document.getElementById('oxXOn').checked,
+                    entry_cap: v('oxECap'), entry_wait: v('oxEWait'), exit_cap: v('oxXCap'), exit_widen: v('oxXWiden'), exit_wait: v('oxXWait'), reprice: v('oxRep') };
+                try {
+                    const r = await (await fetch(API + '/api/positions/order-exec', { method: 'POST', headers: H, body: JSON.stringify(body) })).json();
+                    if (!r.success) throw new Error(r.error);
+                    document.getElementById('oxMsg').innerHTML = '<span style="color:var(--primary)">✓ Saved</span>';
+                    const t = document.getElementById('smartExitToggle'); if (t) t.checked = !!r.exit_on;
+                    setTimeout(() => m.remove(), 700);
+                } catch (e) { document.getElementById('oxMsg').innerHTML = `<span style="color:#dc2626">${e.message}</span>`; }
+            };
+        }
         function openSettings(anchor) {
             const old = document.getElementById('setPop');
             if (old) { old.remove(); return; }
@@ -2680,7 +2723,8 @@
             pop.innerHTML = '<div class="sp-h">Theme</div>' + THEMES.map(([k, l, c]) =>
                 `<button class="${k === cur ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw" style="background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')
                 + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Each broker remembers its own theme · Auto: Blue on Angel One, Iron Man on Kite</div>'
-                + '<div class="sp-h" style="margin-top:10px">Header pins</div><div id="spPins"></div>';
+                + '<div class="sp-h" style="margin-top:10px">Header pins</div><div id="spPins"></div>'
+                + '<div class="sp-h" style="margin-top:10px">Orders</div><button onclick="openOrderExec()"><span class="sw" style="background:var(--primary)"></span>Order execution…</button>';
             document.body.appendChild(pop);
             spPinsPaint();
             const r = anchor.getBoundingClientRect();

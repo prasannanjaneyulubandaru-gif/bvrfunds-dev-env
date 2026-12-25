@@ -4,30 +4,37 @@
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const LABEL = { NIFTY: 'NIFTY 50', BANKNIFTY: 'NIFTY BANK', SENSEX: 'SENSEX', BANKEX: 'BANKEX' };
     window.IDX = window.IDX || {};
+    // header pins: which indices / stocks show in the top bar (Settings → Header), saved in this browser
+    const DEF_PINS = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
+    function pins() { try { const p = JSON.parse(localStorage.getItem('bvr_pins') || 'null'); return Array.isArray(p) ? p : DEF_PINS; } catch (e) { return DEF_PINS; } }
+    window.bvrPins = pins;
+    window.bvrSetPins = p => { try { localStorage.setItem('bvr_pins', JSON.stringify(p)); } catch (e) { /* */ } tick(); paint(); };
     const f2 = v => Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     function piece(name, d, short) {
         if (!d || d.ltp == null) return '';
         const up = (d.change || 0) >= 0, cls = d.change == null ? '' : up ? 'idx-up' : 'idx-dn';
         const chg = d.change == null ? '' : `<span class="idx-chg ${cls}">${up ? '+' : ''}${f2(d.change)} (${up ? '+' : ''}${d.change_pct.toFixed(2)}%)</span>`;
-        return `<span class="idx-item"><span class="idx-name">${short ? name : LABEL[name]}</span> <span class="idx-ltp ${cls}">${f2(d.ltp)}</span> ${chg}</span>`;
+        return `<span class="idx-item"><span class="idx-name">${short ? name : (LABEL[name] || name)}</span> <span class="idx-ltp ${cls}">${f2(d.ltp)}</span> ${chg}</span>`;
     }
     function paint() {
         const el = document.getElementById('idxTicker');
         const chip = document.getElementById('tp-spot-price');
         const inst = (typeof TradingState !== 'undefined') && TradingState.instrument;
         if (chip && inst && IDX[inst]) chip.innerHTML = piece(inst, IDX[inst], true);
-        if (el) el.innerHTML = piece('NIFTY', IDX.NIFTY) + piece('BANKNIFTY', IDX.BANKNIFTY) + piece('SENSEX', IDX.SENSEX) + piece('BANKEX', IDX.BANKEX);
+        if (el) el.innerHTML = pins().map(n => piece(n, IDX[n])).join('');
     }
     async function tick() {
         const uid = sessionStorage.getItem('user_id');
         if (!uid || document.hidden) return;
         try {
-            const r = await fetch(`${API}/api/trading/index-ticker`, { headers: { 'X-User-ID': uid } });
+            const extra = pins().filter(n => !LABEL[n]).join(',');
+            const r = await fetch(`${API}/api/trading/index-ticker${extra ? '?extra=' + encodeURIComponent(extra) : ''}`, { headers: { 'X-User-ID': uid } });
             const j = await r.json();
             if (j.success) { Object.assign(IDX, j.indices); paint(); }
         } catch (e) { /* keep last */ }
     }
     window.paintIndexTicker = paint;
+    window.bvrTickNow = tick;
     setInterval(tick, 2000);
     document.addEventListener('DOMContentLoaded', () => setTimeout(tick, 800));
 

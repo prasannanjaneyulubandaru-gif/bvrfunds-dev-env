@@ -255,6 +255,7 @@
         [data-theme="krishna"] #profileInitials { }
         [data-theme="krishna"] .from-orange-400.to-red-500 { background-image: linear-gradient(135deg, #2456B8, #1B3F8B) !important; }
         /* top bar fold: hides index ticker, ⚙️, Exit All, Cancel All (menu, name and BB stay) */
+        #idxTicker { overflow-x: auto; scrollbar-width: none; } #idxTicker::-webkit-scrollbar { display: none; }
         #hdrFold { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font-size: 14px; line-height: 1; transition: transform .2s; }
         html.hdr-min #hdrFold { transform: rotate(180deg); }
         html.hdr-min #idxTicker, html.hdr-min #setBtn, html.hdr-min #profileSection button[onclick="exitAllPositions()"], html.hdr-min #profileSection button[onclick="cancelAllOrders()"] { display: none !important; }
@@ -2610,7 +2611,7 @@
     <script src="manage_positions.js?v=20261225i"></script>
     <script src="logout_handler.js?v=20261224b"></script>
     <script src="dashboard.js?v=20261225i"></script>
-    <script src="ticker.js?v=20261225h"></script>
+    <script src="ticker.js?v=20261225j"></script>
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
     <script src="simulate.js?v=20261225h"></script>
@@ -2652,6 +2653,26 @@
         }
         function toggleTheme() { setTheme(getTheme() === 'dark' ? 'light' : 'dark'); }     // older callers
 
+        // Header pins: tick indices, add NIFTY 50 F&O stocks (shown after the indices, in the order added)
+        function spPinsPaint() {
+            const box = document.getElementById('spPins'); if (!box || !window.bvrPins) return;
+            if (!window.STOCKS_LIST && window.bvrStocks) { window.STOCKS_LIST = []; window.bvrStocks().then(l => { window.STOCKS_LIST = l || []; spPinsPaint(); }).catch(() => {}); }
+            const p = window.bvrPins(), IX = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
+            const stocks = (window.STOCKS_LIST || []).map(x => x.symbol || x).filter(x => !p.includes(x));
+            box.innerHTML = IX.map(n => `<label style="display:flex;gap:8px;align-items:center;padding:4px 6px;cursor:pointer"><input type="checkbox" ${p.includes(n) ? 'checked' : ''} onchange="spPinTog('${n}', this.checked)">${n}</label>`).join('')
+                + p.filter(n => !IX.includes(n)).map(n => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 6px">${n}<button style="width:auto;padding:0 6px" onclick="spPinTog('${n}', false)">✕</button></div>`).join('')
+                + `<div style="display:flex;gap:6px;padding:4px 6px"><input id="spPinAdd" list="spPinList" placeholder="add a stock" style="flex:1;min-width:0;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg, #fff);color:var(--text-primary)">`
+                + `<datalist id="spPinList">${stocks.map(x => `<option value="${x}">`).join('')}</datalist>`
+                + `<button style="width:auto;padding:0 10px" onclick="spPinTog(document.getElementById('spPinAdd').value.trim().toUpperCase(), true)">+</button></div>`;
+        }
+        function spPinTog(n, on) {
+            if (!n) return;
+            let p = window.bvrPins().filter(x => x !== n);
+            if (on) { if (p.length >= 10) return alert('up to 10 pins'); p.push(n); }
+            const IX = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
+            p = IX.filter(x => p.includes(x)).concat(p.filter(x => !IX.includes(x)));
+            window.bvrSetPins(p); spPinsPaint();
+        }
         function openSettings(anchor) {
             const old = document.getElementById('setPop');
             if (old) { old.remove(); return; }
@@ -2660,8 +2681,10 @@
             pop.id = 'setPop';
             pop.innerHTML = '<div class="sp-h">Theme</div>' + THEMES.map(([k, l, c]) =>
                 `<button class="${k === cur ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw" style="background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')
-                + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Each broker remembers its own theme · Auto: Blue on Angel One, Iron Man on Kite</div>';
+                + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Each broker remembers its own theme · Auto: Blue on Angel One, Iron Man on Kite</div>'
+                + '<div class="sp-h" style="margin-top:10px">Header pins</div><div id="spPins"></div>';
             document.body.appendChild(pop);
+            spPinsPaint();
             const r = anchor.getBoundingClientRect();
             pop.style.top = (r.bottom + 6) + 'px';
             pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth)) + 'px';

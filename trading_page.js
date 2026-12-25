@@ -124,7 +124,7 @@ function bindTopBarControls() {
             .then(r => r.json()).then(d => {
                 if (!d.success) return;
                 TradingState.stockInfo = Object.fromEntries(d.stocks.map(x => [x.symbol, x]));
-                sel.innerHTML = '<option value="">Stocks ▾</option>' + d.stocks.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}${x.bse ? ' · NSE+BSE' : ''}</option>`).join('');
+                sel.innerHTML = '<option value="">Stocks ▾</option>' + d.stocks.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}</option>`).join('');
             }).catch(() => {});
     }
 

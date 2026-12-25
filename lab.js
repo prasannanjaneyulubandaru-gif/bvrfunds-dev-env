@@ -133,8 +133,8 @@
             <select id="lbFi">${[[1, '1 min'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [60, '1 hour']].map(([v, l]) => `<option value="${v}"${v === (S.ival || 60) ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
             <div id="lbSc"></div></div>
         <div class="sc-card sc-mt"><div class="sc-title">Decay every hour — straddle change in points (red = lost value)</div>${heat(d)}
-            <div class="lb-s mt-1">Overnight = previous close → 09:15. Best entry = the hour with the lowest average IV that day (cheapest to buy). Hover any cell for the split into time / IV / NIFTY move and the IV.</div></div>
-        <div class="sc-card sc-mt"><div class="sc-title">Projected decay to ${d.expiry} (NIFTY and IV unchanged)</div>
+            <div class="lb-s mt-1">Overnight = previous close → 09:15. Best entry = the hour with the lowest average IV that day (cheapest to buy). Hover any cell for the split into time / IV / ${S.index} move and the IV.</div></div>
+        <div class="sc-card sc-mt"><div class="sc-title">Projected decay to ${d.expiry} (${S.index} and IV unchanged)</div>
             <div class="lb-proj">${d.projection.map(p => `<div><b>${f1(p.value)}</b><span>${new Date(p.day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit' })}</span><span>${rs(p.value * lot)}</span></div>`).join('') || '<span class="text-xs text-gray-500">expires today</span>'}</div></div>`;
         ['lbF1', 'lbF2', 'lbFi'].forEach(k => $(k).onchange = () => strChart(d));
         strChart(d);
@@ -214,7 +214,7 @@
                 <div><i style="background:${(r.intraday || 0) < 0 ? '#f87171' : '#4ade80'}"></i>Intraday <b>${sg(r.intraday)}</b></div>
                 <div>Day total <b>${sg(r.total)}</b> · ${rs((r.total || 0) * (S.lot || 1))}/lot</div>
                 <div>Theory (time only) <b>${f1(r.theory)}</b></div>
-                <div>NIFTY ${f1(r.spot_open)} → ${f1(r.spot_close)} · IV ${f2(r.iv)}% · ${f1(r.days_left)} days left</div>`; } };
+                <div>${S.index} ${f1(r.spot_open)} → ${f1(r.spot_close)} · IV ${f2(r.iv)}% · ${f1(r.days_left)} days left</div>`; } };
         return `<div class="lb-legend"><span><i style="background:var(--k-14b8a6, #14b8a6)"></i>close</span><span><i style="background:#f59e0b"></i>overnight</span>
                 <span><i style="background:#f87171"></i>intraday down</span><span><i style="background:var(--k-4ade80, #4ade80)"></i>intraday up</span>
                 <span><i style="background:#94a3b8"></i>theory (time decay only, dashed)</span></div>
@@ -230,11 +230,11 @@
         const esc = t => String(t).replace(/"/g, '&quot;');
         const paint = v => { const a = Math.min(Math.abs(v) / 25, 1); if (['krishna','ironman'].includes(document.documentElement.getAttribute('data-theme'))) return v < 0 ? `rgba(200,24,36,${0.5 + a * 0.5})` : `rgba(${getComputedStyle(document.documentElement).getPropertyValue('--th-up-rgb').trim()},${0.5 + a * 0.5})`; return v < 0 ? `rgba(248,113,113,${0.15 + a * 0.55})` : `rgba(var(--kr-74-222-128, 74,222,128),${0.15 + a * 0.55})`; };
         const cell = h => { if (!h) return '<td></td>';
-            const tip = `${h.day} ${h.slot}\nStraddle ${h.s1} → ${h.s2} (${h.total > 0 ? '+' : ''}${h.total})\nTime ${h.time ?? '—'} · IV ${h.iv ?? '—'} · Move ${h.move ?? '—'}\nNIFTY ${h.spot1} → ${h.spot2} · avg IV ${h.avg_iv ?? '—'}%`;
+            const tip = `${h.day} ${h.slot}\nStraddle ${h.s1} → ${h.s2} (${h.total > 0 ? '+' : ''}${h.total})\nTime ${h.time ?? '—'} · IV ${h.iv ?? '—'} · Move ${h.move ?? '—'}\n${S.index} ${h.spot1} → ${h.spot2} · avg IV ${h.avg_iv ?? '—'}%`;
             return `<td class="lb-hc" style="background:${paint(h.total)}" title="${esc(tip)}">${h.total > 0 ? '+' : ''}${h.total.toFixed(1)}</td>`; };
         const night = {}; d.overnight.forEach(o => { night[o.to.slice(0, 10)] = o; });
         const ncell = o => { if (!o) return '<td class="lb-on">—</td>';
-            const tip = `${o.frm.slice(0, 10)} close → ${o.to.slice(0, 10)} open\nStraddle ${o.s1} → ${o.s2} (${o.total > 0 ? '+' : ''}${o.total})\nTime ${o.time} · IV ${o.iv} · Move ${o.move}\nNIFTY ${o.spot1} → ${o.spot2} · IV ${o.iv1}% → ${o.iv2}%`;
+            const tip = `${o.frm.slice(0, 10)} close → ${o.to.slice(0, 10)} open\nStraddle ${o.s1} → ${o.s2} (${o.total > 0 ? '+' : ''}${o.total})\nTime ${o.time} · IV ${o.iv} · Move ${o.move}\n${S.index} ${o.spot1} → ${o.spot2} · IV ${o.iv1}% → ${o.iv2}%`;
             return `<td class="lb-hc lb-on" style="background:${paint(o.total)}" title="${esc(tip)}">${o.total > 0 ? '+' : ''}${o.total.toFixed(1)}</td>`; };
         const by = {}; d.hourly.forEach(h => { by[h.day + h.slot.slice(0, 5)] = h; });
         const bestOf = list => { const ok = list.filter(h => h && h.avg_iv != null); return ok.length ? ok.reduce((a, b) => b.avg_iv < a.avg_iv ? b : a) : null; };

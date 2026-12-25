@@ -228,7 +228,7 @@
         const slots = [...new Set(d.hourly.map(h => h.slot.slice(0, 5)))].sort();
         const days = d.days;
         const esc = t => String(t).replace(/"/g, '&quot;');
-        const paint = v => { const a = Math.min(Math.abs(v) / 25, 1); return v < 0 ? `rgba(248,113,113,${0.15 + a * 0.55})` : `rgba(var(--kr-74-222-128, 74,222,128),${0.15 + a * 0.55})`; };
+        const paint = v => { const a = Math.min(Math.abs(v) / 25, 1); if (['krishna','ironman'].includes(document.documentElement.getAttribute('data-theme'))) return v < 0 ? `rgba(200,24,36,${0.5 + a * 0.5})` : `rgba(${getComputedStyle(document.documentElement).getPropertyValue('--th-up-rgb').trim()},${0.5 + a * 0.5})`; return v < 0 ? `rgba(248,113,113,${0.15 + a * 0.55})` : `rgba(var(--kr-74-222-128, 74,222,128),${0.15 + a * 0.55})`; };
         const cell = h => { if (!h) return '<td></td>';
             const tip = `${h.day} ${h.slot}\nStraddle ${h.s1} → ${h.s2} (${h.total > 0 ? '+' : ''}${h.total})\nTime ${h.time ?? '—'} · IV ${h.iv ?? '—'} · Move ${h.move ?? '—'}\nNIFTY ${h.spot1} → ${h.spot2} · avg IV ${h.avg_iv ?? '—'}%`;
             return `<td class="lb-hc" style="background:${paint(h.total)}" title="${esc(tip)}">${h.total > 0 ? '+' : ''}${h.total.toFixed(1)}</td>`; };
@@ -249,7 +249,7 @@
         return `<table class="lb-t lb-heat"><tr><th>Day</th><th class="lb-on">Overnight</th>${slots.map(s => `<th>${s}</th>`).join('')}<th>Best entry</th><th title="sum of the hours (open → close)">Intraday</th><th title="overnight + intraday = change from the previous close">Total</th></tr>${
             days.map(day => { const tot = d.hourly.filter(h => h.day === day).reduce((a, h) => a + h.total, 0);
                 return `<tr><td>${new Date(day).toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })}</td>${ncell(night[day])}${
-                    slots.map(s => cell(by[day + s])).join('')}${bcell(bestOf(slots.map(s => by[day + s])))}<td>${sg(tot)}</td><td><b>${night[day] ? sg(tot + night[day].total) : '—'}</b></td></tr>`; }).join('')}
+                    slots.map(s => cell(by[day + s])).join('')}${bcell(bestOf(slots.map(s => by[day + s])))}<td><b>${sg(tot)}</b></td><td><b>${night[day] ? sg(tot + night[day].total) : '—'}</b></td></tr>`; }).join('')}
             <tr class="lb-avg"><td>Average</td><td class="lb-on">${sg(oAvg)}</td>${slots.map(s => `<td>${sg(avg(s))}</td>`).join('')}
                 <td class="lb-best lb-wk" title="lowest average IV across the period">${weekBest ? `${weekBest.sl}<span>${weekBest.iv.toFixed(2)}%</span>` : '—'}</td><td></td><td></td></tr>
             <tr class="lb-avg"><td>of which time</td><td class="lb-on">${sg(oTime)}</td>${slots.map(s => `<td>${sg(tavg(s))}</td>`).join('')}<td></td><td></td><td></td></tr>

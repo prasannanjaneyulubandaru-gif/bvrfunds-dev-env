@@ -49,7 +49,7 @@
     const HRS = ['09:15', '10:15', '11:15', '12:15', '13:15', '14:15', '15:15'];
     function cell(v, base) {
         if (v == null) return '<td class="pu-c">—</td>';
-        const a = Math.min(0.55, 0.1 + Math.abs(v) / (base || 1) * 100 / 8);
+        let a = Math.min(0.55, 0.1 + Math.abs(v) / (base || 1) * 100 / 8); if (['krishna','ironman'].includes(document.documentElement.getAttribute('data-theme'))) a = 0.5 + (a - 0.1) / 0.45 * 0.5;   // bright cells, white numbers
         return `<td class="pu-c" style="background:${v < 0 ? `rgba(${getComputedStyle(document.documentElement).getPropertyValue('--th-dn-rgb').trim() || '220,70,85'},${a})` : `${(getComputedStyle(document.documentElement).getPropertyValue('--th-up-rgb').trim()) ? `rgba(${getComputedStyle(document.documentElement).getPropertyValue('--th-up-rgb').trim()},${a})` : `rgba(30,160,100,${a})`}`}">${v > 0 ? '+' : ''}${(+v).toFixed(Math.abs(v) < 10 ? 1 : 0)}</td>`;
     }
     function decay(r) {

@@ -272,7 +272,7 @@ function showDeployModal(orders, strategyName) {
                             </label>
                         </div>
                         <div id="trailConfig_${index}" style="display:none;flex-direction:column;gap:6px;">
-                            <div>
+                            <div style="display:none">
                                 <label style="display:block;font-size:9px;font-weight:700;color:${tSub};margin-bottom:3px;">Trail Mode</label>
                                 <div style="display:flex;gap:4px;">
                                     <button type="button" id="trailBtnManual_${index}" onclick="selectTrailMode(${index},'manual')"
@@ -283,7 +283,7 @@ function showDeployModal(orders, strategyName) {
                                 <input type="hidden" id="trailModeValue_${index}" value="auto" />
                                 <p style="font-size:9px;color:${tMuted};margin-top:3px;" id="trailModeDesc_${index}"><span style="color:#f97316;font-weight:600;">Auto Trail active</span> — SL moves automatically</p>
                             </div>
-                            <div>
+                            <div style="display:none">
                                 <label style="display:block;font-size:9px;font-weight:700;color:${tSub};margin-bottom:3px;">SL Order Type</label>
                                 <div style="display:flex;gap:4px;">
                                     <button type="button" id="trailSlBtnSLL_${index}" onclick="selectTrailSlType(${index},'SL')"
@@ -293,6 +293,7 @@ function showDeployModal(orders, strategyName) {
                                 </div>
                                 <input type="hidden" id="trailSlTypeValue_${index}" value="SL-M" />
                             </div>
+                            <p style="font-size:10px;color:${tMuted};line-height:1.4;margin:0">👀 <b>Trail watch</b> — no stop order at the exchange. The app watches the price on every tick and, when the trail level is crossed, exits this leg with <b>Smart exit</b> (LIMIT at the book). Needs the server running.</p>
                             <div>
                                 <label style="display:block;font-size:9px;font-weight:700;color:${tSub};margin-bottom:3px;">Trail Points</label>
                                 <input type="number" id="trailPoints_${index}" value="40" step="0.5" min="0.5"
@@ -303,7 +304,7 @@ function showDeployModal(orders, strategyName) {
                                 <input type="number" id="trailStep_${index}" value="50" min="10" max="200" step="5"
                                     style="width:100%;padding:4px 6px;border:1px solid ${T.borderStrong ? T.borderStrong() : '#d1d5db'};border-radius:4px;font-size:11px;${tInput}" />
                             </div>
-                            <div id="trailMpBox_${index}">
+                            <div id="trailMpBox_${index}" style="display:none">
                                 <label style="display:block;font-size:9px;font-weight:700;color:${tSub};margin-bottom:3px;">Market Protection % <span style="color:${tMuted};">(-1=default)</span></label>
                                 <input type="number" id="trailMp_${index}" value="-1" min="-1" max="100" step="1"
                                     style="width:100%;padding:4px 6px;border:1px solid #f59e0b;border-radius:4px;font-size:11px;font-weight:600;${tInput}" />

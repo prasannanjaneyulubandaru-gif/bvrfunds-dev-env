@@ -56,7 +56,7 @@
             <div class="text-xs text-gray-400">Enter a strategy automatically, and optionally exit it automatically. Each schedule is for one trading day — made after 15:30 it's for the next one.</div></div>
         <div class="sc-card sc-mt scStratBox">
             <div class="sc-row"><button id="scStrat" class="sc-pick" type="button"></button>
-                ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX'], ['BANKEX', 'BANKEX']], 'NIFTY')}
+                ${seg('scIdx', [['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], 'NIFTY')}
                 <label>Expiry</label><select id="scExp"></select>
                 <label>Lots</label><input id="scLots" type="number" min="1" value="1" style="width:64px">
                 <label>Product</label><select id="scProd"><option>NRML</option><option>MIS</option></select>
@@ -122,7 +122,7 @@
         <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📊 Results</summary>
             <div class="sc-row" id="prTabs"></div>
             <div class="sc-row"><input id="prFrom" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 8)}01"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
-                ${seg('prIdx', [['', 'All'], ['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX'], ['BANKEX', 'BANKEX']], '')}
+                ${seg('prIdx', [['', 'All'], ['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], '')}
                 <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Trading month</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
                 <span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>

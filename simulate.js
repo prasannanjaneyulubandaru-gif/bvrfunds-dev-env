@@ -26,7 +26,7 @@
     // ALL = combined view: every index assumed to move by the SAME %. The x-axis is a synthetic
     // index at 100 (so x = 100 + % move); each leg is valued at its own index × x / 100.
     const isAll = () => S.und === 'ALL';
-    const UNDS = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
+    const UNDS = ['NIFTY', 'BANKNIFTY', 'SENSEX'];
     const undsOn = () => [...new Set(S.legs.filter(l => l.on).map(l => l.underlying))];
     const fx = x => isAll() ? `${x >= 100 ? '+' : ''}${(x - 100).toFixed(2)}%` : (+x).toFixed(0);
     const fxLevels = x => undsOn().map(u => S.spots[u] ? `${u} ${(S.spots[u] * x / 100).toFixed(0)}` : '').filter(Boolean).join(' · ');
@@ -405,7 +405,7 @@
             ${futs}<div class="sim-sub" style="margin-top:6px">@ target = Black-Scholes price at ${S.und} ${tgt.toFixed(0)} on ${when}, using each strike's current IV. The added leg's entry is that price.</div></div>`;
         const r = box.querySelector('.sim-add-atm'); if (r && !A.scrolled) { A.scrolled = true; const w = box.querySelector('.sim-add-wrap'); w.scrollTop = r.offsetTop - w.clientHeight / 2; }
     }
-    window.simAddOpen = () => { if (isAll()) { msg('Pick NIFTY, BANKNIFTY, SENSEX or BANKEX to add a leg (Combined shows the legs you already have)'); return; } if (!S.spots[S.und]) { msg('Load a leg or pick NIFTY / BANKNIFTY first'); } S.add = Object.assign(S.add || {}, { scrolled: false }); addLoad(null); };
+    window.simAddOpen = () => { if (isAll()) { msg('Pick an index or a stock to add a leg (Combined shows the legs you already have)'); return; } if (!S.spots[S.und]) { msg('Load a leg or pick NIFTY / BANKNIFTY first'); } S.add = Object.assign(S.add || {}, { scrolled: false }); addLoad(null); };
     window.simAddClose = () => { if (S.add) S.add.open = false; addUi(); };
     window.simAddExp = e => { S.add.scrolled = false; addLoad(e); };
     window.S_addLots = v => { S.add.lots = Math.max(1, parseInt(v) || 1); };

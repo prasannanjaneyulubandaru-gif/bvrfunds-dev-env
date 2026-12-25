@@ -30,7 +30,7 @@
         const seg = document.getElementById(segId); if (!seg || seg.nextElementSibling?.classList.contains('bvr-stock')) return;
         const sel = document.createElement('select'); sel.className = 'bvr-stock'; sel.title = 'NIFTY 50 stock F&O, most liquid first';
         sel.innerHTML = '<option value="">Stocks ▾</option>'; seg.after(sel);
-        window.bvrStocks().then(list => { sel.innerHTML = '<option value="">Stocks ▾</option>' + list.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}</option>`).join(''); sel._list = list; });
+        window.bvrStocks().then(list => { sel.innerHTML = '<option value="">Stocks ▾</option>' + list.map(x => `<option value="${x.symbol}">${x.symbol}${x.index ? ' (index)' : ''} · lot ${x.lot}</option>`).join(''); sel._list = list; });
         sel.addEventListener('change', () => { if (!sel.value) return; [...seg.children].forEach(b => b.classList.remove('on')); sel.classList.add('on');
             const x = (sel._list || []).find(y => y.symbol === sel.value) || {}; onPick(sel.value, x.gap || 1, x); });
         seg.addEventListener('click', e => { if (e.target.closest('button')) { sel.value = ''; sel.classList.remove('on'); } }, true);
@@ -2249,7 +2249,6 @@
                             <button data-instrument="NIFTY" class="tp-toggle-active">NIFTY</button>
                             <button data-instrument="BANKNIFTY">BANKNIFTY</button>
                             <button data-instrument="SENSEX">SENSEX</button>
-                            <button data-instrument="BANKEX">BANKEX</button>
                         </div>
                         <select id="tpStock" class="tp-stock" title="NIFTY 50 stock F&O, most liquid first"><option value="">Stocks ▾</option></select>
                         <div class="tp-topbar-sep"></div>
@@ -2487,7 +2486,6 @@
                             <button class="sim-btn sim-und" data-und="NIFTY" onclick="simSetUnd('NIFTY')">NIFTY</button>
                             <button class="sim-btn sim-und" data-und="BANKNIFTY" onclick="simSetUnd('BANKNIFTY')">BANKNIFTY</button>
                             <button class="sim-btn sim-und" data-und="SENSEX" onclick="simSetUnd('SENSEX')">SENSEX</button>
-                            <button class="sim-btn sim-und" data-und="BANKEX" onclick="simSetUnd('BANKEX')">BANKEX</button>
                             <button class="sim-btn sim-und" data-und="ALL" onclick="simSetUnd('ALL')" title="All indices together, assuming they all move by the same %">🔗 Combined</button>
                             <span id="simSpot" class="mono ml-1" style="color:var(--text-secondary)"></span>
                         </div>
@@ -2611,18 +2609,18 @@
     <script src="manage_positions.js?v=20261225i"></script>
     <script src="logout_handler.js?v=20261224b"></script>
     <script src="dashboard.js?v=20261225i"></script>
-    <script src="ticker.js?v=20261225j"></script>
+    <script src="ticker.js?v=20261225m"></script>
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
     <script src="simulate.js?v=20261225h"></script>
-    <script src="schedules.js?v=20261225h"></script>
-    <script src="lab.js?v=20261225k"></script>
+    <script src="schedules.js?v=20261225m"></script>
+    <script src="lab.js?v=20261225m"></script>
     <script src="pulse.js?v=20261225g"></script>
-    <script src="backtest.js?v=20261225h"></script>
+    <script src="backtest.js?v=20261225m"></script>
     <script src="strategies.js?v=20261225h"></script>
     <script src="engine_deploy.js?v=20261225e"></script>
     <script src="rules_deploy.js?v=20261225e"></script>
-    <script src="trading_page.js?v=20261225k"></script>  <!-- ★ NEW -->
+    <script src="trading_page.js?v=20261225m"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────
@@ -2657,7 +2655,7 @@
         function spPinsPaint() {
             const box = document.getElementById('spPins'); if (!box || !window.bvrPins) return;
             if (!window.STOCKS_LIST && window.bvrStocks) { window.STOCKS_LIST = []; window.bvrStocks().then(l => { window.STOCKS_LIST = l || []; spPinsPaint(); }).catch(() => {}); }
-            const p = window.bvrPins(), IX = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
+            const p = window.bvrPins(), IX = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'FINNIFTY', 'MIDCPNIFTY', 'NIFTYNXT50', 'BANKEX'];
             const stocks = (window.STOCKS_LIST || []).map(x => x.symbol || x).filter(x => !p.includes(x));
             box.innerHTML = IX.map(n => `<label style="display:flex;gap:8px;align-items:center;padding:4px 6px;cursor:pointer"><input type="checkbox" ${p.includes(n) ? 'checked' : ''} onchange="spPinTog('${n}', this.checked)">${n}</label>`).join('')
                 + p.filter(n => !IX.includes(n)).map(n => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 6px">${n}<button style="width:auto;padding:0 6px" onclick="spPinTog('${n}', false)">✕</button></div>`).join('')
@@ -2669,7 +2667,7 @@
             if (!n) return;
             let p = window.bvrPins().filter(x => x !== n);
             if (on) { if (p.length >= 10) return alert('up to 10 pins'); p.push(n); }
-            const IX = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
+            const IX = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'FINNIFTY', 'MIDCPNIFTY', 'NIFTYNXT50', 'BANKEX'];
             p = IX.filter(x => p.includes(x)).concat(p.filter(x => !IX.includes(x)));
             window.bvrSetPins(p); spPinsPaint();
         }

@@ -2,10 +2,10 @@
 // Also adds the change to the spot chip on the Option Chain page. Read-only.
 (function () {
     const API = ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
-    const LABEL = { NIFTY: 'NIFTY 50', BANKNIFTY: 'NIFTY BANK', SENSEX: 'SENSEX', BANKEX: 'BANKEX' };
+    const LABEL = { NIFTY: 'NIFTY 50', BANKNIFTY: 'NIFTY BANK', SENSEX: 'SENSEX', BANKEX: 'BANKEX', FINNIFTY: 'FINNIFTY', MIDCPNIFTY: 'MIDCPNIFTY', NIFTYNXT50: 'NIFTY NEXT 50' };
     window.IDX = window.IDX || {};
     // header pins: which indices / stocks show in the top bar (Settings → Header), saved in this browser
-    const DEF_PINS = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'BANKEX'];
+    const DEF_PINS = ['NIFTY', 'BANKNIFTY', 'SENSEX'];
     function pins() { try { const p = JSON.parse(localStorage.getItem('bvr_pins') || 'null'); return Array.isArray(p) ? p : DEF_PINS; } catch (e) { return DEF_PINS; } }
     window.bvrPins = pins;
     window.bvrSetPins = p => { try { localStorage.setItem('bvr_pins', JSON.stringify(p)); } catch (e) { /* */ } tick(); paint(); };

@@ -48,7 +48,8 @@ const isStock = () => !INDEX_TOKENS[TradingState.instrument];
 const MAX_EXPIRIES = 6;
 // NFO / BFO toggle state: indices fixed by exchange, stocks follow the B: alias
 function _syncExch() {
-    const inst = String(TradingState.instrument || ''), stock = isStock();
+    const inst = String(TradingState.instrument || ''), info = (TradingState.stockInfo || {})[TradingState.stockBase] || {};
+    const stock = isStock() && !info.index;           // other indices from the list are fixed like the buttons
     const ex = window.segOf(stock ? (inst.startsWith('B:') ? 'B:x' : 'x') : inst + '0');
     document.querySelectorAll('[data-exch]').forEach(b => {
         b.classList.toggle('tp-toggle-active', b.dataset.exch === ex);
@@ -124,7 +125,7 @@ function bindTopBarControls() {
             .then(r => r.json()).then(d => {
                 if (!d.success) return;
                 TradingState.stockInfo = Object.fromEntries(d.stocks.map(x => [x.symbol, x]));
-                sel.innerHTML = '<option value="">Stocks ▾</option>' + d.stocks.map(x => `<option value="${x.symbol}">${x.symbol} · lot ${x.lot}</option>`).join('');
+                sel.innerHTML = '<option value="">Stocks ▾</option>' + d.stocks.map(x => `<option value="${x.symbol}">${x.symbol}${x.index ? ' (index)' : ''} · lot ${x.lot}</option>`).join('');
             }).catch(() => {});
     }
 

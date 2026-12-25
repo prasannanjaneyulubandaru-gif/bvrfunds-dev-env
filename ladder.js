@@ -37,7 +37,7 @@
             <div class="sc-card sc-mt"><div class="sc-row">
                 <div class="sc-seg" id="ldKind"><button class="on" data-v="bear">Bear Put Ladder</button><button data-v="bull">Bull Call Ladder</button><button data-v="pair">Both ladders</button></div></div>
               <div class="sc-row sc-mt">
-                <div class="sc-seg" id="ldIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button><button data-v="BANKEX">BANKEX</button></div>
+                <div class="sc-seg" id="ldIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
                 <label>Expiry</label><select id="ldExp"></select>
                 <label>Lots</label><input id="ldLots" type="number" min="1" value="1" style="width:60px"></div>
               <div class="sc-row sc-mt">${stepper('ldI0', 'ITM from')}${stepper('ldI1', 'to')}<span style="width:16px"></span>${stepper('ldO0', 'OTM from')}${stepper('ldO1', 'to')}

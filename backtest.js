@@ -44,7 +44,7 @@
         box.innerHTML = `
         <div class="sc-card sc-mt">
             <div class="sc-row">
-                <div class="sc-seg" id="btIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button><button data-v="BANKEX">BANKEX</button></div>
+                <div class="sc-seg" id="btIdx"><button class="on" data-v="NIFTY">NIFTY</button><button data-v="BANKNIFTY">BANKNIFTY</button><button data-v="SENSEX">SENSEX</button></div>
                 <label>Expiry</label><select id="btExp"></select>
                 <label>Entry</label><input id="btDate" type="date" max="${today}" value="${today}"><input id="btTime" type="time" min="09:15" max="15:39" value="09:20">
                 <label>Lots</label><input id="btLots" type="number" min="1" value="1" style="width:60px">

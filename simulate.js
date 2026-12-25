@@ -5,7 +5,7 @@
     // Slider fills: target is white at spot, green to the right (up), red to the left (down);
     // date fills green from today up to the chosen day.
     function _paintSliders() {
-        const W = 'var(--sim-track, #e5e7eb)', G = '#22c55e', R = '#ef4444';
+        const W = 'var(--sim-track, #e5e7eb)', G = getComputedStyle(document.documentElement).getPropertyValue('--th-profit').trim() || '#22c55e', R = '#ef4444';   // theme gain colour (Blue: blue, Iron Man: gold)
         const t = document.getElementById('simShift'), d = document.getElementById('simDays');
         if (t) {
             const min = +t.min, max = +t.max, v = +t.value;

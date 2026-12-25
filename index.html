@@ -1950,6 +1950,19 @@
         [data-theme="ironman"] .sc-seg button + button { border-left: 1px solid #E2C2C4; }
         [data-theme="ironman"] .sc-seg button:not(.on):hover { background: #FDF3F3; color: #B3121A; }
         [data-theme="ironman"] .sc-seg button.on { background: #B3121A; color: #fff; }
+            /* Simulate sliders/buttons, strategy leg chips, Theta/Delta toggle per theme */
+        [data-theme="krishna"] .sim-btn.active, [data-theme="krishna"] .sim-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        [data-theme="krishna"] .sim-sliders input[type=range], [data-theme="krishna"] .sim-mod input[type=range] { accent-color: #1B3F8B; }
+        [data-theme="krishna"] .st-b { background: #EEF3FC !important; color: #1B3F8B !important; }
+        [data-theme="krishna"] .st-s { background: #FDECEC !important; color: #B91C1C !important; }
+        [data-theme="krishna"] button[data-play="THETA"].tp-toggle-active { background: #1B3F8B !important; color: #fff !important; }
+        [data-theme="krishna"] button[data-play="DELTA"].tp-toggle-active { background: #B91C1C !important; color: #fff !important; }
+        [data-theme="ironman"] .sim-btn.active, [data-theme="ironman"] .sim-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+        [data-theme="ironman"] .sim-sliders input[type=range], [data-theme="ironman"] .sim-mod input[type=range] { accent-color: #A67C00; }
+        [data-theme="ironman"] .st-b { background: #FDF8E7 !important; color: #A67C00 !important; }
+        [data-theme="ironman"] .st-s { background: #FDECEC !important; color: #B91C1C !important; }
+        [data-theme="ironman"] button[data-play="THETA"].tp-toggle-active { background: #A67C00 !important; color: #fff !important; }
+        [data-theme="ironman"] button[data-play="DELTA"].tp-toggle-active { background: #B91C1C !important; color: #fff !important; }
     </style>
 </head>
 <body class="min-h-screen">
@@ -2581,7 +2594,7 @@
     <script src="ticker.js?v=20261224b"></script>
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
-    <script src="simulate.js?v=20261224b"></script>
+    <script src="simulate.js?v=20261225c"></script>
     <script src="schedules.js?v=20261225b"></script>
     <script src="lab.js?v=20261224d"></script>
     <script src="pulse.js?v=20261224i"></script>

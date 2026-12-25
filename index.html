@@ -1981,6 +1981,29 @@
         .ex-nfo { background: rgba(37,99,235,.14); color: #1d4ed8; } .ex-bfo { background: rgba(217,119,6,.16); color: #b45309; }
         [data-theme="dark"] .ex-nfo { color: #93c5fd; } [data-theme="dark"] .ex-bfo { color: #fcd34d; }
         #tpExch button[disabled] { opacity: .45; cursor: not-allowed; }
+            /* Settings menu + section boxes */
+        #setPop { min-width: 320px; padding: 12px; }
+        #setPop .sp-big { padding: 10px 10px; gap: 12px; }
+        #setPop .sp-big .sp-ic { width: 30px; height: 30px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface2); font-size: 16px; flex: 0 0 30px; }
+        #setPop .sp-big span:nth-child(2) { display: flex; flex-direction: column; text-align: left; }
+        #setPop .sp-big b { font-size: 14px; } #setPop .sp-big small { font-size: 11.5px; color: var(--text-muted); }
+        #setPop .sp-big i { margin-left: auto; font-style: normal; font-size: 18px; color: var(--text-muted); }
+        .set-modal { max-width: 600px !important; padding: 20px 22px !important; }
+        .set-modal .sm-title { font-size: 18px; font-weight: 800; }
+        .set-modal .sm-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+        .ox-card { border: 1px solid var(--border); border-radius: 12px; margin-top: 14px; overflow: hidden; }
+        .ox-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface2); border-bottom: 1px solid var(--border); }
+        .ox-head b { font-size: 14.5px; } .ox-head small { font-size: 11.5px; color: var(--text-muted); }
+        .ox-head .ox-sw { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; }
+        .ox-row { display: grid; grid-template-columns: 1fr 110px 22px; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); }
+        .ox-row:first-of-type { border-top: 0; }
+        .ox-row b { font-size: 13.5px; font-weight: 700; } .ox-row small { display: block; font-size: 11.5px; color: var(--text-muted); line-height: 1.35; margin-top: 2px; }
+        .ox-row input { width: 100%; padding: 6px 8px; border: 1px solid var(--input-border, var(--border)); border-radius: 7px; background: var(--input-bg, #fff); color: var(--input-text, var(--text-primary)); font-weight: 700; text-align: right; }
+        .ox-note { font-size: 11.5px; color: var(--text-muted); padding: 8px 14px 10px; border-top: 1px dashed var(--border); }
+        .pn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px 14px; }
+        .pn-chip { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; font-weight: 700; font-size: 13px; }
+        .pn-chip.on { border-color: var(--primary); background: var(--primary-muted, rgba(0,0,0,.04)); color: var(--primary); }
+        .pn-chip input { accent-color: var(--primary); }
     </style>
 </head>
 <body class="min-h-screen">
@@ -2659,11 +2682,13 @@
             if (!window.STOCKS_LIST && window.bvrStocks) { window.STOCKS_LIST = []; window.bvrStocks().then(l => { window.STOCKS_LIST = l || []; spPinsPaint(); }).catch(() => {}); }
             const p = window.bvrPins(), IX = ['NIFTY', 'BANKNIFTY', 'SENSEX', 'FINNIFTY', 'MIDCPNIFTY', 'NIFTYNXT50', 'BANKEX'];
             const stocks = (window.STOCKS_LIST || []).map(x => x.symbol || x).filter(x => !p.includes(x));
-            box.innerHTML = IX.map(n => `<label style="display:flex;gap:8px;align-items:center;padding:4px 6px;cursor:pointer"><input type="checkbox" ${p.includes(n) ? 'checked' : ''} onchange="spPinTog('${n}', this.checked)">${n}</label>`).join('')
-                + p.filter(n => !IX.includes(n)).map(n => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 6px">${n}<button style="width:auto;padding:0 6px" onclick="spPinTog('${n}', false)">✕</button></div>`).join('')
-                + `<div style="display:flex;gap:6px;padding:4px 6px"><input id="spPinAdd" list="spPinList" placeholder="add a stock" style="flex:1;min-width:0;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg, #fff);color:var(--text-primary)">`
+            box.innerHTML = `<div class="ox-card"><div class="ox-head"><b>Indices</b><small>tick what to show</small></div><div class="pn-grid">`
+                + IX.map(n => `<label class="pn-chip ${p.includes(n) ? 'on' : ''}"><input type="checkbox" ${p.includes(n) ? 'checked' : ''} onchange="spPinTog('${n}', this.checked)">${n}</label>`).join('') + `</div></div>`
+                + `<div class="ox-card"><div class="ox-head"><b>Stocks</b><small>NIFTY 50 F&O shares, after the indices</small></div><div class="pn-grid">`
+                + (p.filter(n => !IX.includes(n)).map(n => `<span class="pn-chip on">${n}<button style="margin-left:auto;background:none;border:0;color:var(--text-muted);cursor:pointer" onclick="spPinTog('${n}', false)">✕</button></span>`).join('') || '<span style="color:var(--text-muted);font-size:12.5px">none yet</span>')
+                + `</div><div style="display:flex;gap:8px;padding:0 14px 12px"><input id="spPinAdd" list="spPinList" placeholder="type a stock, e.g. RELIANCE" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--input-border, var(--border));border-radius:8px;background:var(--input-bg, #fff);color:var(--input-text, var(--text-primary))">`
                 + `<datalist id="spPinList">${stocks.map(x => `<option value="${x}">`).join('')}</datalist>`
-                + `<button style="width:auto;padding:0 10px" onclick="spPinTog(document.getElementById('spPinAdd').value.trim().toUpperCase(), true)">+</button></div>`;
+                + `<button style="padding:0 16px;border-radius:8px;background:var(--primary);color:#fff;font-weight:800;border:0" onclick="spPinTog(document.getElementById('spPinAdd').value.trim().toUpperCase(), true)">Add</button></div></div>`;
         }
         function spPinTog(n, on) {
             if (!n) return;
@@ -2680,27 +2705,22 @@
             const H = { 'Content-Type': 'application/json', 'X-User-ID': sessionStorage.getItem('user_id') || '' };
             let d; try { d = await (await fetch(API + '/api/positions/order-exec', { headers: H })).json(); } catch (e) { return alert('Could not load settings'); }
             if (!d.success) return alert(d.error || 'Could not load settings');
-            const s = d.settings, m = document.createElement('div'); m.id = 'oxModal';
-            m.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px';
-            const row = (lbl, id, val, unit, hint) => `<label style="display:flex;align-items:center;gap:8px;margin-top:8px"><span style="flex:1">${lbl}${hint ? `<br><small style="color:var(--text-muted)">${hint}</small>` : ''}</span><input id="${id}" value="${val}" style="width:90px;padding:5px 8px;border:1px solid var(--input-border, var(--border));border-radius:6px;background:var(--input-bg, #fff);color:var(--input-text, var(--text-primary))"><span style="width:18px">${unit}</span></label>`;
-            m.innerHTML = `<div style="background:var(--card-bg, #fff);color:var(--text-primary);border:1px solid var(--border);border-radius:12px;padding:16px 18px;max-width:520px;width:100%;max-height:92vh;overflow:auto">
-                <div style="display:flex;justify-content:space-between;align-items:center"><b>⚙️ Order execution</b><button onclick="document.getElementById('oxModal').remove()" style="background:none;border:0;font-size:18px;color:var(--text-muted)">✕</button></div>
-                <div style="font-size:12px;color:var(--text-muted);margin-top:4px">LIMIT orders priced from market depth — never MARKET. Slippage is measured from the first quote of each strike.</div>
-                <div class="sp-h" style="margin-top:14px">Smart entry <small style="font-weight:500">(Deploy All, Deploy with rules, live schedules)</small></div>
-                <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="oxEOn" ${s.entry_on ? 'checked' : ''}> On — buys in parallel, then sells in parallel</label>
-                ${row('Slippage cap', 'oxECap', s.entry_cap, '%', 'of that strike\'s premium')}
-                ${row('Give up after', 'oxEWait', s.entry_wait, 's', 'a buy not filled → nothing sold, filled buys reversed · a sell not filled → schedules reverse all, manual keeps & alerts')}
-                <div class="sp-h" style="margin-top:14px">Smart exit <small style="font-weight:500">(Exit All, Exit all CE/PE, locks, schedules, 15:29)</small></div>
-                <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="oxXOn" ${d.exit_on ? 'checked' : ''}> On — shorts → futures → longs (off = plain MARKET)</label>
-                ${row('Slippage cap', 'oxXCap', s.exit_cap, '%', 'start')}
-                ${row('Widen to', 'oxXWiden', (s.exit_widen || []).join(', '), '%', 'steps, comma-separated — an exit is never abandoned')}
-                ${row('Widen after', 'oxXWait', s.exit_wait, 's', 'at each step; after the last, the order stays live and you get an alert')}
-                <div class="sp-h" style="margin-top:14px">Both</div>
-                ${row('Re-price every', 'oxRep', s.reprice, 's', 'the unfilled rest moves to the current book, inside the cap')}
-                <div id="oxMsg" style="font-size:12px;margin-top:10px"></div>
-                <button id="oxSave" style="margin-top:12px;width:100%;background:var(--primary);color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px">Save</button></div>`;
-            m.onclick = e => { if (e.target === m) m.remove(); };
-            document.body.appendChild(m);
+            const s = d.settings;
+            const row = (lbl, id, val, unit, hint) => `<div class="ox-row"><div><b>${lbl}</b>${hint ? `<small>${hint}</small>` : ''}</div><input id="${id}" value="${val}"><span>${unit}</span></div>`;
+            const m = _setModal('oxModal', '⚙️ Order execution', `<div class="sm-sub">LIMIT orders priced from market depth — never MARKET. Slippage is measured from the first quote of each strike.</div>
+                <div class="ox-card"><div class="ox-head"><span>🎯</span><div><b>Smart entry</b><br><small>Deploy All · Deploy with rules · live schedules</small></div><label class="ox-sw"><input type="checkbox" id="oxEOn" ${s.entry_on ? 'checked' : ''}> On</label></div>
+                    ${row('Slippage cap', 'oxECap', s.entry_cap, '%', "of that strike's premium")}
+                    ${row('Give up after', 'oxEWait', s.entry_wait, 's', 'per wave: buys in parallel, then sells in parallel')}
+                    <div class="ox-note">A buy not filled → nothing is sold and filled buys are reversed. A sell not filled → schedules reverse everything; manual keeps the position and alerts you.</div></div>
+                <div class="ox-card"><div class="ox-head"><span>🚪</span><div><b>Smart exit</b><br><small>Exit All · Exit all CE/PE · locks · schedules · 15:29</small></div><label class="ox-sw"><input type="checkbox" id="oxXOn" ${d.exit_on ? 'checked' : ''}> On</label></div>
+                    ${row('Slippage cap', 'oxXCap', s.exit_cap, '%', 'where it starts')}
+                    ${row('Widen to', 'oxXWiden', (s.exit_widen || []).join(', '), '%', 'steps, comma-separated')}
+                    ${row('Widen after', 'oxXWait', s.exit_wait, 's', 'at each step')}
+                    <div class="ox-note">Order: shorts → futures → longs. An exit is never abandoned — after the last step the order stays live and you get an alert. Off = plain MARKET.</div></div>
+                <div class="ox-card"><div class="ox-head"><span>⏱️</span><div><b>Both</b></div></div>
+                    ${row('Re-price every', 'oxRep', s.reprice, 's', 'the unfilled rest moves to the current book, inside the cap')}</div>
+                <div id="oxMsg" style="font-size:12.5px;margin-top:10px"></div>
+                <button id="oxSave" style="margin-top:12px;width:100%;background:var(--primary);color:#fff;font-weight:800;border:0;border-radius:10px;padding:12px;font-size:15px">Save</button>`);
             document.getElementById('oxSave').onclick = async () => {
                 const v = id => document.getElementById(id).value;
                 const body = { entry_on: document.getElementById('oxEOn').checked, exit_on: document.getElementById('oxXOn').checked,
@@ -2721,19 +2741,19 @@
             const m = document.createElement('div'); m.id = id;
             m.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px';
             m.innerHTML = `<div class="set-modal" style="background:var(--card-bg, #fff);color:var(--text-primary);border:1px solid var(--border);border-radius:12px;padding:16px 18px;max-width:460px;width:100%;max-height:92vh;overflow:auto">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>${title}</b><button onclick="document.getElementById('${id}').remove()" style="background:none;border:0;font-size:18px;color:var(--text-muted)">✕</button></div>${body}</div>`;
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span class="sm-title">${title}</span><button onclick="document.getElementById('${id}').remove()" style="background:none;border:0;font-size:18px;color:var(--text-muted)">✕</button></div>${body}</div>`;
             m.onclick = e => { if (e.target === m) m.remove(); };
             document.body.appendChild(m);
             return m;
         }
         function openThemeModal() {
             const cur = themeChoice();
-            _setModal('thModal', '🎨 Theme', `<div id="setPop" style="position:static;box-shadow:none;border:0;padding:0;min-width:0">${THEMES.map(([k, l, c]) =>
-                `<button class="${k === cur ? 'on' : ''}" onclick="setTheme('${k}');openThemeModal()"><span class="sw" style="background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')}</div>
-                <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Each broker remembers its own theme · Auto: Blue on Angel One, Iron Man on Kite</div>`);
+            _setModal('thModal', '🎨 Theme', `<div class="sm-sub">Applies straight away · each broker remembers its own · Auto: Blue on Angel One, Iron Man on Kite</div>
+                <div class="ox-card"><div class="pn-grid">${THEMES.map(([k, l, c]) =>
+                `<button class="pn-chip ${k === cur ? 'on' : ''}" onclick="setTheme('${k}');openThemeModal()" style="background:none"><span style="width:22px;height:22px;border-radius:50%;border:1px solid var(--border);background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')}</div></div>`);
         }
         function openPinsModal() {
-            _setModal('pnModal', '📌 Header pins', `<div style="font-size:12px;color:var(--text-muted)">What the top bar shows · up to 10 · saved in this browser</div><div id="spPins" style="margin-top:6px"></div>`);
+            _setModal('pnModal', '📌 Header pins', `<div class="sm-sub">What the top bar shows · up to 10 · saved in this browser</div><div id="spPins"></div>`);
             spPinsPaint();
         }
         function openSettings(anchor) {
@@ -2744,9 +2764,9 @@
             pop.id = 'setPop';
             const curT = (THEMES.find(t => t[0] === cur) || THEMES[0]);
             pop.innerHTML = `<div class="sp-h">Settings</div>
-                <button onclick="openThemeModal()"><span class="sw" style="background:${curT[2]}"></span>Theme <small style="margin-left:auto;color:var(--text-muted)">${curT[1]} ›</small></button>
-                <button onclick="openPinsModal()"><span class="sw" style="background:var(--primary)"></span>Header pins <small style="margin-left:auto;color:var(--text-muted)">${(window.bvrPins ? window.bvrPins().length : 0)} shown ›</small></button>
-                <button onclick="openOrderExec()"><span class="sw" style="background:var(--primary)"></span>Order execution <small style="margin-left:auto;color:var(--text-muted)">›</small></button>`;
+                <button class="sp-big" onclick="openOrderExec()"><span class="sp-ic">⚙️</span><span><b>Order execution</b><small>Smart entry · Smart exit</small></span><i>›</i></button>
+                <button class="sp-big" onclick="openPinsModal()"><span class="sp-ic">📌</span><span><b>Header pins</b><small>${(window.bvrPins ? window.bvrPins().length : 0)} shown in the top bar</small></span><i>›</i></button>
+                <button class="sp-big" onclick="openThemeModal()"><span class="sp-ic" style="background:${curT[2]}"></span><span><b>Theme</b><small>${curT[1]}</small></span><i>›</i></button>`;
             document.body.appendChild(pop);
             const r = anchor.getBoundingClientRect();
             pop.style.top = (r.bottom + 6) + 'px';

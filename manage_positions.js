@@ -1530,7 +1530,7 @@ function _exOpen() {
         <button id="exGoBtn" onclick="_exGo()" style="margin-top:12px;width:100%;background:#2563eb;color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Watch and exit on these rules</button></div>`;
     m.onclick = e => { if (e.target === m) m.remove(); };
     (document.getElementById('managePositionsPage') || document.body).appendChild(m);
-    positionsState.exPos = pos; positionsState.exDone = false;
+    positionsState.exPos = pos; positionsState.exDone = false; positionsState.exChecked = null;
     ExitRules.wire('ex');
     ExitRules.fetchCap('ex', pos.map(p => ({ symbol: p.tradingsymbol, side: p.quantity > 0 ? 'BUY' : 'SELL', qty: Math.abs(p.quantity), product: p.product })));
 }
@@ -1539,10 +1539,30 @@ async function _exGo() {
     let ex; try { ex = ExitRules.get('ex'); } catch (e) { $('exMsg').innerHTML = `<span style="color:#f87171">${e.message}</span>`; return; }
     if (positionsState.exDone) return;
     if (!Object.keys(ex).length) { $('exMsg').innerHTML = '<span style="color:#f87171">Tick at least one rule</span>'; return; }
+    const body = { product: pos[0].product, exit: ex, legs: pos.map(p => ({ symbol: p.tradingsymbol, qty: p.quantity, avg: p.average_price })) };
+    const key = JSON.stringify(body);
+    // step 1: pre-check — how far each rule is from firing; nothing is saved
+    if (positionsState.exChecked !== key) {
+        try {
+            const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedules/exit-positions`, { method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-User-ID': positionsState.userId }, body: JSON.stringify({ ...body, check: true }) });
+            const d = await r.json();
+            if (!d.success) throw new Error(d.error);
+            const hit = (d.check || []).some(c => c.hit);
+            $('exMsg').innerHTML = `<div style="margin-top:4px;padding:8px 10px;border-radius:8px;border:1px solid ${hit ? '#b91c1c' : 'var(--border, #1f3a4d)'};line-height:1.6">
+                <b>Before you start — distance to each rule</b>${(d.check || []).map(c => `<div style="color:${c.hit ? '#ef4444' : 'inherit'};font-weight:${c.hit ? 800 : 500}">${c.text}</div>`).join('')}
+                ${hit ? '<div style="color:#ef4444;font-weight:800;margin-top:4px">⚠️ A rule is already past — starting now will try to exit right away.</div>' : ''}</div>`;
+            positionsState.exChecked = key;
+            const b = $('exGoBtn');
+            b.textContent = hit ? '⚠️ Start anyway — exits immediately' : '✓ Looks right — start watching';
+            b.style.background = hit ? '#b91c1c' : '';
+        } catch (e) { $('exMsg').innerHTML = `<span style="color:#f87171">${e.message}</span>`; }
+        return;
+    }
     try {
         const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/schedules/exit-positions`, { method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-User-ID': positionsState.userId },
-            body: JSON.stringify({ product: pos[0].product, exit: ex, legs: pos.map(p => ({ symbol: p.tradingsymbol, qty: p.quantity, avg: p.average_price })) }) });
+            body: key });
         const t = await r.text(); let d;
         try { d = JSON.parse(t); } catch (e) { throw new Error(r.status === 404 ? 'Server does not have Exit rules yet — pull the backend and restart bvrfunds' : `Server error ${r.status}`); }
         if (!d.success) throw new Error(d.error);

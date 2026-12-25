@@ -1466,13 +1466,12 @@ function _engBar() {
     if (!bar) {
         bar = document.createElement('div');
         bar.id = 'engBar';
-        bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;display:flex;gap:8px;align-items:center;background:var(--surface2, #0f1b2d);border:1px solid var(--k-14b8a6, #14b8a6);border-radius:12px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw';
+        bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;display:flex;gap:8px;align-items:center;background:var(--surface2, #0f1b2d);border:1px solid var(--border, #1f3a4d);border-radius:12px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw';
         // lives inside the Manage Positions page, so it disappears with it on other tabs
         (document.getElementById('managePositionsPage') || document.body).appendChild(bar);
     }
     bar.innerHTML = `<span style="color:var(--text-muted, #94a3b8);font-size:12px">${sel.size} selected · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}-click or hold to add</span>
-        <button onclick="_exOpen()" style="background:#1e3a5f;color:var(--text-primary, #e2e8f0);font-weight:700;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;cursor:pointer">🎯 Exit rules</button>
-        <button onclick="_engDeploy()" ${engDis ? `disabled title="${sel.size < 2 ? 'select two or more option positions' : 'engine works on NIFTY / BANKNIFTY / SENSEX options only'}"` : ''} style="opacity:${engDis ? .45 : 1};background:var(--k-14b8a6, #14b8a6);color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
+        <button onclick="_exOpen()" style="background:var(--primary, #2563eb);color:#fff;font-weight:700;border:1px solid var(--primary, #2563eb);border-radius:8px;padding:8px 14px;cursor:pointer">🎯 Exit rules</button>
         <button onclick="_engClear()" style="background:none;border:1px solid var(--border, #1f3a4d);color:var(--text-muted, #94a3b8);border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
 }
 function _engToggle(el) {

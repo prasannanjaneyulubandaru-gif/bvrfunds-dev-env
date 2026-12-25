@@ -2714,19 +2714,40 @@
                 } catch (e) { document.getElementById('oxMsg').innerHTML = `<span style="color:#dc2626">${e.message}</span>`; }
             };
         }
+        // one shared modal shell for the Settings sections
+        function _setModal(id, title, body) {
+            document.getElementById('setPop')?.remove();
+            document.getElementById(id)?.remove();
+            const m = document.createElement('div'); m.id = id;
+            m.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px';
+            m.innerHTML = `<div class="set-modal" style="background:var(--card-bg, #fff);color:var(--text-primary);border:1px solid var(--border);border-radius:12px;padding:16px 18px;max-width:460px;width:100%;max-height:92vh;overflow:auto">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>${title}</b><button onclick="document.getElementById('${id}').remove()" style="background:none;border:0;font-size:18px;color:var(--text-muted)">✕</button></div>${body}</div>`;
+            m.onclick = e => { if (e.target === m) m.remove(); };
+            document.body.appendChild(m);
+            return m;
+        }
+        function openThemeModal() {
+            const cur = themeChoice();
+            _setModal('thModal', '🎨 Theme', `<div id="setPop" style="position:static;box-shadow:none;border:0;padding:0;min-width:0">${THEMES.map(([k, l, c]) =>
+                `<button class="${k === cur ? 'on' : ''}" onclick="setTheme('${k}');openThemeModal()"><span class="sw" style="background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')}</div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:8px">Each broker remembers its own theme · Auto: Blue on Angel One, Iron Man on Kite</div>`);
+        }
+        function openPinsModal() {
+            _setModal('pnModal', '📌 Header pins', `<div style="font-size:12px;color:var(--text-muted)">What the top bar shows · up to 10 · saved in this browser</div><div id="spPins" style="margin-top:6px"></div>`);
+            spPinsPaint();
+        }
         function openSettings(anchor) {
             const old = document.getElementById('setPop');
             if (old) { old.remove(); return; }
             const cur = themeChoice();
             const pop = document.createElement('div');
             pop.id = 'setPop';
-            pop.innerHTML = '<div class="sp-h">Theme</div>' + THEMES.map(([k, l, c]) =>
-                `<button class="${k === cur ? 'on' : ''}" onclick="setTheme('${k}')"><span class="sw" style="background:${c}"></span>${l}${k === cur ? ' ✓' : ''}</button>`).join('')
-                + '<div style="font-size:11px;color:var(--text-muted);margin:6px 6px 2px">Each broker remembers its own theme · Auto: Blue on Angel One, Iron Man on Kite</div>'
-                + '<div class="sp-h" style="margin-top:10px">Header pins</div><div id="spPins"></div>'
-                + '<div class="sp-h" style="margin-top:10px">Orders</div><button onclick="openOrderExec()"><span class="sw" style="background:var(--primary)"></span>Order execution…</button>';
+            const curT = (THEMES.find(t => t[0] === cur) || THEMES[0]);
+            pop.innerHTML = `<div class="sp-h">Settings</div>
+                <button onclick="openThemeModal()"><span class="sw" style="background:${curT[2]}"></span>Theme <small style="margin-left:auto;color:var(--text-muted)">${curT[1]} ›</small></button>
+                <button onclick="openPinsModal()"><span class="sw" style="background:var(--primary)"></span>Header pins <small style="margin-left:auto;color:var(--text-muted)">${(window.bvrPins ? window.bvrPins().length : 0)} shown ›</small></button>
+                <button onclick="openOrderExec()"><span class="sw" style="background:var(--primary)"></span>Order execution <small style="margin-left:auto;color:var(--text-muted)">›</small></button>`;
             document.body.appendChild(pop);
-            spPinsPaint();
             const r = anchor.getBoundingClientRect();
             pop.style.top = (r.bottom + 6) + 'px';
             pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.right - pop.offsetWidth)) + 'px';

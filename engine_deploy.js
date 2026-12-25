@@ -44,7 +44,7 @@
         const m = document.createElement('div');
         m.id = 'edModal';
         m.innerHTML = `<div class="ed-box">
-            <h3>🌾 Deploy with engine <button onclick="edClose()" style="background:none;border:0;color:#94a3b8;font-size:20px;cursor:pointer">×</button></h3>
+            <h3>🌾 Deploy with engine <button onclick="edClose()" style="background:none;border:0;color:var(--text-muted, #94a3b8);font-size:20px;cursor:pointer">×</button></h3>
             <div class="ed-legs">${SRC ? orders.map(o => `${o.qty > 0 ? 'LONG' : 'SHORT'} ${Math.abs(o.qty)} ${o.tradingsymbol} @ ${o.avg.toFixed(2)}`).join(' · ') + '<br>P&amp;L counted from your Kite averages · nothing is bought — only the exits are placed'
                 : orders.map(o => `${o.transaction_type === 'SELL' ? 'S' : 'B'} ${o.lots}L ${o.tradingsymbol}`).join(' · ')}</div>
             <div class="ed-seg" id="edEng"><button data-v="candle">🕯️ Candle</button><button data-v="hybrid">🪽 Wing</button></div>
@@ -82,7 +82,7 @@
         if (!confirm(`${eng === 'candle' ? '🕯️ Candle' : '🪽 Wing'} harvest on ${orders.length} leg(s), exit after ${exit_after} min\n` +
             orders.map(o => SRC ? `  ${o.qty > 0 ? 'LONG' : 'SHORT'} ${Math.abs(o.qty)} ${o.tradingsymbol} @ ${o.avg.toFixed(2)}` : `  ${o.transaction_type} ${o.lots}L ${o.tradingsymbol}`).join('\n') + '\n\n' +
             (paper ? '📝 PAPER — nothing is sent to Kite.' : SRC ? '⚡ LIVE — the exits will be real MARKET orders on these positions.' : '⚡ LIVE — real MARKET orders will be placed now.'))) return;
-        $('edMsg').innerHTML = '<span style="color:#94a3b8">Deploying…</span>';
+        $('edMsg').innerHTML = '<span style="color:var(--text-muted, #94a3b8)">Deploying…</span>';
         try {
             const prods = [...new Set(orders.map(o => o.product))];
             if (SRC && prods.length > 1) throw new Error('Pick positions with one product (all NRML or all MIS)');

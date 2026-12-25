@@ -1963,6 +1963,9 @@
         [data-theme="ironman"] .st-s { background: #FDECEC !important; color: #B91C1C !important; }
         [data-theme="ironman"] button[data-play="THETA"].tp-toggle-active { background: #A67C00 !important; color: #fff !important; }
         [data-theme="ironman"] button[data-play="DELTA"].tp-toggle-active { background: #B91C1C !important; color: #fff !important; }
+            /* rule / deploy modals follow the theme (light cards on Blue / Iron Man / Light) */
+        #exModal input, #exModal select, #rdModal input, #rdModal select, #edModal input, #edModal select { background: var(--input-bg, #0b1424); color: var(--input-text, #e2e8f0); border: 1px solid var(--input-border, #1f3a4d); }
+        #exModal label, #exModal span, #rdModal label, #rdModal span, #edModal label, #edModal span { color: inherit; }
     </style>
 </head>
 <body class="min-h-screen">
@@ -2588,7 +2591,7 @@
     <script src="login.js?v=20261224c"></script>
     <script src="server_controls.js?v=20261224b"></script>
     <script src="exit_rules.js?v=20261224b"></script>
-    <script src="manage_positions.js?v=20261225d"></script>
+    <script src="manage_positions.js?v=20261225e"></script>
     <script src="logout_handler.js?v=20261224b"></script>
     <script src="dashboard.js?v=20261224i"></script>
     <script src="ticker.js?v=20261224b"></script>
@@ -2600,8 +2603,8 @@
     <script src="pulse.js?v=20261224i"></script>
     <script src="backtest.js?v=20261224d"></script>
     <script src="strategies.js?v=20261224b"></script>
-    <script src="engine_deploy.js?v=20261224d"></script>
-    <script src="rules_deploy.js?v=20261224d"></script>
+    <script src="engine_deploy.js?v=20261225e"></script>
+    <script src="rules_deploy.js?v=20261225e"></script>
     <script src="trading_page.js?v=20261224b"></script>  <!-- ★ NEW -->
 
     <script>

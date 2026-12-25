@@ -504,7 +504,7 @@ function openGroupExitModal(opt) {
             <div style="font-size:15px; font-weight:700; color:#f1f5f9; margin-bottom:6px;">
                 ⏹ All ${opt} positions (${items.length})
             </div>
-            <div style="font-size:12px; color:#94a3b8; margin-bottom:20px; font-family:monospace; line-height:1.6;">
+            <div style="font-size:12px; color:var(--text-muted, #94a3b8); margin-bottom:20px; font-family:monospace; line-height:1.6;">
                 ${list}
             </div>
             <div style="display:flex; flex-direction:column; gap:10px;">
@@ -1056,7 +1056,7 @@ function stopAutoTrailing(positionKey) {
             <div style="font-size:15px; font-weight:700; color:#f1f5f9; margin-bottom:6px;">
                 ⏹ Stop Auto Trail
             </div>
-            <div style="font-size:12px; color:#94a3b8; margin-bottom:20px; font-family:monospace;">
+            <div style="font-size:12px; color:var(--text-muted, #94a3b8); margin-bottom:20px; font-family:monospace;">
                 ${positionKey}
             </div>
             <div style="display:flex; flex-direction:column; gap:10px;">
@@ -1466,14 +1466,14 @@ function _engBar() {
     if (!bar) {
         bar = document.createElement('div');
         bar.id = 'engBar';
-        bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;display:flex;gap:8px;align-items:center;background:#0f1b2d;border:1px solid var(--k-14b8a6, #14b8a6);border-radius:12px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw';
+        bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:999;display:flex;gap:8px;align-items:center;background:var(--surface2, #0f1b2d);border:1px solid var(--k-14b8a6, #14b8a6);border-radius:12px;padding:8px 10px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw';
         // lives inside the Manage Positions page, so it disappears with it on other tabs
         (document.getElementById('managePositionsPage') || document.body).appendChild(bar);
     }
-    bar.innerHTML = `<span style="color:#94a3b8;font-size:12px">${sel.size} selected · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}-click or hold to add</span>
-        <button onclick="_exOpen()" style="background:#1e3a5f;color:#e2e8f0;font-weight:700;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;cursor:pointer">🎯 Exit rules</button>
+    bar.innerHTML = `<span style="color:var(--text-muted, #94a3b8);font-size:12px">${sel.size} selected · ${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'}-click or hold to add</span>
+        <button onclick="_exOpen()" style="background:#1e3a5f;color:var(--text-primary, #e2e8f0);font-weight:700;border:1px solid #3b82f6;border-radius:8px;padding:8px 14px;cursor:pointer">🎯 Exit rules</button>
         <button onclick="_engDeploy()" ${engDis ? `disabled title="${sel.size < 2 ? 'select two or more option positions' : 'engine works on NIFTY / BANKNIFTY / SENSEX options only'}"` : ''} style="opacity:${engDis ? .45 : 1};background:var(--k-14b8a6, #14b8a6);color:#042f2e;font-weight:700;border:0;border-radius:8px;padding:8px 14px;cursor:pointer">🌾 Deploy with engine</button>
-        <button onclick="_engClear()" style="background:none;border:1px solid #1f3a4d;color:#94a3b8;border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
+        <button onclick="_engClear()" style="background:none;border:1px solid var(--border, #1f3a4d);color:var(--text-muted, #94a3b8);border-radius:8px;padding:8px 10px;cursor:pointer">Clear</button>`;
 }
 function _engToggle(el) {
     positionsState.engSel = positionsState.engSel || new Set();
@@ -1518,16 +1518,16 @@ function _exOpen() {
     let m = document.getElementById('exModal'); if (m) m.remove();
     m = document.createElement('div'); m.id = 'exModal';
     m.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
-    const inp = 'background:#0b1424;border:1px solid #1f3a4d;color:#e2e8f0;border-radius:6px;padding:5px 8px';
+    const inp = 'background:var(--input-bg, #0b1424);border:1px solid var(--border, #1f3a4d);color:var(--text-primary, #e2e8f0);border-radius:6px;padding:5px 8px';
     const row = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px';
-    m.innerHTML = `<div style="background:#13213a;border:1px solid #1f3a4d;border-radius:12px;padding:16px 18px;max-width:780px;width:100%;color:#e2e8f0;font-size:14px;max-height:92vh;overflow:auto">
+    m.innerHTML = `<div style="background:var(--card-bg, #13213a);border:1px solid var(--border, #1f3a4d);border-radius:12px;padding:16px 18px;max-width:780px;width:100%;color:var(--text-primary, #e2e8f0);font-size:14px;max-height:92vh;overflow:auto">
         <div style="display:flex;justify-content:space-between;align-items:center"><b>🎯 Exit rules · ${pos.length} position${pos.length > 1 ? 's' : ''} · ${idx}</b>
-            <button onclick="document.getElementById('exModal').remove()" style="background:none;border:0;color:#94a3b8;font-size:18px;cursor:pointer">✕</button></div>
-        <div style="color:#94a3b8;font-size:12px;margin-top:4px">${pos.map(p => `${p.quantity > 0 ? 'LONG' : 'SHORT'} ${Math.abs(p.quantity)} ${p.tradingsymbol} @ ${(+p.average_price).toFixed(2)}`).join(' · ')}</div>
-        <div style="color:#94a3b8;font-size:12px;margin-top:6px">Optional — whichever comes first closes the selected quantity (never more than you hold).</div>
+            <button onclick="document.getElementById('exModal').remove()" style="background:none;border:0;color:var(--text-muted, #94a3b8);font-size:18px;cursor:pointer">✕</button></div>
+        <div style="color:var(--text-muted, #94a3b8);font-size:12px;margin-top:4px">${pos.map(p => `${p.quantity > 0 ? 'LONG' : 'SHORT'} ${Math.abs(p.quantity)} ${p.tradingsymbol} @ ${(+p.average_price).toFixed(2)}`).join(' · ')}</div>
+        <div style="color:var(--text-muted, #94a3b8);font-size:12px;margin-top:6px">Optional — whichever comes first closes the selected quantity (never more than you hold).</div>
         <div data-exit style="margin-top:6px">${ExitRules.html('ex', { und: idx, from: 'now' })}</div>
         <div id="exMsg" style="font-size:12px;margin-top:8px"></div>
-        <button id="exGoBtn" onclick="_exGo()" style="margin-top:12px;width:100%;background:#2563eb;color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Watch and exit on these rules</button></div>`;
+        <button id="exGoBtn" onclick="_exGo()" style="margin-top:12px;width:100%;background:var(--primary, #2563eb);color:#fff;font-weight:800;border:0;border-radius:9px;padding:10px;cursor:pointer">🎯 Watch and exit on these rules</button></div>`;
     m.onclick = e => { if (e.target === m) m.remove(); };
     (document.getElementById('managePositionsPage') || document.body).appendChild(m);
     positionsState.exPos = pos; positionsState.exDone = false; positionsState.exChecked = null;

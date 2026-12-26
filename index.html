@@ -911,6 +911,12 @@
         #scList.sc-grid .sc-acts { align-items: center; }
         #scList.sc-grid .sc-item-top .sc-acts { flex-wrap: nowrap; }
         @media (max-width: 1100px) { #scList.sc-grid { grid-template-columns: 1fr; } #scList.sc-grid .sc-item-top .sc-acts { flex-wrap: wrap; } }
+        @media (max-width: 700px) {
+            .pos-hdr { flex-wrap: wrap; gap: 6px; } .pos-hdr > div { flex-wrap: wrap; } .pos-hdr button { white-space: nowrap; }
+            #scList.sc-grid .sc-item-top .sc-acts { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 6px; flex-wrap: unset; }
+            #scList.sc-grid .sc-acts > * { width: 100%; min-width: 0; font-size: 12px; padding: 6px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin: 0 !important; }
+            #scList.sc-grid .sc-acts > .sc-badge { grid-column: 1 / -1; justify-self: start; width: auto; }
+        }
         .sc-item { padding: 10px 0; border-bottom: 1px solid var(--border); color: var(--text-primary); }
         .sc-item-r { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 12px; }
         .sc-badge { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; background: #334155; color: #cbd5e1; }
@@ -2027,8 +2033,8 @@
         <span class="mobile-logo">BVR Funds</span>
         <button id="mobile-theme-btn" onclick="openSettings(this)" aria-label="Settings" style="background:none;border:1px solid var(--primary);color:var(--primary);border-radius:5px;font-size:12px;padding:3px 7px;cursor:pointer;">⚙️</button>
         <div id="mobile-emergency">
-            <button onclick="exitAllPositions()" style="background:#DC2626;color:#fff;">Exit All</button>
-            <button onclick="cancelAllOrders()" style="background:#D97706;color:#fff;">Cancel All</button>
+            <button onclick="exitAllPositions()" class="btn-danger text-white">Exit All</button>
+            <button onclick="cancelAllOrders()" class="btn-warning text-white">Cancel All</button>
         </div>
     </div>
     <!-- Mobile nav overlay backdrop -->
@@ -2446,7 +2452,7 @@
                     </div>
                     <!-- Open Positions (live P&L) — BOTTOM -->
                     <div class="bg-white border-2 border-gray-200 rounded-xl p-2">
-                        <div class="flex items-center justify-between mb-1.5">
+                        <div class="flex items-center justify-between mb-1.5 pos-hdr">
                             <div class="flex items-center gap-3">
                                 <h2 class="text-xs font-bold text-gray-900">Open Positions</h2>
                                 <span class="text-xs text-gray-400" title="Open + closed today — same scope as the Day MTM guard">Day P&amp;L <span id="posTotalPnl" class="font-bold mono">—</span></span>
@@ -2649,7 +2655,7 @@
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
     <script src="simulate.js?v=20261225h"></script>
-    <script src="schedules.js?v=20261226m"></script>
+    <script src="schedules.js?v=20261227a"></script>
     <script src="lab.js?v=20261225m"></script>
     <script src="pulse.js?v=20261225g"></script>
     <script src="backtest.js?v=20261225m"></script>

@@ -49,7 +49,11 @@
 
     function scDefaults() {
         if ($('scAt')) $('scAt').value = '09:20:00';
-        try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', leg_sl: 10, leg_be: true, leg_hx: true, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
+        try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
+    }
+    function scRevDefaults() {         // your recovery-watch defaults
+        try { revSet({ kind: 'reversal', until: '14:00', at_end: 'deploy', layers: { c30: { on: true, cover: 70, cap: 150 }, c60: { on: true, cover: 70, cap: 150 }, day: { on: true, from: '11:15', pct: 50 } } }); } catch (e) { /* */ }
+        try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', kill_pct: 1.5, tl_arm: 1, tl_lock: 0.5, tl_step: 0.25 }); } catch (e) { /* */ }
     }
     function render() {
         const box = $('schedulesPage');
@@ -137,7 +141,7 @@
             [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
         $('scStrat').onclick = picker;
         segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
-        segClick('scTrig', v => { if (v === 'time' && !S._prog) scDefaults();
+        segClick('scTrig', v => { if (v === 'time' && !S._prog) scDefaults(); if (v === 'reversal' && !S._prog) scRevDefaults();
             $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
             $('scRevRow').classList.toggle('hidden', v !== 'reversal'); document.querySelectorAll('.scRevL').forEach(e => e.classList.toggle('hidden', v !== 'reversal'));
             const w = ['reversal', 'oi'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply

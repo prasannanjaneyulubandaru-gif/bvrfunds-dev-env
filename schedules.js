@@ -47,6 +47,10 @@
                  name: (pool()[S.key] || {}).name, legs: relLegs(), params: P() };
     }
 
+    function scDefaults() {
+        if ($('scAt')) $('scAt').value = '09:20:00';
+        try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', leg_sl: 10, leg_be: true, leg_hx: true, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
+    }
     function render() {
         const box = $('schedulesPage');
         if (!box || box.dataset.built === '3') return;
@@ -67,7 +71,7 @@
         <div class="scStratBox">
           <div class="sc-card sc-mt">
             <div class="sc-sec0">Entry</div>
-            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Recovery watch']], 'time')}</div>
+            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['reversal', 'Recovery watch']], 'time')}</div>
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
                 <span><b>Recovery watch</b> on <span class="scIdxName">NIFTY</span> — the first layer that fires enters, once a day</span></div>
             <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRev30" checked> ① 30-min candles</label>
@@ -95,7 +99,7 @@
                 <span class="sc-inline"><button type="button" class="sc-pm" onclick="scSpotPm(-1)" title="spot − points">−</button><input id="scPts" type="number" min="5" step="5" value="100" style="width:72px"><button type="button" class="sc-pm" onclick="scSpotPm(1)" title="spot + points">+</button><span class="text-xs text-gray-500">sets the level to spot ∓ points (between: spot − / spot +)</span></span></div>
           </div>
           <div class="sc-card sc-mt" data-exit>
-            <div class="sc-sec0">Exit <span class="text-gray-500 font-normal text-xs">optional — whichever comes first</span></div>
+            <div class="sc-sec0" style="display:flex;align-items:center">Exit <span class="text-gray-500 font-normal text-xs" style="margin-left:6px">optional — whichever comes first</span><span style="flex:1"></span><span title="Leg stop: only that sold leg closes, its hedge stays&#10;⚖️ Other leg to breakeven: once one sold leg is stopped, the other exits if it climbs back to its own fill&#10;🧹 Exit hedges: when both sold legs are out, the bought hedges close too&#10;% rules are measured on the margin Required for these legs" style="cursor:help;font-size:22px;line-height:1;color:var(--primary)">ⓘ</span></div>
             ${ExitRules.html('sc', { und: 'NIFTY' })}
             <div id="scBeNow" class="text-xs text-gray-400"></div>
           </div>
@@ -133,14 +137,14 @@
             [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
         $('scStrat').onclick = picker;
         segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
-        segClick('scTrig', v => { if (v === 'time' && !S._prog) { $('scAt').value = '09:20:00';      // your 09:20 straddle defaults
-                try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', leg_sl: 10, leg_be: true, leg_hx: true, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ } }
+        segClick('scTrig', v => { if (v === 'time' && !S._prog) scDefaults();
             $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
             $('scRevRow').classList.toggle('hidden', v !== 'reversal'); document.querySelectorAll('.scRevL').forEach(e => e.classList.toggle('hidden', v !== 'reversal'));
             const w = ['reversal', 'oi'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
             $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
         ExitRules.wire('sc');
+        scDefaults();                 // the form opens on At a time with your 09:20 straddle defaults
         $('prIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('prIdx').children].forEach(x => x.classList.toggle('on', x === b)); PR_UND = b.dataset.v; prDraw(); };
         window.bvrStockSel && window.bvrStockSel('prIdx', v => { PR_UND = v; prDraw(); });
         $('scExpRule').addEventListener('change', () => $('scExpRuleWarn').classList.toggle('hidden', $('scExpRule').value !== 'mix'));

@@ -181,6 +181,7 @@
     function sbTrig() {
         const k = segVal('scTrig');
         if (k === 'reversal') return revGet();
+        if (k === 'oi') return { kind: 'oi', at: $('scOiAt').value.length === 5 ? $('scOiAt').value + ':00' : $('scOiAt').value };
         return null;
     }
     const SB = { on: false, stop: false };

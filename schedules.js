@@ -225,13 +225,14 @@
         const f = form(), today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10), rule = $('sbExpRule').value;
         if (!f.legs.length) { $('sbMsg').textContent = 'Pick a strategy first'; return; }
         let runs = [];
+        if (range && !window._HOL) { try { const h = await call('schedules/holidays'); window._HOL = new Set(h.holidays || []); } catch (e) { window._HOL = new Set(); } }
         if (!range) runs = [[$('sbDate').value, sbTrig() ? '09:16' : $('sbAt').value]];
         else {
             const times = sbTrig() ? ['09:16'] : [...new Set($('sbTimes').value.split(/[\s,]+/).filter(t => /^\d{1,2}:\d{2}(:\d{2})?$/.test(t)).map(t => t.padStart(t.length > 5 ? 8 : 5, '0')))].sort();
             let a = $('sbFrom').value, z = $('sbTo').value; if (a > z) [a, z] = [z, a];
             for (let d = new Date(a + 'T12:00:00Z'); d.toISOString().slice(0, 10) <= z; d = new Date(+d + 86400000)) {
                 const ds = d.toISOString().slice(0, 10);
-                if (d.getUTCDay() % 6 === 0 || ds > today || (rule === 'pick' && ds > f.expiry)) continue;
+                if (d.getUTCDay() % 6 === 0 || (window._HOL && window._HOL.has(ds)) || ds > today || (rule === 'pick' && ds > f.expiry)) continue;
                 times.forEach(t => runs.push([ds, t]));
             }
         }

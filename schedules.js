@@ -67,7 +67,8 @@
         <div class="scStratBox">
           <div class="sc-card sc-mt">
             <div class="sc-sec0">Entry</div>
-            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Recovery watch']], 'time')}</div>
+            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Recovery watch'], ['oi', 'OI tilt']], 'time')}</div>
+            <div class="sc-row hidden" id="scOiRow"><span class="sc-badge sc-b-o">trend</span><span><b>📊 OI tilt</b> — reads option OI added from 09:15 to</span><input id="scOiAt" type="time" step="1" min="09:30" max="15:00" value="10:15:00"><span>over ATM ±10 strikes. More PE OI → straddle moves <b>up</b>, more CE OI → <b>down</b>: 2 strikes if one side ≥ 1.5×, else 1 strike. If ATM CE/PE already differ &gt; 20% that way → straddle at ATM. Use with a straddle strategy.</span></div>
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
                 <span><b>Recovery watch</b> on <span class="scIdxName">NIFTY</span> — the first layer that fires enters, once a day</span></div>
             <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRev30" checked> ① 30-min candles</label>
@@ -134,8 +135,8 @@
         $('scStrat').onclick = picker;
         segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
-            $('scRevRow').classList.toggle('hidden', v !== 'reversal'); document.querySelectorAll('.scRevL').forEach(e => e.classList.toggle('hidden', v !== 'reversal'));
-            const w = ['reversal'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
+            $('scRevRow').classList.toggle('hidden', v !== 'reversal'); $('scOiRow').classList.toggle('hidden', v !== 'oi'); document.querySelectorAll('.scRevL').forEach(e => e.classList.toggle('hidden', v !== 'reversal'));
+            const w = ['reversal', 'oi'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
             $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
         ExitRules.wire('sc');
@@ -381,13 +382,14 @@
         if (now) body.trigger = { kind, at: 'now' };
         else if (kind === 'time') body.trigger = { kind, at: $('scAt').value };
         else if (kind === 'reversal') body.trigger = revGet();
+        else if (kind === 'oi') body.trigger = { kind: 'oi', at: $('scOiAt').value.length === 5 ? $('scOiAt').value + ':00' : $('scOiAt').value };
         else if ($('scOp').value === 'between') body.trigger = { kind, op: 'between', low: +$('scLevel').value, high: +$('scHigh').value };
         else body.trigger = { kind, op: $('scOp').value, level: +$('scLevel').value };
-        body.repeat = !now && ['time', 'reversal'].includes(kind) ? repGet('sc') : null;
+        body.repeat = !now && ['time', 'reversal', 'oi'].includes(kind) ? repGet('sc') : null;
         try { body.exit = ExitRules.get('sc'); } catch (e) { $('scMsg').innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; return; }
         body.trail = { on: false };
         const t = body.trigger;
-        const when = now ? 'NOW' : (body.repeat ? (['reversal'].includes(t.kind) ? `every ${body.repeat.days.length === 5 ? 'weekday' : body.repeat.days.map(d => DN[d]).join(', ')}, ` : repTxt(body.repeat) + ' ') : '') + (['reversal'].includes(t.kind) ? trigTxt(t, S.index) : '') || (t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
+        const when = now ? 'NOW' : (body.repeat ? (['reversal', 'oi'].includes(t.kind) ? `every ${body.repeat.days.length === 5 ? 'weekday' : body.repeat.days.map(d => DN[d]).join(', ')}, ` : repTxt(body.repeat) + ' ') : '') + (['reversal'].includes(t.kind) ? trigTxt(t, S.index) : t.kind === 'oi' ? `OI tilt at ${t.at}` : '') || (t.kind === 'time' ? `at ${t.at}` : t.op === 'between' ? `when ${S.index} is between ${t.low} and ${t.high}`
             : `when ${S.index} is ${t.op === 'gte' ? 'at or above' : 'at or below'} ${t.level}`);
         body.paper = segVal('scPaper') === 'paper';
         if (body.paper) body.trail = { on: false };
@@ -508,7 +510,7 @@
     let SC_TAB = (() => { try { return localStorage.getItem('sc_tab') || 'rep'; } catch (e) { return 'rep'; } })();
     window.scTab = k => { SC_TAB = k; try { localStorage.setItem('sc_tab', k); } catch (e) {} list(S.items); };
     const trig = t => !t ? '—' : trig_(t);
-    const trig_ = t => ['reversal'].includes(t.kind) ? '🎯 ' + trigTxt(t) : t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
+    const trig_ = t => t.kind === 'oi' ? `📊 OI tilt read at ${t.at}` : ['reversal'].includes(t.kind) ? '🎯 ' + trigTxt(t) : t.kind === 'time' ? `⏰ ${t.at}` : t.op === 'between' ? `📈 ${t.low}–${t.high}` : `📈 ${t.op === 'gte' ? '≥' : '≤'} ${t.level}`;
     const exitTxt = (x, r) => !x ? 'manual exit' : [x.after && !x.at && `⏱ ${x.after} min after entry`, x.at && `⏰ ${x.at}`, x.range === 'breakeven' && `outside BE${r && r.breakevens ? ` ${r.breakevens.map(v => v == null ? '—' : Math.round(v)).join('/')}` : ''}`,
             x.range === 'custom' && `outside ${x.low ?? '—'}–${x.high ?? '—'}`, x.range === 'points' && `entry −${x.down ?? '—'} / +${x.up ?? '—'} pts`,
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
@@ -534,7 +536,7 @@
         pmShow(`📋 ${esc(s.name)} · ${esc(s.index)}`, [
             ['Contract', `${s.lots} lot · ${esc(s.product)} · ${s.repeat ? esc(EXPR[s.repeat.exp_rule] || ('expiry #' + ((s.repeat.exp_pos || 0) + 1))) : 'expiry ' + esc(s.expiry || '')}${s.repeat ? ' · ' + esc(repTxt(s.repeat)) : ' · ' + esc(dayTxt(s.day))}`],
             ['Mode', `${s.paper || (hv && hv.paper) ? '📝 Paper' : '⚡ Live'}${hv ? ' · engine ' + esc(hv.mode || '') : ''}`],
-            ['Entry', s.repeat && !['reversal'].includes((s.trigger || {}).kind) ? '🔁 ' + esc(s.repeat.times.join(', ')) : esc(trig(s.trigger))],
+            ['Entry', s.repeat && !['reversal', 'oi'].includes((s.trigger || {}).kind) ? '🔁 ' + esc(s.repeat.times.join(', ')) : esc(trig(s.trigger))],
             ['Exit', esc(exitTxt(s.exit, s.result))],
             ['Trail', s.trail && s.trail.on ? `${s.trail.trail_points} pts · step ${s.trail.trail_step || '—'}%${s.trail.hedges ? ' · +hedges' : ''} · 👀 watch, exits with Smart exit` : 'off'],
             ['Strategy settings', kv(s.params)]]); };
@@ -545,6 +547,7 @@
             ['Contract', `${p.lots ?? '—'} lot · ${esc(p.product || '')} · expiry ${esc(p.expiry || r.expiry || '')}${p.exp_rule ? ' (' + esc(EXPR[p.exp_rule] || p.exp_rule) + ')' : ''}`],
             ['Landed', `${r.entered ? 'at <b>' + esc(r.entered) + '</b> · ' : ''}${p.entry_spot != null ? `${esc(r.index)} <b>${n(p.entry_spot)}</b>` : ''}${p.atm != null ? ` · ATM <b>${p.atm}</b>` : ''}${p.breakevens ? ` · breakevens <b>${p.breakevens.map(v => v == null ? '—' : Math.round(v)).join(' / ')}</b>` : ''}`],
             ['Entry rule', esc(trig(p.trigger)) + (p.trigger_note ? `<br>🎯 fired: <b>${esc(p.trigger_note)}</b>` : '')],
+            ['OI tilt', p.oi ? `PE OI added <b>${(p.oi.pe_added || 0).toLocaleString('en-IN')}</b> · CE OI added <b>${(p.oi.ce_added || 0).toLocaleString('en-IN')}</b> · ratio <b>×${p.oi.ratio}</b> → <b>${esc(p.oi.side)}</b><br>ATM ${p.oi.atm_spot}: CE ${p.oi.atm_ce} / PE ${p.oi.atm_pe}${p.oi.biased ? ' — already biased → ATM straddle' : ''} · sold at <b>${p.oi.strike}</b> (shift ${p.oi.shift > 0 ? '+' : ''}${p.oi.shift})` : ''],
             ['Exited', `${p.exit_at ? 'at <b>' + esc(String(p.exit_at).slice(11, 19)) + '</b> · ' : ''}why: <b>${esc(p.exit_why || r.why || '—')}</b>${p.exit_spot != null ? ` · ${esc(r.index)} <b>${n(p.exit_spot)}</b>${p.entry_spot != null ? ` (${p.exit_spot - p.entry_spot >= 0 ? '+' : ''}${(p.exit_spot - p.entry_spot).toFixed(1)} pts)` : ''}` : ''} · P&L ${prRs(r.pnl)}`],
             ['Exit rules', esc(exitTxt(p.exit, { breakevens: p.breakevens }))],
             ['Trail', p.trail && p.trail.on ? `${p.trail.trail_points} pts${p.trail.hedges ? ' · +hedges' : ''}` : 'off'],
@@ -601,7 +604,7 @@
                 ${['pending', 'open', 'repeat'].includes(s.status) ? `${s.result && s.result.atm == null && (s.result.filled || []).length ? '' : `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button>`}<button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</span>`}</div>
             <div class="sc-item-r">${(s.harvest || {}).on ? '' : `<span class="sc-badge ${s.paper ? 'sc-b-c' : 'sc-b-x'}">${s.paper ? '📝 PAPER' : '⚡ LIVE'}</span> `}${s.result && s.result.atm == null && (s.result.filled || []).length && !s.repeat
-                ? `👀 Watches ${dayTxt(s.day)} ${(s.day === new Date().toISOString().slice(0, 10) && s.trigger.at > '09:15') ? 'from ' + s.trigger.at.slice(0, 5) : 'from 09:15'} to 15:30 (that day only)` : `Entry ${(s.trigger || {}).kind === 'reversal' ? '🎯 recovery watch' : s.repeat ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)}`} → Exit ${[(s.exit || {}).at && '⏰ ' + s.exit.at, (s.exit || {}).range === 'breakeven' && 'BE', (s.exit || {}).kill_pct != null && '🛑 −' + s.exit.kill_pct + '%'].filter(Boolean).join(' · ') || (s.exit ? 'rules' : 'manual')}${s.trail && s.trail.on ? ' · 👀 trail' : ''}
+                ? `👀 Watches ${dayTxt(s.day)} ${(s.day === new Date().toISOString().slice(0, 10) && s.trigger.at > '09:15') ? 'from ' + s.trigger.at.slice(0, 5) : 'from 09:15'} to 15:30 (that day only)` : `Entry ${(s.trigger || {}).kind === 'reversal' ? '🎯 recovery watch' : (s.trigger || {}).kind === 'oi' ? '📊 OI tilt ' + s.trigger.at.slice(0, 5) : s.repeat ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)}`} → Exit ${[(s.exit || {}).at && '⏰ ' + s.exit.at, (s.exit || {}).range === 'breakeven' && 'BE', (s.exit || {}).kill_pct != null && '🛑 −' + s.exit.kill_pct + '%'].filter(Boolean).join(' · ') || (s.exit ? 'rules' : 'manual')}${s.trail && s.trail.on ? ' · 👀 trail' : ''}
                 ${s.last_price && ['pending', 'open'].includes(s.status) ? `<span class="text-gray-500">(index ${(+s.last_price).toFixed(1)})</span>` : ''}</div>
             ${(s.dist || []).length ? `<div class="sc-res" style="line-height:1.55">${s.dist.map(c => `<div style="color:${c.hit ? '#ef4444' : 'inherit'};font-weight:${c.hit ? 800 : 500}">${esc(c.text)}</div>`).join('')}</div>` : ''}
             ${s.result ? `<div class="sc-res">${s.result.error ? `❌ ${esc(s.result.error)}` :
@@ -739,6 +742,7 @@
             clickSeg('scTrig', t.kind);
             if (t.kind === 'time') $('scAt').value = t.at;
             else if (t.kind === 'reversal') revSet(t);
+            else if (t.kind === 'oi') $('scOiAt').value = t.at;
             else { $('scOp').value = t.op; $('scOp').onchange(); $('scLevel').value = t.op === 'between' ? t.low : t.level; if (t.op === 'between') $('scHigh').value = t.high; }
             repSet('sc', s.repeat, t.at);
             const x = s.exit || {};

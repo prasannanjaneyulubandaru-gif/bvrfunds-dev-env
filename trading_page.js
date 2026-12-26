@@ -18,7 +18,7 @@ const TradingState = {
     instrument: 'NIFTY',
     bias: 'BULLISH',
     play: 'THETA',   // THETA = sell mode (futures+hedge), DELTA = buy mode (pure option buy)
-    lots: 1,
+    lots: (() => { try { return Math.max(1, parseInt(localStorage.getItem('tp_lots')) || 1); } catch (e) { return 1; } })(),   // remembered across sessions and days
     expiryIndex: 0,
     optionChainData: null,
     futuresPanelData: null,
@@ -93,7 +93,16 @@ function bindTopBarControls() {
             document.querySelectorAll('[data-instrument]').forEach(b =>
                 b.classList.toggle('tp-toggle-active', b === btn));
             const sel = document.getElementById('tpStock'); if (sel) { sel.value = ''; sel.classList.remove('tp-stock-on'); }
-            _syncExch();
+            const lotsInput = document.getElementById('tp-lots-input');
+    if (lotsInput) {
+        lotsInput.value = TradingState.lots;
+        lotsInput.addEventListener('change', () => {
+            TradingState.lots = Math.max(1, parseInt(lotsInput.value) || 1);
+            lotsInput.value = TradingState.lots;
+            try { localStorage.setItem('tp_lots', TradingState.lots); } catch (e) { /* */ }
+        });
+    }
+    _syncExch();
             onStateChange();
         });
     });

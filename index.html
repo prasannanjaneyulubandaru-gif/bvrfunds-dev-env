@@ -2302,7 +2302,11 @@
                             <button data-bias="BEARISH">▼ Bearish</button>
                         </div>
                         <div class="tp-topbar-sep"></div>
-                        <div class="tp-toggle-group" id="tpExch" title="Exchange: indices are fixed (NIFTY / BANKNIFTY on NSE, SENSEX / BANKEX on BSE); stocks can be NSE or BSE F&O">
+                        <div class="tp-lots-wrap">
+                            <span class="tp-topbar-label">Lots</span>
+                            <input id="tp-lots-input" type="number" min="1" value="1" class="tp-input-lots"/>
+                        </div>
+                        <div class="tp-toggle-group" id="tpExch" style="display:none" title="Exchange: indices are fixed (NIFTY / BANKNIFTY on NSE, SENSEX / BANKEX on BSE); stocks can be NSE or BSE F&O">
                             <button data-exch="NFO" class="tp-toggle-active">NFO</button>
                             <button data-exch="BFO">BFO</button>
                         </div>
@@ -2662,7 +2666,7 @@
     <script src="strategies.js?v=20261225h"></script>
     <script src="engine_deploy.js?v=20261225e"></script>
     <script src="rules_deploy.js?v=20261225e"></script>
-    <script src="trading_page.js?v=20261225m"></script>  <!-- ★ NEW -->
+    <script src="trading_page.js?v=20261227a"></script>  <!-- ★ NEW -->
 
     <script>
         // ── THEME SYSTEM ──────────────────────────────────────────

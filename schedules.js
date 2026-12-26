@@ -139,6 +139,7 @@
                 <span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>
             <div class="text-xs text-gray-400" id="prSum"></div>
+            <div id="prCurve"></div><div id="prScore"></div>
             <div id="prOut" class="text-sm text-gray-400">Loading…</div></details></div>`;
 
         const segClick = (id, fn) => { $(id)._fn = fn; $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return;
@@ -250,13 +251,14 @@
     function sbDraw(f, rows, total) {
         SB.f = f; SB.rows = rows; SB.total = total;
         const rs = v => v == null ? '—' : `<span class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</span>`;
-        const ok = rows.filter(r => r.d), ds = ok.map(r => r.d), sum = ds.reduce((a, d) => a + d.final, 0);
+        rows.forEach(r => { const d = r.d; if (d && !d._net) { d._net = 1; d.gross = d.final; d.final = d.final - (d.charges || 0); } });   // 💸 every number after charges
+        const ok = rows.filter(r => r.d), ds = ok.map(r => r.d), sum = ds.reduce((a, d) => a + d.final, 0), chg = ds.reduce((a, d) => a + (d.charges || 0), 0);
         const W2 = [['result', d => d.final], ['best', d => d.max]];
         const wr = (v, fn) => v.length ? Math.round(v.filter(d => fn(d) > 0).length / v.length * 100) : 0;
         const byTime = {}; ok.forEach(r => { (byTime[r.at] = byTime[r.at] || []).push(r.d); });
         $('sbOut').innerHTML = `<div class="sc-res sc-mt">${esc(f.name)} · ${f.index} · ${f.lots} lot</div>
             <div class="lb-cards sc-mt">
-                <div class="sc-card"><div class="lb-k">Total · ${ok.length} run(s)</div><div class="lb-v">${rs(sum)}</div><div class="lb-s">avg ${rs(ok.length ? sum / ok.length : 0)} per run${rows.length < total ? ` · ${total - rows.length} to go` : ''}</div></div>
+                <div class="sc-card"><div class="lb-k">Total · ${ok.length} run(s)</div><div class="lb-v">${rs(sum)}</div><div class="lb-s">after ₹${Math.round(chg).toLocaleString('en-IN')} charges · avg ${rs(ok.length ? sum / ok.length : 0)} per run${rows.length < total ? ` · ${total - rows.length} to go` : ''}</div></div>
                 ${W2.map(([l, fn]) => { const up = ds.filter(d => fn(d) > 0).length; return `<div class="sc-card"><div class="lb-k">Win rate · ${l}</div><div class="lb-v">${wr(ds, fn)}%</div><div class="lb-s">${up} up · ${ds.length - up} down</div></div>`; }).join('')}
                 <div class="sc-card"><div class="lb-k">Best run</div><div class="lb-v">${rs(ds.length ? Math.max(...ds.map(d => d.final)) : null)}</div></div>
                 <div class="sc-card"><div class="lb-k">Worst run</div><div class="lb-v">${rs(ds.length ? Math.min(...ds.map(d => d.final)) : null)}</div></div>
@@ -265,12 +267,12 @@
                 ${Object.keys(byTime).sort().map(t => { const v = byTime[t], s2 = v.reduce((a, d) => a + d.final, 0);
                     return `<tr><td>${t}</td><td>${v.length}</td><td>${rs(s2)}</td><td>${rs(s2 / v.length)}</td>${W2.map(([, fn]) => `<td>${wr(v, fn)}%</td>`).join('')}</tr>`; }).join('')}</table></div>` : ''}
             <div class="sc-card sc-mt bt-mtable"><table>
-                <tr><th>Day</th><th>Time</th><th>${f.index} at entry</th><th>ATM</th><th>Result</th><th>Best</th><th>Worst</th><th>Legs</th><th>Ended by</th></tr>
-                ${rows.map(r => r.err ? `<tr><td>${dayTxt(r.date)}</td><td>${r.at}</td><td colspan="7" class="text-gray-500">${esc(r.err)}</td></tr>`
+                <tr><th>Day</th><th>Time</th><th>${f.index} at entry</th><th>ATM</th><th>Result</th><th>Charges</th><th>Best</th><th>Worst</th><th>Legs</th><th>Ended by</th></tr>
+                ${rows.map(r => r.err ? `<tr><td>${dayTxt(r.date)}</td><td>${r.at}</td><td colspan="8" class="text-gray-500">${esc(r.err)}</td></tr>`
                     : `<tr class="hv-brrow" style="cursor:pointer" onclick="sbOpen(${rows.indexOf(r)})"><td>${dayTxt(r.date)}</td><td>${r.d.at.slice(11, 16)}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm} <span class="text-xs text-gray-500">${(r.d.expiry || '').slice(5)}${r.d.source === 'archive' ? ' 📦' : ''}</span></td>
-                        <td><b>${rs(r.d.final)}</b></td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td><td>${r.d.legs.length}</td><td class="text-gray-400">${esc(r.why)}</td></tr>`).join('')}
+                        <td><b>${rs(r.d.final)}</b></td><td class="text-gray-500">₹${Math.round(r.d.charges || 0)}</td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td><td>${r.d.legs.length}</td><td class="text-gray-400">${esc(r.why)}</td></tr>`).join('')}
             </table></div>
-            <div class="text-xs text-gray-500" style="margin-top:4px">📦 = replayed from the saved archive (expired contracts too); otherwise Kite minute data (live contracts only). Fills at the minute close, no slippage or charges. Click a row for its minute chart.</div>`;
+            <div class="text-xs text-gray-500" style="margin-top:4px">📦 = replayed from the saved archive (expired contracts too); otherwise Kite minute data (live contracts only). Fills at the minute close, no slippage · Result is after Zerodha charges (brokerage, STT, exchange, SEBI, stamp, GST). Click a row for its minute chart.</div>`;
         if (rows.length === 1 && total === 1 && rows[0].d) sbOpen(0, true);
     }
     // one run in full: cards + minute chart (net P&L, CE / PE P&L, index) + what happened
@@ -430,7 +432,7 @@
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
         try { const d = await call('schedules/paper-history'); if (!d.success) throw new Error(d.error);
-            PR = (d.runs || []).map(r => Object.assign(r, { mode: r.mode || 'paper' })); PR.from = d.from; prDraw();
+            PR = (d.runs || []).map(r => Object.assign(r, { mode: r.mode || 'paper', gross: r.pnl, pnl: (r.pnl || 0) - (r.charges || 0) }));   // 💸 after charges PR.from = d.from; prDraw();
         } catch (e) { o.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
     window.prMode = m => { PR_MODE = m; try { localStorage.setItem('pr_mode', m); } catch (e) {} prDraw(); };
@@ -485,7 +487,7 @@
         if (!r.legs || !r.legs.length) return `<div class="text-xs text-gray-500" style="margin:6px 0 10px"><button class="sc-x sc-ed" style="font-size:11px" onclick="event.stopPropagation();prParams(${(window._PRR = window._PRR || []).push(r) - 1})">ⓘ Params</button> No leg detail saved for this day — only the total${r.why ? ' · ' + esc(r.why) : ''}</div>`;
         const sg = l => l.side === 'SELL' ? -1 : 1;
         const pi = (window._PRR = window._PRR || []).push(r) - 1;
-        return `<div class="text-xs text-gray-400" style="margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="sc-x sc-ed" style="font-size:11px" onclick="event.stopPropagation();prParams(${pi})">ⓘ Params</button><span>${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}${r.entered ? 'entered ' + esc(r.entered) + ' → ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}${r.mode === 'live' ? ' · exit prices are the LTP at the exit (your Kite fills may differ slightly)' : ''}</span></div>
+        return `<div class="text-xs text-gray-400" style="margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="sc-x sc-ed" style="font-size:11px" onclick="event.stopPropagation();prParams(${pi})">ⓘ Params</button><span>${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}${r.entered ? 'entered ' + esc(r.entered) + ' → ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}${r.charges ? ` · gross ${prRs(r.gross)} − ₹${Math.round(r.charges)} charges` : ''}${r.slippage != null ? ` · slippage ${prRs(-r.slippage)}` : ''}${r.mode === 'live' ? ' · exit prices are the LTP at the exit (your Kite fills may differ slightly)' : ''}</span></div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
             const pm = l.exit != null && l.entry ? sg(l) * (l.exit - l.entry) / l.entry * 100 : null;
             const sym = esc(l.symbol.replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
@@ -494,6 +496,33 @@
                 <div class="hv-c2">${(+l.entry).toFixed(2)} → <b>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${l.pnl == null ? '—' : prRs(l.pnl)}</div>
                 <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('')}</div>`;
+    }
+    // 📉 running total by day + deepest dip from the peak
+    function prCurve(R) {
+        const byDay = {}; R.forEach(r => { byDay[r.day] = (byDay[r.day] || 0) + r.pnl; });
+        const days = Object.keys(byDay).sort(); if (days.length < 2) { $('prCurve').innerHTML = ''; return; }
+        let run = 0, peak = 0, dd = 0, ddDay = ''; const pts = days.map(d => { run += byDay[d]; if (run > peak) peak = run; if (peak - run > dd) { dd = peak - run; ddDay = d; } return run; });
+        const W = 900, H = 120, lo = Math.min(0, ...pts), hi = Math.max(0, ...pts), y = v => H - 8 - (v - lo) / ((hi - lo) || 1) * (H - 16), x = i => 10 + i * (W - 20) / (pts.length - 1);
+        const c = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#1d4ed8';
+        $('prCurve').innerHTML = `<div class="sc-card sc-mt"><div class="sc-row" style="margin:0"><b>Running total</b><span style="flex:1"></span><span class="text-xs">now ${prRs(run)} · peak ${prRs(peak)} · deepest dip <b style="color:#dc2626">−₹${Math.round(dd).toLocaleString('en-IN')}</b>${ddDay ? ' (to ' + esc(dayTxt(ddDay)) + ')' : ''}</span></div>
+            <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:120px"><line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#9ca3af" stroke-dasharray="4 4"/>
+            <polyline fill="none" stroke="${c}" stroke-width="2.5" points="${pts.map((v, i) => x(i) + ',' + y(v)).join(' ')}"/>
+            ${pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${byDay[days[i]] >= 0 ? c : '#dc2626'}"><title>${days[i]}: ${byDay[days[i]] >= 0 ? '+' : '−'}₹${Math.abs(Math.round(byDay[days[i]]))} · total ₹${Math.round(v)}</title></circle>`).join('')}</svg></div>`;
+    }
+    // 🏁 one row per strategy · entry: paper vs live side by side
+    function prScore(R) {
+        const f = $('prFrom').value, t = $('prTo').value;
+        const all = PR.filter(r => (!f || r.day >= f) && (!t || r.day <= t) && (!PR_UND || r.index === PR_UND));
+        const keys = [...new Set(all.map(prStratOf))].sort(); if (!keys.length) { $('prScore').innerHTML = ''; return; }
+        const st = v => { if (!v.length) return null; const w = v.filter(r => r.pnl > 0), l = v.filter(r => r.pnl <= 0), s2 = v.reduce((a, r) => a + r.pnl, 0);
+            return { n: v.length, wr: Math.round(w.length / v.length * 100), aw: w.length ? w.reduce((a, r) => a + r.pnl, 0) / w.length : 0, al: l.length ? l.reduce((a, r) => a + r.pnl, 0) / l.length : 0,
+                worst: Math.min(...v.map(r => r.pnl)), tot: s2, slip: v.some(r => r.slippage != null) ? v.reduce((a, r) => a + (r.slippage || 0), 0) / v.filter(r => r.slippage != null).length : null }; };
+        const cell = x => !x ? '<td colspan="6" class="text-gray-500">—</td>' : `<td>${x.n}</td><td>${x.wr}%</td><td>${prRs(x.aw)} / ${prRs(x.al)}</td><td>${prRs(x.worst)}</td><td><b>${prRs(x.tot)}</b></td><td>${x.slip == null ? '—' : prRs(-x.slip)}</td>`;
+        $('prScore').innerHTML = `<div class="sc-card sc-mt bt-mtable"><div class="sc-title">Scorecard <span class="text-xs text-gray-500">after est. charges · avg win / avg loss · slippage = planned vs filled per run (live)</span></div><table>
+            <tr><th rowspan="2">Strategy · entry</th><th colspan="6">📝 Paper</th><th colspan="6">⚡ Live</th></tr>
+            <tr>${['Runs', 'Win', 'Avg W / L', 'Worst', 'Total', 'Slip'].map(h => `<th>${h}</th>`).join('').repeat(2)}</tr>
+            ${keys.map(k => `<tr${k === PR_STRAT ? ' style="font-weight:700"' : ''}><td style="cursor:pointer" onclick="PR_STRAT='${k.replace(/'/g, "\\'")}'; prDraw()">${esc(k)}</td>${cell(st(all.filter(r => prStratOf(r) === k && r.mode === 'paper')))}${cell(st(all.filter(r => prStratOf(r) === k && r.mode === 'live')))}</tr>`).join('')}
+        </table></div>`;
     }
     window.prDraw = () => {
         window._PRR = [];
@@ -505,8 +534,9 @@
         if (sel) { sel.innerHTML = '<option value="">All strategies</option>' + ss.map(x => `<option${x === PR_STRAT ? ' selected' : ''}>${esc(x)}</option>`).join(''); if (!ss.includes(PR_STRAT)) PR_STRAT = ''; }
         const R = PR.filter(r => r.mode === PR_MODE && (!PR_STRAT || prStratOf(r) === PR_STRAT) && (!f || r.day >= f) && (!t || r.day <= t) && (!PR_UND || r.index === PR_UND));
         if (!R.length) { o.innerHTML = `<div class="text-gray-400" style="padding:10px 0">No finished ${PR_MODE} runs${PR_UND ? ' for ' + esc(PR_UND) : ''}${f || t ? ' in these dates' : ' yet'}.</div>`; $('prSum').textContent = ''; return; }
-        const tot = R.reduce((a, r) => a + r.pnl, 0), w = R.filter(r => r.pnl > 0).length;
-        $('prSum').innerHTML = `${f || t ? `${f || PR.from} → ${t || 'today'}` : 'From ' + (PR.from || '')} · ${R.length} run${R.length > 1 ? 's' : ''} · ${w} won · total ${prRs(tot)}`;
+        const tot = R.reduce((a, r) => a + r.pnl, 0), w = R.filter(r => r.pnl > 0).length, chg = R.reduce((a, r) => a + (r.charges || 0), 0);
+        $('prSum').innerHTML = `${f || t ? `${f || PR.from} → ${t || 'today'}` : 'From ' + (PR.from || '')} · ${R.length} run${R.length > 1 ? 's' : ''} · ${w} won · total ${prRs(tot)} <span class="text-gray-500">after ₹${Math.round(chg).toLocaleString('en-IN')} est. charges</span>`;
+        prCurve(R); prScore(R);
         const days = {}; R.forEach((r, i) => (days[r.day] = days[r.day] || []).push([r, i]));
         o.innerHTML = Object.keys(days).sort().reverse().map(day => {
             const rows = days[day], dt = rows.reduce((a, [r]) => a + r.pnl, 0);

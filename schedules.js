@@ -49,7 +49,10 @@
 
     function scDefaults() {
         if ($('scAt')) $('scAt').value = '09:20:00';
-        try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
+        const nm = ((pool()[S.key] || {}).name || '').toLowerCase();
+        try { ExitRules.set('sc', nm.includes('long straddle')
+            ? { at: '15:29:00', buy_sl: 10, tl_arm: 20, tl_lock: 10, tl_step: 5 }              // long straddle
+            : { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
     }
     function scRevDefaults() {         // your recovery-watch defaults
         try { revSet({ kind: 'reversal', until: '14:00', at_end: 'deploy', layers: { c30: { on: true, cover: 70, cap: 150 }, c60: { on: true, cover: 70, cap: 150 }, day: { on: true, from: '11:15', pct: 50 } } }); } catch (e) { /* */ }
@@ -1020,7 +1023,7 @@
             const b = e.target.closest('button');
             if (e.target === pop || (b && b.dataset.x)) return pop.remove();
             const row = e.target.closest('.sc-prow');
-            if (row) { S.key = row.dataset.k; S.pmap = {}; pop.remove(); paramsUi(); }
+            if (row) { S.key = row.dataset.k; S.pmap = {}; pop.remove(); paramsUi(); if (!S.editId) { const k = segVal('scTrig'); if (k === 'time') scDefaults(); else if (k === 'reversal') scRevDefaults(); } }
         });
         document.addEventListener('keydown', function esc_(e) { if (e.key === 'Escape') { pop.remove(); document.removeEventListener('keydown', esc_); } });
         document.body.appendChild(pop);

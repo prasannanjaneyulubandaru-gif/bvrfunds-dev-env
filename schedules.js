@@ -67,8 +67,7 @@
         <div class="scStratBox">
           <div class="sc-card sc-mt">
             <div class="sc-sec0">Entry</div>
-            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Recovery watch'], ['oi', 'OI tilt']], 'time')}</div>
-            <div class="sc-row hidden" id="scOiRow"><span class="sc-badge sc-b-o">trend</span><span><b>📊 OI tilt</b> — reads option OI added from 09:15 to</span><input id="scOiAt" type="time" step="1" min="09:30" max="15:00" value="10:15:00"><span>over ATM ±10 strikes. More PE OI → straddle moves <b>up</b>, more CE OI → <b>down</b>: 2 strikes if one side ≥ 1.5×, else 1 strike. If ATM CE/PE already differ &gt; 20% that way → straddle at ATM. Use with a straddle strategy.</span></div>
+            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['price', 'At index price'], ['reversal', 'Recovery watch']], 'time')}</div>
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
                 <span><b>Recovery watch</b> on <span class="scIdxName">NIFTY</span> — the first layer that fires enters, once a day</span></div>
             <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRev30" checked> ① 30-min candles</label>
@@ -134,8 +133,10 @@
             [...$(id).children].forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset.v); }; };
         $('scStrat').onclick = picker;
         segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
-        segClick('scTrig', v => { $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
-            $('scRevRow').classList.toggle('hidden', v !== 'reversal'); $('scOiRow').classList.toggle('hidden', v !== 'oi'); document.querySelectorAll('.scRevL').forEach(e => e.classList.toggle('hidden', v !== 'reversal'));
+        segClick('scTrig', v => { if (v === 'time' && !S._prog) { $('scAt').value = '09:20:00';      // your 09:20 straddle defaults
+                try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ } }
+            $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
+            $('scRevRow').classList.toggle('hidden', v !== 'reversal'); document.querySelectorAll('.scRevL').forEach(e => e.classList.toggle('hidden', v !== 'reversal'));
             const w = ['reversal', 'oi'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
             $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
@@ -181,7 +182,6 @@
     function sbTrig() {
         const k = segVal('scTrig');
         if (k === 'reversal') return revGet();
-        if (k === 'oi') return { kind: 'oi', at: $('scOiAt').value.length === 5 ? $('scOiAt').value + ':00' : $('scOiAt').value };
         return null;
     }
     const SB = { on: false, stop: false };
@@ -383,7 +383,6 @@
         if (now) body.trigger = { kind, at: 'now' };
         else if (kind === 'time') body.trigger = { kind, at: $('scAt').value };
         else if (kind === 'reversal') body.trigger = revGet();
-        else if (kind === 'oi') body.trigger = { kind: 'oi', at: $('scOiAt').value.length === 5 ? $('scOiAt').value + ':00' : $('scOiAt').value };
         else if ($('scOp').value === 'between') body.trigger = { kind, op: 'between', low: +$('scLevel').value, high: +$('scHigh').value };
         else body.trigger = { kind, op: $('scOp').value, level: +$('scLevel').value };
         body.repeat = !now && ['time', 'reversal', 'oi'].includes(kind) ? repGet('sc') : null;
@@ -590,7 +589,7 @@
             ${bb('pause', '⏸️ Pause all', B.pause.length)}${bb('resume', '▶️ Resume all', B.resume.length)}${bb('stop', '⏹ Stop all', B.stop.length, '')}${bb('del', '🗑 Delete all finished', B.del.length, 'sc-del')}</div>`;
         el.classList.toggle('sc-grid', SC_TAB === 'rep');
         el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
-            <div class="sc-item-top"><b>${esc(s.name)}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
+            <div class="sc-item-top"><b>${esc(s.name)} · ${({ reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' })[(s.trigger || {}).kind] || 'At a time'}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 ${isTpl(s) ? `<span class="sc-acts"><button class="sc-x sc-ed" onclick="scParams('${s.id}')" title="Entry, exit, trail and strategy settings">ⓘ Params</button>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 ${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>
@@ -715,7 +714,7 @@
             <details data-tl="${s.id}" ${OPEN_TL.has(s.id) ? 'open' : ''} ontoggle="scTl(this)"><summary>Timeline (${(st.events || []).length}) <button type="button" class="sc-x sc-ed" style="margin-left:8px" onclick="event.preventDefault(); scTlCopy('${s.id}', this)">📋 Copy</button></summary><div class="sc-hv-ev">${(st.events || []).slice().reverse().map(e => `<div><span class="text-gray-500">${e.t}</span> ${esc(e.msg)}</div>`).join('')}</div></details></div>`;
     }
     // ── edit: a pending schedule loads back into its card (Save replaces it); a running one edits exit + rules in place ──
-    const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) b.click(); };
+    const clickSeg = (id, v) => { const b = $(id) && $(id).querySelector(`[data-v="${v}"]`); if (b) { S._prog = true; try { b.click(); } finally { S._prog = false; } } };
     const C_RULES = [['cwin', 'book window min'], ['cmin', 'min gain %'], ['wsl', 'stop-loss %'], ['cstp_on', '📶 step base'], ['cstp', 'step %'], ['cgive_on', '↩️ give back'], ['ctgt', 'target base + %'], ['cgive', 'give back % of best']];
     const H_RULES = [['warm', 'Leg arms %'], ['wstep', 'step %'], ['wsl', 'stop-loss %'], ['cstp_on', '📶 step base'], ['cstp', 'base step %'], ['cgive_on', '↩️ give back'], ['ctgt', 'target base + %'], ['cgive', 'give back % of best']];
     const NET_RULES = [['wsl', 'stop-loss %'], ['cstp_on', '📶 step'], ['cstp', 'step %'], ['cgive_on', '↩️ give back'], ['ctgt', 'give-back from + %'], ['cgive', 'give back % of best']];
@@ -743,7 +742,6 @@
             clickSeg('scTrig', t.kind);
             if (t.kind === 'time') $('scAt').value = t.at;
             else if (t.kind === 'reversal') revSet(t);
-            else if (t.kind === 'oi') $('scOiAt').value = t.at;
             else { $('scOp').value = t.op; $('scOp').onchange(); $('scLevel').value = t.op === 'between' ? t.low : t.level; if (t.op === 'between') $('scHigh').value = t.high; }
             repSet('sc', s.repeat, t.at);
             const x = s.exit || {};

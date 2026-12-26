@@ -134,6 +134,7 @@
             <div class="sc-row" id="prTabs"></div>
             <div class="sc-row"><input id="prFrom" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 8)}01"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
                 ${seg('prIdx', [['', 'All'], ['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], '')}
+                <select id="prStrat" onchange="PR_STRAT = this.value; prDraw()" style="max-width:260px"><option value="">All strategies</option></select>
                 <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Trading month</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
                 <span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>
@@ -422,6 +423,9 @@
     // ── 📊 Results: ⚡ Live / 📝 Paper · day → instrument · leg cards (tap a row to fold) ──
     let PR = [], PR_MODE = (() => { try { return localStorage.getItem('pr_mode') || 'paper'; } catch (e) { return 'paper'; } })();
     const PR_SHUT = new Set();
+    let PR_STRAT = '';
+    const ENTRY_TXT = { reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' };
+    const prStratOf = r => (r.name || '') + ((r.entry || (r.params && r.params.trigger && r.params.trigger.kind)) ? ' · ' + ENTRY_TXT[r.entry || r.params.trigger.kind] : '');
     let PR_UND = '';        // results: '' = every underlying, else NIFTY / BANKNIFTY / SENSEX / a stock
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
@@ -497,7 +501,9 @@
         const f = $('prFrom').value, t = $('prTo').value, cnt = m => PR.filter(r => r.mode === m).length;
         $('prTabs').innerHTML = [['live', '⚡ Live'], ['paper', '📝 Paper']].map(([m, l]) =>
             `<button type="button" class="pr-tab" style="flex:1;padding:8px;font-weight:700;border-radius:6px;border:1px solid ${PR_MODE === m ? 'var(--primary)' : 'var(--border)'};background:${PR_MODE === m ? 'var(--primary)' : 'transparent'};color:${PR_MODE === m ? '#fff' : 'var(--text-primary)'}" onclick="prMode('${m}')">${l} <small style="color:inherit;opacity:.8">${cnt(m)}</small></button>`).join('');
-        const R = PR.filter(r => r.mode === PR_MODE && (!f || r.day >= f) && (!t || r.day <= t) && (!PR_UND || r.index === PR_UND));
+        const ss = [...new Set(PR.filter(r => r.mode === PR_MODE).map(prStratOf))].sort(), sel = $('prStrat');
+        if (sel) { sel.innerHTML = '<option value="">All strategies</option>' + ss.map(x => `<option${x === PR_STRAT ? ' selected' : ''}>${esc(x)}</option>`).join(''); if (!ss.includes(PR_STRAT)) PR_STRAT = ''; }
+        const R = PR.filter(r => r.mode === PR_MODE && (!PR_STRAT || prStratOf(r) === PR_STRAT) && (!f || r.day >= f) && (!t || r.day <= t) && (!PR_UND || r.index === PR_UND));
         if (!R.length) { o.innerHTML = `<div class="text-gray-400" style="padding:10px 0">No finished ${PR_MODE} runs${PR_UND ? ' for ' + esc(PR_UND) : ''}${f || t ? ' in these dates' : ' yet'}.</div>`; $('prSum').textContent = ''; return; }
         const tot = R.reduce((a, r) => a + r.pnl, 0), w = R.filter(r => r.pnl > 0).length;
         $('prSum').innerHTML = `${f || t ? `${f || PR.from} → ${t || 'today'}` : 'From ' + (PR.from || '')} · ${R.length} run${R.length > 1 ? 's' : ''} · ${w} won · total ${prRs(tot)}`;
@@ -508,7 +514,7 @@
                 <div class="sc-row" style="margin:0"><b>${dayTxt(day)}</b><span style="flex:1"></span>${prRs(dt)}</div>
                 ${rows.map(([r, i]) => { const k = prKey(r, i), on = !PR_SHUT.has(k);
                     return `<div onclick="prTog('${k}')" style="cursor:pointer;display:flex;gap:10px;align-items:center;padding:7px 10px;margin-top:6px;border-radius:8px;background:var(--pr-bar, #0f1b2d);border:1px solid var(--pr-bar-b, #1f3a4d)" class="pr-bar">
-                        <span>${on ? '▾' : '▸'}</span><b>${esc(r.index || '')}</b><span class="text-gray-300">${esc(r.name || '')}</span><span style="flex:1"></span>${prRs(r.pnl)}</div>
+                        <span>${on ? '▾' : '▸'}</span><b>${esc(r.index || '')}</b><span class="text-gray-300">${esc(prStratOf(r))}</span><span style="flex:1"></span>${prRs(r.pnl)}</div>
                         ${on ? prCards(r) : ''}`; }).join('')}</div>`; }).join('');
     };
 
@@ -606,6 +612,7 @@
                 ${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>
                 <button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">Stop</button>
                 <button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button>
+                ${isPaper(s) && !(s.harvest || {}).on ? `<button class="sc-x sc-ed" onclick="scLive('${s.id}')" title="Open as a new LIVE schedule with the same settings">⚡ Make live</button>` : ''}
                 <button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>`
                 : `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>`}</span>` : `
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
@@ -763,6 +770,14 @@
             $('scMsg').innerHTML = `<span class="text-yellow-400">Editing ${esc(s.name)} — change anything, then Save</span>`;
             $('scGo').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
+    };
+    window.scLive = async id => {      // ⚡ paper → live: opens the form as a NEW live schedule with the same settings
+        const s = (S.items || []).find(x => x.id === id); if (!s) return;
+        await scEdit(id);
+        if (S.editId !== id) return;
+        S.editId = null; $('scGo').textContent = '🗓 Schedule';
+        clickSeg('scPaper', 'live');
+        $('scMsg').innerHTML = `<span class="text-yellow-400">⚡ LIVE copy of ${esc(s.name)} (${esc(s.index)}) — check it, press 🗓 Schedule, then Stop the paper one if you no longer want it</span>`;
     };
     function scEditInline(s) {
         const box = $('sced_' + s.id); if (!box) return;

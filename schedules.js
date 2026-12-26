@@ -134,7 +134,7 @@
         $('scStrat').onclick = picker;
         segClick('scIdx', v => { S.index = v; expRuleUi(v, ['scExpRule', 'sbExpRule']); document.querySelectorAll('.scIdxName').forEach(e => e.textContent = v); paramsUi(); loadExpiries(); });
         segClick('scTrig', v => { if (v === 'time' && !S._prog) { $('scAt').value = '09:20:00';      // your 09:20 straddle defaults
-                try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', leg_sl: 10, leg_be: true, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ } }
+                try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', leg_sl: 10, leg_be: true, leg_hx: true, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ } }
             $('scTimeRow').classList.toggle('hidden', v !== 'time'); $('scPriceRow').classList.toggle('hidden', v !== 'price');
             $('scRevRow').classList.toggle('hidden', v !== 'reversal'); document.querySelectorAll('.scRevL').forEach(e => e.classList.toggle('hidden', v !== 'reversal'));
             const w = ['reversal', 'oi'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply

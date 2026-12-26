@@ -432,7 +432,7 @@
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
         try { const d = await call('schedules/paper-history'); if (!d.success) throw new Error(d.error);
-            PR = (d.runs || []).map(r => Object.assign(r, { mode: r.mode || 'paper', gross: r.pnl, pnl: (r.pnl || 0) - (r.charges || 0) }));   // 💸 after charges PR.from = d.from; prDraw();
+            PR = (d.runs || []).map(r => Object.assign(r, { mode: r.mode || 'paper', gross: r.pnl, pnl: (r.pnl || 0) - (r.charges || 0) }));   /* 💸 after charges */ PR.from = d.from; prDraw();
         } catch (e) { o.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
     window.prMode = m => { PR_MODE = m; try { localStorage.setItem('pr_mode', m); } catch (e) {} prDraw(); };

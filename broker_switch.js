@@ -23,7 +23,9 @@
         } catch (e) { return false; }
     }
 
-    window.bvrSwitchTo = function (id, b) {
+    window.bvrSwitchTo = async function (id, b) {
+        const from = sessionStorage.getItem('user_id');
+        try { await fetch(`${BASE}/api/switch-note`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': id }, body: JSON.stringify({ from }) }); } catch (e) { /* log only */ }
         sessionStorage.setItem('user_id', id);
         sessionStorage.setItem('broker', b);
         sessionStorage.setItem('access_token', b === 'angel' ? 'angel' : 'session');

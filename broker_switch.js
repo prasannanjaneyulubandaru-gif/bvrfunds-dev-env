@@ -47,7 +47,7 @@
         m.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:12px';
         m.onclick = e => { if (e.target === m) m.remove(); };
         m.innerHTML = `<div style="background:var(--card-bg,#fff);color:var(--text-primary);border:1px solid var(--border);border-top:4px solid var(--primary);border-radius:12px;padding:16px 18px;max-width:440px;width:100%">
-            <div style="display:flex;align-items:center;margin-bottom:10px"><b style="font-size:16px">🔁 Switch broker</b><span style="flex:1"></span><button onclick="document.getElementById('bsModal').remove()" style="border:0;background:none;font-size:18px;cursor:pointer">✕</button></div>
+            <div style="display:flex;align-items:center;margin-bottom:10px"><b style="font-size:16px">🔁 Switch broker</b><small style="margin-left:8px;color:var(--text-muted,#6b7280)">⌥ B</small><span style="flex:1"></span><button onclick="document.getElementById('bsModal').remove()" style="border:0;background:none;font-size:18px;cursor:pointer">✕</button></div>
             <div id="bsList" style="font-size:13px">Checking sessions…</div>
             <div style="font-size:11px;color:var(--text-muted,#6b7280);margin-top:10px">Each broker needs its own login once a day (Kite until the next morning, Angel until midnight). Switching keeps every session and schedule running.</div></div>`;
         document.body.appendChild(m);
@@ -79,6 +79,13 @@
         }
         return WCS;
     };
+    // ⌨️ Option+B (Alt+B on Windows) opens Switch broker from any page; Esc closes it
+    document.addEventListener('keydown', e => {
+        if (e.code === 'KeyB' && e.altKey && !e.metaKey && !e.ctrlKey && sessionStorage.getItem('user_id')) {
+            e.preventDefault();
+            if (document.getElementById('bsModal')) document.getElementById('bsModal').remove(); else window.openBrokerSwitch();
+        } else if (e.key === 'Escape' && document.getElementById('bsModal')) document.getElementById('bsModal').remove();
+    }, true);
     // remember the session this tab is on, every time the app opens
     if (sessionStorage.getItem('user_id')) window.bvrRemember();
 })();

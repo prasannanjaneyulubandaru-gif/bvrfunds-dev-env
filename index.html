@@ -2654,7 +2654,7 @@
     <script src="depth.js?v=20261224b"></script>
     <script src="basket_manager.js?v=20261225n"></script>
     <script src="emergency_actions.js?v=20261224d"></script>
-    <script src="broker_switch.js?v=20261227c"></script>
+    <script src="broker_switch.js?v=20261227d"></script>
     <script src="login.js?v=20261227a"></script>
     <script src="server_controls.js?v=20261224b"></script>
     <script src="exit_rules.js?v=20261227f"></script>
@@ -2793,7 +2793,7 @@
             pop.id = 'setPop';
             const curT = (THEMES.find(t => t[0] === cur) || THEMES[0]);
             pop.innerHTML = `<div class="sp-h">Settings</div>
-                <button class="sp-big" onclick="openBrokerSwitch()"><span class="sp-ic">🔁</span><span><b>Switch broker</b><small>${sessionStorage.getItem('broker') === 'angel' ? 'On Angel One' : 'On Kite'} · move this tab to the other</small></span><i>›</i></button>
+                <button class="sp-big" onclick="openBrokerSwitch()"><span class="sp-ic">🔁</span><span><b>Switch broker</b><small>${sessionStorage.getItem('broker') === 'angel' ? 'On Angel One' : 'On Kite'} · shortcut ⌥ B</small></span><i>›</i></button>
                 <button class="sp-big" onclick="openOrderExec()"><span class="sp-ic">⚙️</span><span><b>Order execution</b><small>Smart entry · Smart exit</small></span><i>›</i></button>
                 <button class="sp-big" onclick="openPinsModal()"><span class="sp-ic">📌</span><span><b>Header pins</b><small>${(window.bvrPins ? window.bvrPins().length : 0)} shown in the top bar</small></span><i>›</i></button>
                 <button class="sp-big" onclick="openThemeModal()"><span class="sp-ic" style="background:${curT[2]}"></span><span><b>Theme</b><small>${curT[1]}</small></span><i>›</i></button>`;

@@ -38,6 +38,17 @@
         location.reload();
     };
 
+    window.bvrLogoutAll = async function () {      // 🚪 every broker this browser knows, then the login page
+        if (!confirm('Log out of ALL brokers (Kite and Angel One)?\n\nEach session ends on the server, the same as pressing Logout in each.')) return;
+        const ids = Object.keys(known());
+        const cur = sessionStorage.getItem('user_id'); if (cur && !ids.includes(cur)) ids.push(cur);
+        for (const id of ids) {
+            try { await fetch(`${BASE}/api/logout`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-User-ID': id }, body: JSON.stringify({ keep_running: false }) }); } catch (e) { /* next */ }
+        }
+        sessionStorage.clear();
+        location.href = 'index.html';
+    };
+
     window.openBrokerSwitch = async function () {
         document.getElementById('setPop')?.remove();
         document.getElementById('bsModal')?.remove();
@@ -65,7 +76,8 @@
         }).join('');
         const missing = ['kite', 'angel'].filter(b => !has[b]);
         document.getElementById('bsList').innerHTML = html + (missing.length
-            ? `<button style="${btn};justify-content:center;font-weight:700;color:var(--primary)" onclick="bvrLoginOther()">＋ Log in to ${missing.map(b => NAME[b]).join(' / ')}</button>` : '');
+            ? `<button style="${btn};justify-content:center;font-weight:700;color:var(--primary)" onclick="bvrLoginOther()">＋ Log in to ${missing.map(b => NAME[b]).join(' / ')}</button>` : '')
+            + `<button style="${btn};justify-content:center;font-weight:700;color:#dc2626;border-color:#fecaca" onclick="bvrLogoutAll()">🚪 Log out of all brokers</button>`;
     };
 
     // 👁 WCS (display only): exit-now depth gap per symbol, shared by Dashboard / Schedules / Manage — one call per ~5 s

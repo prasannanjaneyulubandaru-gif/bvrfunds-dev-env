@@ -262,6 +262,7 @@ function _positionCardHtml(position, idx) {
             <div class="text-right">
                 <div class="text-xs text-gray-500">LTP <span id="posltp-${idx}" class="mono">${Number(positionsState.livePrices[position.instrument_token] ?? position.last_price ?? 0).toFixed(2)}</span></div>
                 <div id="pospnl-${idx}" class="font-bold text-sm pos-pnl-flash ${pnl >= 0 ? 'text-green-600' : 'text-red-600'}">${_fmtPnl(pnl)}</div>
+                <div id="poswcs-${idx}" class="text-xs text-gray-500 mono" title="Worst case: what exiting now would fetch, walking the market depth for your full quantity (display only)"></div>
             </div>
         </div>`;
 }
@@ -364,6 +365,13 @@ function _updateLivePnl() {
     });
     Object.keys(totals).forEach(k => _setPnl(document.getElementById(`grppnl-${k}`), totals[k]));
     _setPnl(document.getElementById('posTotalPnl'), total);
+    // 👁 worst case (display only): LTP P&L minus what the book would cost to exit now
+    const W = positionsState.wcs;
+    if (W) {
+        positionsState.positions.forEach((p, idx) => { const el = document.getElementById(`poswcs-${idx}`), w = W.legs[p.tradingsymbol];
+            if (el) el.innerHTML = w && !_isClosed(p) ? `WCS ${_fmtPnl(_livePnl(p) - w.slip)}${w.thin ? ' ⚠️ thin book' : ''}` : ''; });
+        _setPnl(document.getElementById('posWcsPnl'), total - (W.slip || 0));
+    }
     const ow = document.getElementById('posOpenWrap');
     if (ow) ow.style.display = onlyOpen ? '' : 'none';
     if (onlyOpen) _setPnl(document.getElementById('posOpenPnl'), openTotal);
@@ -392,12 +400,20 @@ function _managePageVisible() {
 // Every 2 s: quietly reload the position list — served from the server cache, which
 // is refreshed the moment Kite reports a fill, so new trades/exits show up at once.
 // Every 30 s: re-subscribe the tokens to the feed.
+async function _loadWcs() {
+    try {
+        const r = await fetch(`${MANAGE_POSITIONS_CONFIG.backendUrl}/api/positions/wcs`, { headers: { 'X-User-ID': positionsState.userId } });
+        const d = await r.json();
+        if (d.success) { positionsState.wcs = d; _updateLivePnl(); }
+    } catch (e) { /* display only */ }
+}
 function _startPositionsLive() {
     if (positionsState.posLiveTimer) return;
     positionsState.posLiveTimer = setInterval(async () => {
         if (!_managePageVisible() || !positionsState.userId) return;
         positionsState.posLiveTick++;
         if (positionsState.posLiveTick % 60 === 0) _subscribePositionTokens(true);
+        if (positionsState.posLiveTick % 6 === 1) _loadWcs();       // depth every ~3 s (500 ms ticks)
         if (positionsState.posLiveTick % 4 === 0) { loadPositions(true); return; }
         const tokens = [...new Set(positionsState.positions.filter(p => !_isClosed(p)).map(p => p.instrument_token).filter(Boolean))];
         if (!tokens.length) return;

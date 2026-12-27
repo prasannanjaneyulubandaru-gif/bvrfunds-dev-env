@@ -2463,6 +2463,7 @@
                             <div class="flex items-center gap-3">
                                 <h2 class="text-xs font-bold text-gray-900">Open Positions</h2>
                                 <span class="text-xs text-gray-400" title="Open + closed today — same scope as the Day MTM guard">Day P&amp;L <span id="posTotalPnl" class="font-bold mono">—</span></span>
+                                <span class="text-xs text-gray-400" title="Worst case: exit everything now at the market depth (longs at bids, shorts at asks, your full quantity) — display only, no rule uses it">· WCS <span id="posWcsPnl" class="font-bold mono">—</span></span>
                                 <span id="posOpenWrap" class="text-xs text-gray-400" style="display:none" title="Open positions only — same as Kite with closed positions hidden">· Open <span id="posOpenPnl" class="font-bold mono">—</span></span>
                             </div>
                             <div class="flex items-center gap-2">
@@ -2655,7 +2656,7 @@
     <script src="login.js?v=20261224c"></script>
     <script src="server_controls.js?v=20261224b"></script>
     <script src="exit_rules.js?v=20261227f"></script>
-    <script src="manage_positions.js?v=20261225i"></script>
+    <script src="manage_positions.js?v=20261227a"></script>
     <script src="logout_handler.js?v=20261224b"></script>
     <script src="dashboard.js?v=20261225i"></script>
     <script src="ticker.js?v=20261225m"></script>

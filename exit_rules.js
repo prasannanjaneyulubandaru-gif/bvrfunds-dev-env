@@ -12,6 +12,7 @@
     function html(p, o = {}) {
         const und = `<span class="${p}IdxName">${o.und || 'NIFTY'}</span>`;
         return `
+            <div class="ex-sec"><div class="ex-sec-h">Basics <span>time · index range · kill switch</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExAtOn" checked> At time</label>
                 <input id="${p}ExAt" type="time" min="09:15" max="15:29" step="1" value="${DEF.at}"></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExRngOn" checked> If ${und} goes outside</label>
@@ -21,10 +22,16 @@
                     <input id="${p}ExHi" type="number" step="5" placeholder="high" style="width:90px"></span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExKlOn" checked> Kill switch: exit everything if P&amp;L falls to −</label><input id="${p}ExKl" type="number" step="0.25" min="0.05" value="${DEF.kill}" style="width:80px"><span>% of capital</span>
                 <span id="${p}ExKlRs" class="text-xs text-gray-500"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLsOn"> Leg stop: exit a sold leg when its price reaches its fill +</label><input id="${p}ExLs" type="number" step="5" min="5" max="300" value="50" style="width:80px" disabled><span>%</span><label class="sc-chk" title="once one sold leg is stopped, the other sold leg exits if it climbs back to its own fill price"><input type="checkbox" id="${p}ExLbOn" disabled> ⚖️ other leg to breakeven</label><label class="sc-chk" title="when both sold legs are out, close the bought hedges too"><input type="checkbox" id="${p}ExLhOn" disabled> 🧹 exit hedges when shorts are gone</label>
+            </div>
+            <div class="ex-sec"><div class="ex-sec-h">Short strategies <span>sold legs</span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLsOn"> Leg stop: exit a sold leg when its price reaches its fill +</label><input id="${p}ExLs" type="number" step="5" min="5" max="300" value="50" style="width:80px" disabled><span>%</span><label class="sc-chk" title="once one sold leg is stopped, the other sold leg exits if it climbs back to its own fill price"><input type="checkbox" id="${p}ExLbOn" disabled> ⚖️ other leg to breakeven</label><label class="sc-chk" title="when both sold legs are out, close the bought hedges too"><input type="checkbox" id="${p}ExLhOn" disabled> 🧹 exit hedges when shorts are gone</label></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExStOn"> 🎯 Sold leg target: exit a sold leg when its price falls to its fill −</label><input id="${p}ExSt" type="number" step="5" min="1" max="99" value="50" style="width:80px" disabled><span>%</span></div>
+            </div>
+            <div class="ex-sec"><div class="ex-sec-h">Long strategies <span>bought legs</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBsOn"> Buy leg stop: exit a bought leg when its price falls to its fill −</label><input id="${p}ExBs" type="number" step="1" min="1" max="99" value="10" style="width:80px" disabled><span>%</span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExStOn"> 🎯 Sold leg target: exit a sold leg when its price falls to its fill −</label><input id="${p}ExSt" type="number" step="5" min="1" max="99" value="50" style="width:80px" disabled><span>%</span><label class="sc-chk" style="margin-left:14px"><input type="checkbox" id="${p}ExBtOn"> 🎯 Bought leg target: exit a bought leg when it rises to its fill +</label><input id="${p}ExBt" type="number" step="5" min="1" max="1000" value="50" style="width:80px" disabled><span>%</span></div>
-                </div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBtOn"> 🎯 Bought leg target: exit a bought leg when it rises to its fill +</label><input id="${p}ExBt" type="number" step="5" min="1" max="1000" value="50" style="width:80px" disabled><span>%</span></div>
+            </div>
+            <div class="ex-sec"><div class="ex-sec-h">P&amp;L based <span>whole position</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExPHiOn"> If P&amp;L is at or above ₹</label><input id="${p}ExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
                 <label class="sc-chk"><input type="checkbox" id="${p}ExPLoOn"> at or below ₹</label><input id="${p}ExPLo" type="number" step="100" value="-1000" style="width:100px" disabled></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="1" style="width:80px" disabled><span>%</span>
@@ -34,6 +41,7 @@
                 <label>lock</label><input id="${p}ExTlL" type="number" step="0.25" value="0.5" style="width:80px" disabled><span>%</span>
                 <label>· every further</label><input id="${p}ExTlS" type="number" step="0.25" min="0.05" value="0.25" style="width:80px" disabled><span>% raises the lock by that much</span>
                 <span id="${p}ExTlRs" class="text-xs text-gray-500"></span></div>
+            </div>
             <div class="text-xs text-gray-500">P&amp;L = total of ${o.from === 'now' ? 'these positions from your averages' : 'the legs it filled'} · % = of capital, the margin <b>Required</b> for these legs (<span id="${p}ExCap">—</span>)</div>`;
     }
 

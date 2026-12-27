@@ -650,7 +650,7 @@
                 <span class="sc-acts"><button class="sc-x sc-ed" onclick="scParams('${s.id}')" title="Entry, exit, trail and strategy settings">ⓘ Params</button>${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>` : ''}
                 ${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}
                 ${s.status === 'open' ? `<button class="sc-x sc-ed" onclick="scExitNow('${s.id}')" title="Exit every leg this schedule holds now (smart exit when it is on)">🚪 Exit now</button>` : ''}
-                ${['pending', 'open', 'repeat'].includes(s.status) ? `${s.result && s.result.atm == null && (s.result.filled || []).length ? '' : `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button>`}<button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
+                ${['pending', 'open', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button><button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</span>`}</div>
             <div class="sc-item-r">${(s.harvest || {}).on ? '' : `<span class="sc-badge ${s.paper ? 'sc-b-c' : 'sc-b-x'}">${s.paper ? '📝 PAPER' : '⚡ LIVE'}</span> `}${s.result && s.result.atm == null && (s.result.filled || []).length && !s.repeat
                 ? `👀 Watches ${dayTxt(s.day)} ${(s.day === new Date().toISOString().slice(0, 10) && s.trigger.at > '09:15') ? 'from ' + s.trigger.at.slice(0, 5) : 'from 09:15'} to 15:30 (that day only)` : `Entry ${(s.trigger || {}).kind === 'reversal' ? '🎯 recovery watch' : (s.trigger || {}).kind === 'oi' ? '📊 OI tilt ' + s.trigger.at.slice(0, 5) : s.repeat ? '🔁 ' + s.repeat.times.join(', ') : trig(s.trigger)}`} → Exit ${[(s.exit || {}).at && '⏰ ' + s.exit.at, (s.exit || {}).range === 'breakeven' && 'BE', (s.exit || {}).kill_pct != null && '🛑 −' + s.exit.kill_pct + '%'].filter(Boolean).join(' · ') || (s.exit ? 'rules' : 'manual')}${s.trail && s.trail.on ? ' · 👀 trail' : ''}
@@ -814,6 +814,18 @@
         const box = $('sced_' + s.id); if (!box) return;
         if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
         const h = s.harvest && s.harvest.on ? s.harvest : null;
+        if (!h) {                                  // ✏️ strategy run: change or add any exit rule while it runs
+            const p = 'ie' + s.id;
+            box.innerHTML = `<div class="text-xs text-gray-500" style="margin-bottom:4px">✏️ Exit rules for this run — tick, untick or change anything; it applies from the next second (strikes stay as they are)</div>
+                ${ExitRules.html(p, { und: s.index })}
+                <div class="sc-row"><button class="sc-sim" type="button" onclick="scEditSave('${s.id}')">💾 Save exit rules</button><span id="sce_m_${s.id}" class="text-xs"></span></div>`;
+            box.classList.remove('hidden');
+            ExitRules.wire(p);
+            const cap = (s.exit || {}).cap || (s.result || {}).cap;
+            if (cap) ExitRules.setCap(p, cap);
+            ExitRules.set(p, Object.assign({}, s.exit || {}, (s.exit || {}).at ? { at: s.exit.at.slice(0, 8) } : {}));
+            return;
+        }
         box.innerHTML = `<div class="sc-row"><label>Exit at</label><input id="sce_x_${s.id}" type="time" step="1" value="${(s.exit || {}).at || ''}">
             ${h ? rulesOf(h).map(([k, l]) => /_on$/.test(k) ? `<label class="sc-chk"><input id="sce_${k}_${s.id}" type="checkbox" ${(h[k] ?? true) ? 'checked' : ''}> ${l}</label>`
                 : `<label>${l}</label><input id="sce_${k}_${s.id}" type="number" step="any" value="${h[k] ?? ''}" style="width:70px">`).join('') : ''}
@@ -823,7 +835,14 @@
     }
     window.scEditSave = async id => {
         const s = (S.items || []).find(x => x.id === id); if (!s) return;
-        const body = { id, exit_at: $('sce_x_' + id).value || null };
+        let body;
+        if (!(s.harvest && s.harvest.on)) {
+            try { body = { id, exit: ExitRules.get('ie' + id) }; } catch (e) { $('sce_m_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; return; }
+            try { const d = await call('schedules/edit', 'POST', body); if (!d.success) throw new Error(d.error); list(d.schedules); }
+            catch (e) { $('sce_m_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+            return;
+        }
+        body = { id, exit_at: $('sce_x_' + id).value || null };
         if (s.harvest && s.harvest.on) {
             body.harvest = {}; rulesOf(s.harvest).forEach(([k]) => { const el = $(`sce_${k}_${id}`); body.harvest[k] = /_on$/.test(k) ? el.checked : +el.value; });
         }

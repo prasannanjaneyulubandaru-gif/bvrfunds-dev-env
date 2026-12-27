@@ -44,6 +44,7 @@
             sessionStorage.setItem('user_id', d.user_id);
             sessionStorage.setItem('access_token', 'angel');
             sessionStorage.setItem('broker', 'angel');
+            try { window.bvrRemember && bvrRemember(); } catch (e) { /* */ }
             window.location.reload();
         } catch (x) { err('Angel One: ' + x.message); }
         finally { btn.disabled = false; btn.textContent = 'Login with Angel One'; }

@@ -2117,7 +2117,7 @@
         </div>
     </div>
 
-    <script src="angel_login.js?v=20261225a"></script>
+    <script src="angel_login.js?v=20261227a"></script>
     <!-- TOKEN PROCESSING PAGE -->
     <div id="tokenPage" class="hidden min-h-screen flex items-center justify-center bg-gray-50">
         <div class="w-full max-w-md p-8">
@@ -2172,6 +2172,7 @@
                     </div>
                 </nav>
 
+                <button onclick="openBrokerSwitch()" class="w-full px-2 py-1 border rounded text-xs font-semibold" style="border-color:var(--primary);color:var(--primary);background:transparent;margin-bottom:4px">🔁 Switch broker</button>
                 <!-- Emergency Buttons -->
                 <div class="flex flex-col gap-1">
                     <button onclick="exitAllPositions()" class="w-full btn-danger text-white font-semibold py-1 rounded text-xs">
@@ -2653,7 +2654,8 @@
     <script src="depth.js?v=20261224b"></script>
     <script src="basket_manager.js?v=20261225n"></script>
     <script src="emergency_actions.js?v=20261224d"></script>
-    <script src="login.js?v=20261224c"></script>
+    <script src="broker_switch.js?v=20261227a"></script>
+    <script src="login.js?v=20261227a"></script>
     <script src="server_controls.js?v=20261224b"></script>
     <script src="exit_rules.js?v=20261227f"></script>
     <script src="manage_positions.js?v=20261227a"></script>
@@ -2791,6 +2793,7 @@
             pop.id = 'setPop';
             const curT = (THEMES.find(t => t[0] === cur) || THEMES[0]);
             pop.innerHTML = `<div class="sp-h">Settings</div>
+                <button class="sp-big" onclick="openBrokerSwitch()"><span class="sp-ic">🔁</span><span><b>Switch broker</b><small>${sessionStorage.getItem('broker') === 'angel' ? 'On Angel One' : 'On Kite'} · move this tab to the other</small></span><i>›</i></button>
                 <button class="sp-big" onclick="openOrderExec()"><span class="sp-ic">⚙️</span><span><b>Order execution</b><small>Smart entry · Smart exit</small></span><i>›</i></button>
                 <button class="sp-big" onclick="openPinsModal()"><span class="sp-ic">📌</span><span><b>Header pins</b><small>${(window.bvrPins ? window.bvrPins().length : 0)} shown in the top bar</small></span><i>›</i></button>
                 <button class="sp-big" onclick="openThemeModal()"><span class="sp-ic" style="background:${curT[2]}"></span><span><b>Theme</b><small>${curT[1]}</small></span><i>›</i></button>`;

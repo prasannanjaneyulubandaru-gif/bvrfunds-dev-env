@@ -213,7 +213,9 @@ function displayPnlSummary(data) {
     const m2mText = dashboardState.privacyMode ? maskValue(m2m, 'currency') : `${m2m >= 0 ? '+' : '-'}₹${Math.abs(m2m).toFixed(2)}`;
 
     pnlContainer.innerHTML =
-        card('Net P&L',        displayNetPnl,         data.net_pnl >= 0 ? T.profitText() : T.lossText(),   data.net_pnl >= 0 ? T.profitBg() : T.lossBg(),   data.net_pnl >= 0 ? T.profitBorder() : T.lossBorder()) +
+        card('Net P&L',        displayNetPnl,         data.net_pnl >= 0 ? T.profitText() : T.lossText(),   data.net_pnl >= 0 ? T.profitBg() : T.lossBg(),   data.net_pnl >= 0 ? T.profitBorder() : T.lossBorder(),
+             ((W => W && !dashboardState.privacyMode ? `WCS ${(v => (v >= 0 ? '+' : '-') + '₹' + Math.abs(v).toFixed(2))(data.net_pnl - (W.slip || 0))}` : '')(window.bvrWcs ? bvrWcs() : null)),
+             'Worst case: Net P&L if every open position were exited now at the market depth (display only)') +
         card("Day's ROI",      displayRoi,            data.days_roi >= 0 ? T.profitText() : T.lossText(),   data.days_roi >= 0 ? T.profitBg() : T.lossBg(),   data.days_roi >= 0 ? T.profitBorder() : T.lossBorder(),
              dashboardState.privacyMode || !data.roi_base ? '' : ((f => `today's M2M on ${f(data.roi_base)}` + (data.carried_value > 0 ? ` (${f(data.opening_balance)} cash + ${f(data.carried_value)} carried)` : ''))(v => v >= 1e5 ? `₹${(v / 1e5).toFixed(2)} L` : `₹${Math.round(v / 1e3)} k`)),
              "Today's move (M2M vs yesterday's close, less today's charges) ÷ (opening cash + long positions carried overnight at yesterday's close)") +
@@ -304,7 +306,7 @@ function displayDashboardPositions(netPositions, dayPositions) {
                             <span style="padding:1px 6px;background:${qtyBg};color:${qtyColor};font-size:9px;font-weight:700;border-radius:3px;">${qtyType}</span>
                             <span style="font-family:monospace;font-size:11px;font-weight:600;color:${tText};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${dashboardState.privacyMode ? maskValue(pos.tradingsymbol, 'symbol') : pos.tradingsymbol}</span>
                         </div>
-                        <div style="font-weight:700;font-size:12px;color:${pColor};">${dashboardState.privacyMode ? maskValue(pos.pnl, 'currency') : '₹'+pos.pnl.toFixed(2)}</div>
+                        <div style="font-weight:700;font-size:12px;color:${pColor};text-align:right">${dashboardState.privacyMode ? maskValue(pos.pnl, 'currency') : '₹'+pos.pnl.toFixed(2)}${((w => w && pos.quantity && !dashboardState.privacyMode ? `<div style="font-size:9px;font-weight:500;color:${tSub}" title="Worst case: exit now at the market depth (display only)">WCS ₹${(pos.pnl - w.slip).toFixed(2)}${w.thin ? ' ⚠️' : ''}</div>` : '')((((window.bvrWcs ? bvrWcs() : null) || {}).legs || {})[pos.tradingsymbol]))}</div>
                     </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:${tSub};">
                         <div style="display:flex;align-items:center;gap:8px;">

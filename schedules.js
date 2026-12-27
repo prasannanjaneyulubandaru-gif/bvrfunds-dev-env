@@ -496,7 +496,7 @@
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span></div>
                 <div class="hv-c2">${(+l.entry).toFixed(2)} → <b>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${l.pnl == null ? '—' : prRs(l.pnl)}</div>
-                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('')}</div>`;
+                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div>${w && pnl != null ? `<div class="hv-c4" title="Worst case: exit now at the market depth (display only)">WCS ${rs(pnl - w.unit * l.qty)}${w.thin ? ' ⚠️' : ''}</div>` : ''}</div>`; }).join('')}</div>`;
     }
     // 📉 running total by day + deepest dip from the peak
     function prCurve(R) {
@@ -709,11 +709,14 @@
         if (live) ltpFetch(L.filter(l => !l.out).map(l => l.symbol));
         const sg = l => l.side === 'SELL' ? -1 : 1, capv = (s.exit || {}).cap || 0;
         const rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(Math.round(v)).toLocaleString('en-IN')}</b>`;
-        let tot = 0, have = 0;
+        let tot = 0, have = 0, slip = 0, slipOk = live;
+        const W = live && window.bvrWcs ? bvrWcs() : null;
         const legs = L.map(l => {
             const gone = !live || l.out, p = gone ? (l.exit != null ? +l.exit : null) : LTP[l.symbol], avg = +l.avg;
             const pnl = p != null ? sg(l) * (p - avg) * l.qty : null, pm = p != null && avg ? sg(l) * (p - avg) / avg * 100 : null;
             if (pnl != null) { tot += pnl; have++; }
+            const w = live && !l.out && W && W.legs ? W.legs[l.symbol] : null;
+            if (live && !l.out) { if (w) slip += w.unit * l.qty; else slipOk = false; }
             const sym = esc(String(l.symbol).replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
             const st = l.exit_status ? (l.out ? `<span class="hv-tag">✂️ ${esc(l.exit_t || '')} ${l.exit_status === 'PAPER' ? 'paper' : 'filled'}</span>`
                 : `<div class="text-xs text-red-400">❌ exit ${esc(l.exit_status)}</div>`) : '';
@@ -724,7 +727,7 @@
                 <div class="hv-c3">${pnl == null ? '—' : rs(pnl)}${capv && pnl != null ? ` <small>${(pnl / capv * 100 >= 0 ? '+' : '') + (pnl / capv * 100).toFixed(2)}% of capital</small>` : ''}</div>
                 <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div>${l.out ? '' : st}${btn}</div>`; }).join('');
         return `<div class="sc-res sc-hv">
-            <div class="sc-hv-pnl">P&amp;L ${have === L.length ? rs(tot) : '…'}${capv && have === L.length ? ` <small class="text-gray-400">${(tot / capv * 100 >= 0 ? '+' : '') + (tot / capv * 100).toFixed(2)}%</small>` : ''} <span class="text-gray-500">${live ? 'open · live prices every 5 s' : 'closed · entry → exit'}</span></div>
+            <div class="sc-hv-pnl">P&amp;L ${have === L.length ? rs(tot) : '…'}${capv && have === L.length ? ` <small class="text-gray-400">${(tot / capv * 100 >= 0 ? '+' : '') + (tot / capv * 100).toFixed(2)}%</small>` : ''} <span class="text-gray-500">${live ? 'open · live prices every 5 s' : 'closed · entry → exit'}</span>${live && slipOk && W && have === L.length ? ` <span class="text-gray-500" title="Worst case: exit every open leg now at the market depth (display only)">· WCS</span> ${rs(tot - slip)}` : ''}</div>
             <div class="sc-hv-legs">${legs}</div></div>`;
     }
     function hvBlock(s) {

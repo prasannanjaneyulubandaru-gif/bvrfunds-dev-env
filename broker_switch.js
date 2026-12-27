@@ -68,6 +68,17 @@
             ? `<button style="${btn};justify-content:center;font-weight:700;color:var(--primary)" onclick="bvrLoginOther()">＋ Log in to ${missing.map(b => NAME[b]).join(' / ')}</button>` : '');
     };
 
+    // 👁 WCS (display only): exit-now depth gap per symbol, shared by Dashboard / Schedules / Manage — one call per ~5 s
+    let WCS = null, WCS_AT = 0, WCS_BUSY = false;
+    window.bvrWcs = function () {
+        const id = sessionStorage.getItem('user_id');
+        if (id && !WCS_BUSY && Date.now() - WCS_AT > 5000) {
+            WCS_BUSY = true;
+            fetch(`${BASE}/api/positions/wcs`, { headers: { 'X-User-ID': id } }).then(r => r.json())
+                .then(d => { if (d.success) { WCS = d; WCS_AT = Date.now(); } }).catch(() => {}).finally(() => { WCS_BUSY = false; });
+        }
+        return WCS;
+    };
     // remember the session this tab is on, every time the app opens
     if (sessionStorage.getItem('user_id')) window.bvrRemember();
 })();

@@ -69,7 +69,7 @@
         const has = { kite: false, angel: false };
         const html = rows.map(([id, b, ok]) => {
             if (ok) has[b] = true;
-            const lbl = `<span style="font-size:18px">${b === 'angel' ? '🟦' : '🟥'}</span><span style="flex:1"><b>${NAME[b] || b}</b><br><small class="mono" style="color:var(--text-muted,#6b7280)">${id.replace(/^ANGEL:/, '')}</small></span>`;
+            const lbl = `<span style="font-size:18px">${b === 'angel' ? '🟥' : '🟦'}</span><span style="flex:1"><b>${NAME[b] || b}</b><br><small class="mono" style="color:var(--text-muted,#6b7280)">${id.replace(/^ANGEL:/, '')}</small></span>`;
             if (id === cur) return `<div style="${btn};cursor:default;border-color:var(--primary)">${lbl}<small style="color:var(--primary);font-weight:700">● this tab</small></div>`;
             return ok ? `<button style="${btn}" onclick="bvrSwitchTo('${id}','${b}')">${lbl}<small style="font-weight:700">Switch ›</small></button>`
                 : `<div style="${btn};opacity:.55;cursor:default">${lbl}<small>not logged in today</small></div>`;

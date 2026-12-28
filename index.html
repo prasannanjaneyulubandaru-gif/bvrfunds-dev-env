@@ -9,9 +9,10 @@
         (function () {
             var t = null, b = null;
             try { var u = sessionStorage.getItem('user_id') || ''; b = u ? (/^ANGEL:/i.test(u) ? 'angel' : 'kite') : (localStorage.getItem('bvr_broker') || 'kite'); t = localStorage.getItem('bvr_theme_' + b); } catch (e) {}
+            try { if (localStorage.getItem('bvr_theme_swap1') !== '1') { if (localStorage.getItem('bvr_theme_kite') === 'ironman') localStorage.setItem('bvr_theme_kite', 'auto'); if (localStorage.getItem('bvr_theme_angel') === 'krishna') localStorage.setItem('bvr_theme_angel', 'auto'); localStorage.setItem('bvr_theme_swap1', '1'); if (b === 'kite' && t === 'ironman') t = 'auto'; if (b === 'angel' && t === 'krishna') t = 'auto'; } } catch (e) {}
             t = t || 'auto';
             if (['burgundy','kesari','ironkrishna'].indexOf(t) >= 0) t = 'auto';
-            if (t === 'auto') t = b === 'angel' ? 'krishna' : 'ironman';     // theme follows the broker of this tab
+            if (t === 'auto') t = b === 'angel' ? 'ironman' : 'krishna';     // theme follows the broker of this tab: Kite = Blue, Angel = Iron Man
             if (t === 'ironkrishna') { document.documentElement.classList.add('ik'); t = 'dark'; } if (t !== 'light') document.documentElement.setAttribute('data-theme', t);
             document.title = (b === 'angel' ? 'Angel One' : 'Kite') + ' · BVR Funds';
             try { if (localStorage.getItem('bvr_hdr_min') === '1') document.documentElement.classList.add('hdr-min'); } catch (e) {}
@@ -2117,7 +2118,7 @@
         </div>
     </div>
 
-    <script src="angel_login.js?v=20261227a"></script>
+    <script src="angel_login.js?v=20261228a"></script>
     <!-- TOKEN PROCESSING PAGE -->
     <div id="tokenPage" class="hidden min-h-screen flex items-center justify-center bg-gray-50">
         <div class="w-full max-w-md p-8">
@@ -2654,7 +2655,7 @@
     <script src="depth.js?v=20261224b"></script>
     <script src="basket_manager.js?v=20261225n"></script>
     <script src="emergency_actions.js?v=20261224d"></script>
-    <script src="broker_switch.js?v=20261227e"></script>
+    <script src="broker_switch.js?v=20261228a"></script>
     <script src="login.js?v=20261227a"></script>
     <script src="server_controls.js?v=20261224b"></script>
     <script src="exit_rules.js?v=20261227f"></script>
@@ -2684,7 +2685,7 @@
         function getTheme() {          // the theme in effect for this tab
             let t = themeChoice();
             if (['burgundy','kesari','ironkrishna'].includes(t)) t = 'auto';
-            if (t === 'auto') t = themeBroker() === 'angel' ? 'krishna' : 'ironman';
+            if (t === 'auto') t = themeBroker() === 'angel' ? 'ironman' : 'krishna';
             return t;
         }
 

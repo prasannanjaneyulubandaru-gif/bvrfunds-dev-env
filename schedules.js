@@ -375,14 +375,14 @@
         clearTimeout(S.pvT);
         S.pvT = setTimeout(async () => {
             if (!$('scExp') || !$('scExp').value) return;
-            $('scPreview').innerHTML = '<span class="text-gray-500">Working out legs and margin…</span>';
+            if (!S.pvOk) $('scPreview').innerHTML = '<span class="text-gray-500">Working out legs and margin…</span>';   // the 30 s refresh keeps the old box till the new one is ready, so the page doesn't jump
             try {
                 const d = await call('schedules/preview', 'POST', form());
                 if (!d.success) throw new Error(d.error);
                 const f = v => v == null ? '—' : '₹' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 });
                 const be = d.breakevens || [];
                 const r = v => v == null ? '—' : Math.round(v);
-                S.lastOrders = d.orders; S.req = d.required || null; ExitRules.setCap('sc', S.req);
+                S.pvOk = true; S.lastOrders = d.orders; S.req = d.required || null; ExitRules.setCap('sc', S.req);
                 $('scPreview').innerHTML = `
                     <div class="bt-legs">${d.orders.map((o, i) => { const k = (relLegs()[i] || [])[2], sell = o.transaction_type === 'SELL';
                         return `<div class="bt-leg ${sell ? 'bk-sell' : 'bk-buy'}"><span class="bk-side">${sell ? 'S' : 'B'}</span>

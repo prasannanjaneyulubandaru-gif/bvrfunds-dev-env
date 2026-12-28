@@ -255,6 +255,7 @@
         rows.forEach(r => { const d = r.d; if (d && !d._net) { d._net = 1; d.gross = d.final; d.final = d.final - (d.charges || 0); } });   // 💸 every number after charges
         const ok = rows.filter(r => r.d), ds = ok.map(r => r.d), sum = ds.reduce((a, d) => a + d.final, 0), chg = ds.reduce((a, d) => a + (d.charges || 0), 0);
         const W2 = [['result', d => d.final], ['best', d => d.max]];
+        const pc = (v, c) => `${v >= 0 ? '+' : ''}${(v / c * 100).toFixed(2)}%`;
         const wr = (v, fn) => v.length ? Math.round(v.filter(d => fn(d) > 0).length / v.length * 100) : 0;
         const byTime = {}; ok.forEach(r => { (byTime[r.at] = byTime[r.at] || []).push(r.d); });
         $('sbOut').innerHTML = `<div class="sc-res sc-mt">${esc(f.name)} · ${f.index} · ${f.lots} lot</div>
@@ -263,6 +264,8 @@
                 ${W2.map(([l, fn]) => { const up = ds.filter(d => fn(d) > 0).length; return `<div class="sc-card"><div class="lb-k">Win rate · ${l}</div><div class="lb-v">${wr(ds, fn)}%</div><div class="lb-s">${up} up · ${ds.length - up} down</div></div>`; }).join('')}
                 <div class="sc-card"><div class="lb-k">Best run</div><div class="lb-v">${rs(ds.length ? Math.max(...ds.map(d => d.final)) : null)}</div></div>
                 <div class="sc-card"><div class="lb-k">Worst run</div><div class="lb-v">${rs(ds.length ? Math.min(...ds.map(d => d.final)) : null)}</div></div>
+                <div class="sc-card"><div class="lb-k">Sum of best cases</div><div class="lb-v">${rs(ds.reduce((a, d) => a + (d.max || 0), 0))}</div><div class="lb-s">if every run had exited at its best</div></div>
+                <div class="sc-card"><div class="lb-k">Sum of worst cases</div><div class="lb-v">${rs(ds.reduce((a, d) => a + (d.min || 0), 0))}</div><div class="lb-s">if every run had exited at its worst</div></div>
             </div>
             ${Object.keys(byTime).length > 1 ? `<div class="sc-card sc-mt bt-mtable"><div class="sc-title">By time of day</div><table><tr><th>Time</th><th>Runs</th><th>Total</th><th>Avg</th>${W2.map(([l]) => `<th>Win · ${l}</th>`).join('')}</tr>
                 ${Object.keys(byTime).sort().map(t => { const v = byTime[t], s2 = v.reduce((a, d) => a + d.final, 0);
@@ -271,7 +274,7 @@
                 <tr><th>Day</th><th>Time</th><th>${f.index} at entry</th><th>ATM</th><th>Result</th><th>Charges</th><th>Best</th><th>Worst</th><th>Legs</th><th>Ended by</th></tr>
                 ${rows.map(r => r.err ? `<tr><td>${dayTxt(r.date)}</td><td>${r.at}</td><td colspan="8" class="text-gray-500">${esc(r.err)}</td></tr>`
                     : `<tr class="hv-brrow" style="cursor:pointer" onclick="sbOpen(${rows.indexOf(r)})"><td>${dayTxt(r.date)}</td><td>${r.d.at.slice(11, 16)}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm} <span class="text-xs text-gray-500">${(r.d.expiry || '').slice(5)}${r.d.source === 'archive' ? ' 📦' : ''}</span></td>
-                        <td><b>${rs(r.d.final)}</b></td><td class="text-gray-500">₹${Math.round(r.d.charges || 0)}</td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td><td>${r.d.legs.length}</td><td class="text-gray-400">${esc(r.why)}</td></tr>`).join('')}
+                        <td><b>${rs(r.d.final)}</b></td><td class="text-gray-500">₹${Math.round(r.d.charges || 0)}</td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td><td>${r.d.legs.length}</td><td class="text-gray-400">${esc(r.why)}${/best /.test(r.why || '') || !r.d.cap ? '' : ` · best ${pc(r.d.max, r.d.cap)} · worst ${pc(r.d.min, r.d.cap)}`}</td></tr>`).join('')}
             </table></div>
             <div class="text-xs text-gray-500" style="margin-top:4px">📦 = replayed from the saved archive (expired contracts too); otherwise Kite minute data (live contracts only). Fills at the minute close, no slippage · Result is after Zerodha charges (brokerage, STT, exchange, SEBI, stamp, GST). Click a row for its minute chart.</div>`;
         if (rows.length === 1 && total === 1 && rows[0].d) sbOpen(0, true);

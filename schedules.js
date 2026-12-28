@@ -256,6 +256,10 @@
         const ok = rows.filter(r => r.d), ds = ok.map(r => r.d), sum = ds.reduce((a, d) => a + d.final, 0), chg = ds.reduce((a, d) => a + (d.charges || 0), 0);
         const W2 = [['result', d => d.final], ['best', d => d.max]];
         const pc = (v, c) => `${v >= 0 ? '+' : ''}${(v / c * 100).toFixed(2)}%`;
+        // capital a run used: buy-only (long straddle etc.) = the premium paid at entry; with sold legs = the Required margin shown above
+        const runCap = d => { const L = d.legs || [], sells = L.some(l => l.side === 'SELL');
+            const prem = L.filter(l => l.side !== 'SELL').reduce((a, l) => a + (+l.entry || 0) * (+l.qty || 0), 0);
+            return !sells && prem > 0 ? prem : (S.req || d.cap || 0); };
         const wr = (v, fn) => v.length ? Math.round(v.filter(d => fn(d) > 0).length / v.length * 100) : 0;
         const byTime = {}; ok.forEach(r => { (byTime[r.at] = byTime[r.at] || []).push(r.d); });
         $('sbOut').innerHTML = `<div class="sc-res sc-mt">${esc(f.name)} · ${f.index} · ${f.lots} lot</div>
@@ -274,7 +278,7 @@
                 <tr><th>Day</th><th>Time</th><th>${f.index} at entry</th><th>ATM</th><th>Result</th><th>Charges</th><th>Best</th><th>Worst</th><th>Legs</th><th>Ended by</th></tr>
                 ${rows.map(r => r.err ? `<tr><td>${dayTxt(r.date)}</td><td>${r.at}</td><td colspan="8" class="text-gray-500">${esc(r.err)}</td></tr>`
                     : `<tr class="hv-brrow" style="cursor:pointer" onclick="sbOpen(${rows.indexOf(r)})"><td>${dayTxt(r.date)}</td><td>${r.d.at.slice(11, 16)}</td><td>${(+r.d.spot).toFixed(1)}</td><td>${r.d.atm} <span class="text-xs text-gray-500">${(r.d.expiry || '').slice(5)}${r.d.source === 'archive' ? ' 📦' : ''}</span></td>
-                        <td><b>${rs(r.d.final)}</b></td><td class="text-gray-500">₹${Math.round(r.d.charges || 0)}</td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td><td>${r.d.legs.length}</td><td class="text-gray-400">${esc(r.why)}${/best /.test(r.why || '') || !r.d.cap ? '' : ` · best ${pc(r.d.max, r.d.cap)} · worst ${pc(r.d.min, r.d.cap)}`}</td></tr>`).join('')}
+                        <td><b>${rs(r.d.final)}</b></td><td class="text-gray-500">₹${Math.round(r.d.charges || 0)}</td><td>${rs(r.d.max)}</td><td>${rs(r.d.min)}</td><td>${r.d.legs.length}</td><td class="text-gray-400">${esc(r.why)}${/best /.test(r.why || '') || !runCap(r.d) ? '' : ` · best ${pc(r.d.max, runCap(r.d))} · worst ${pc(r.d.min, runCap(r.d))} <span class="text-gray-500">of ₹${Math.round(runCap(r.d)).toLocaleString('en-IN')}</span>`}</td></tr>`).join('')}
             </table></div>
             <div class="text-xs text-gray-500" style="margin-top:4px">📦 = replayed from the saved archive (expired contracts too); otherwise Kite minute data (live contracts only). Fills at the minute close, no slippage · Result is after Zerodha charges (brokerage, STT, exchange, SEBI, stamp, GST). Click a row for its minute chart.</div>`;
         if (rows.length === 1 && total === 1 && rows[0].d) sbOpen(0, true);

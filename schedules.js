@@ -50,7 +50,7 @@
     function scDefaults() {
         if ($('scAt')) $('scAt').value = '09:20:00';
         const nm = ((pool()[S.key] || {}).name || '').toLowerCase();
-        try { ExitRules.set('sc', nm.includes('long straddle')
+        try { ExitRules.set('sc', (nm.includes('long straddle') || nm.includes('long strangle'))
             ? { at: '12:29:00', buy_sl: 10 }              // long straddle
             : { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
     }

@@ -130,12 +130,12 @@
             <div id="sbOut"></div>
         </div>
         <div class="sc-card sc-mt"><div class="sc-title">Schedules</div><div id="scList" class="text-sm text-gray-400">None yet.</div></div>
-        <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open)prLoad()"><summary class="sc-title" style="cursor:pointer">📊 Results</summary>
+        <div class="sc-card sc-mt"><details id="prBox" ontoggle="if(this.open && !window.prLoaded) $('prOut') && ($('prOut').innerHTML = '<span class=&quot;text-gray-500&quot;>Press ↻ Refresh to load results</span>')"><summary class="sc-title" style="cursor:pointer">📊 Results</summary>
             <div class="sc-row" id="prTabs"></div>
-            <div class="sc-row"><input id="prFrom" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 8)}01"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
+            <div class="sc-row"><input id="prFrom" type="hidden" value="${(() => { const d = new Date(Date.now() + 5.5 * 36e5); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); })()}"><input id="prTo" type="hidden" value="${new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10)}">
                 ${seg('prIdx', [['', 'All'], ['NIFTY', 'NIFTY'], ['BANKNIFTY', 'BANKNIFTY'], ['SENSEX', 'SENSEX']], '')}
                 <select id="prStrat" onchange="PR_STRAT = this.value; prDraw()" style="max-width:260px"><option value="">All strategies</option></select>
-                <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Trading month</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
+                <span class="rp-wrap"><button type="button" id="prRange" class="rp-btn" onclick="rpOpen()">📅 <span id="prRangeTxt">Current trading week</span> ▾</button><div id="rpPop" class="rp-pop hidden"></div></span>
                 <span style="flex:1"></span>
                 <button type="button" class="sc-sim" onclick="prLoad()">↻ Refresh</button></div>
             <div class="text-xs text-gray-400" id="prSum"></div>
@@ -438,10 +438,11 @@
     const ENTRY_TXT = { reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' };
     const prStratOf = r => (r.name || '') + ((r.entry || (r.params && r.params.trigger && r.params.trigger.kind)) ? ' · ' + ENTRY_TXT[r.entry || r.params.trigger.kind] : '');
     let PR_UND = '';        // results: '' = every underlying, else NIFTY / BANKNIFTY / SENSEX / a stock
+    const PR_START = '2026-12-28';      // results count from Mon 28 Dec (older runs stay in the file, just not shown)
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
         try { const d = await call('schedules/paper-history'); if (!d.success) throw new Error(d.error);
-            PR = (d.runs || []).map(r => Object.assign(r, { mode: r.mode || 'paper', gross: r.pnl, pnl: (r.pnl || 0) - (r.charges || 0) }));   /* 💸 after charges */ PR.from = d.from; prDraw();
+            PR = (d.runs || []).filter(r => (r.day || '') >= PR_START).map(r => Object.assign(r, { mode: r.mode || 'paper', gross: r.pnl, pnl: (r.pnl || 0) - (r.charges || 0) }));   /* 💸 after charges */ PR.from = PR_START; window.prLoaded = true; prDraw();
         } catch (e) { o.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
     window.prMode = m => { PR_MODE = m; try { localStorage.setItem('pr_mode', m); } catch (e) {} prDraw(); };
@@ -450,7 +451,7 @@
         if (f.value && t.value && f.value > t.value) { if (w === 'f') t.value = f.value; else f.value = t.value; } prDraw(); };
     window.prAll = () => { rpSet('', ''); };
     // ── single range picker: presets + a two-month calendar (click start, then end) ──
-    const RP = { a: null, view: null };
+    const RP = { a: null, view: null, k: 'week' };
     const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
     const pd = s => new Date(s + 'T00:00:00');
     const nice = s => pd(s).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });

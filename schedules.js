@@ -435,7 +435,7 @@
     const PR_SHUT = new Set();
     let PR_STRAT = '';
     const ENTRY_TXT = { reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' };
-    const prStratOf = r => (r.name || '') + ((r.entry || (r.params && r.params.trigger && r.params.trigger.kind)) ? ' · ' + ENTRY_TXT[r.entry || r.params.trigger.kind] : '');
+    const prStratOf = r => (r.name || '') + ((r.entry || (r.params && r.params.trigger && r.params.trigger.kind)) ? ' · ' + ENTRY_TXT[r.entry || r.params.trigger.kind] : '') + (((r.params || {}).exit || {}).book_after != null ? ' · 🕯️ Candle' : '');
     let PR_UND = '';        // results: '' = every underlying, else NIFTY / BANKNIFTY / SENSEX / a stock
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
@@ -644,7 +644,7 @@
             ${bb('pause', '⏸️ Pause all', B.pause.length)}${bb('resume', '▶️ Resume all', B.resume.length)}${bb('stop', '⏹ Stop all', B.stop.length, '')}${bb('del', '🗑 Delete all finished', B.del.length, 'sc-del')}</div>`;
         el.classList.toggle('sc-grid', SC_TAB === 'rep');
         el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
-            <div class="sc-item-top"><b>${esc(s.name)} · ${({ reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' })[(s.trigger || {}).kind] || 'At a time'}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
+            <div class="sc-item-top"><b>${esc(s.name)} · ${({ reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' })[(s.trigger || {}).kind] || 'At a time'}${(s.exit || {}).book_after != null ? ' · 🕯️ Candle' : ''}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 ${isTpl(s) ? `<span class="sc-acts"><button class="sc-x sc-ed" onclick="scParams('${s.id}')" title="Entry, exit, trail and strategy settings">ⓘ Params</button>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 ${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>

@@ -78,9 +78,7 @@
         <div class="scStratBox">
           <div class="sc-card sc-mt">
             <div class="sc-sec0">Entry</div>
-            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['reversal', 'Recovery watch']], 'time')}
-                <span class="sc-name"><span class="sc-name-tag">🏷️ Name</span><input id="scLabel" list="scLabelList" maxlength="40" placeholder="pick or type…" autocomplete="off"></span>
-                <datalist id="scLabelList"><option value="At a time"><option value="Recovery watch"><option value="Harvest"></datalist></div>
+            <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['reversal', 'Recovery watch']], 'time')}</div>
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
                 <span><b>Recovery watch</b> on <span class="scIdxName">NIFTY</span> — the first layer that fires enters, once a day</span></div>
             <div class="sc-row hidden scRevL"><label class="sc-chk"><input type="checkbox" id="scRev30" checked> ① 30-min candles</label>
@@ -170,7 +168,7 @@
         $('sbGo').onclick = () => sbRun(false); $('sbRGo').onclick = () => sbRun(true);
         { const d = new Date(Date.now() - 86400000 + 5.5 * 3600000).toISOString().slice(0, 10);
           $('sbDate').value = d; $('sbTo').value = d; $('sbFrom').value = new Date(Date.now() - 7 * 86400000 + 5.5 * 3600000).toISOString().slice(0, 10); }
-        S.key = S.key || (pool().short_straddle ? 'short_straddle' : Object.keys(pool())[0]);
+        S.key = S.key || (pool().long_straddle ? 'long_straddle' : pool().short_straddle ? 'short_straddle' : Object.keys(pool())[0]);
         paramsUi();
         loadExpiries();
     }
@@ -403,7 +401,6 @@
 
     async function submit(now) {
         const body = form();
-        body.label = ($('scLabel') && $('scLabel').value.trim()) || null;
         const kind = now ? 'time' : segVal('scTrig');
         if (now) body.trigger = { kind, at: 'now' };
         else if (kind === 'time') body.trigger = { kind, at: $('scAt').value };
@@ -438,7 +435,7 @@
     const PR_SHUT = new Set();
     let PR_STRAT = '';
     const ENTRY_TXT = { reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' };
-    const prStratOf = r => (r.label || (r.params || {}).label) ? (r.name || '') + ' · ' + (r.label || r.params.label) : (r.name || '') + ((r.entry || (r.params && r.params.trigger && r.params.trigger.kind)) ? ' · ' + ENTRY_TXT[r.entry || r.params.trigger.kind] : '');
+    const prStratOf = r => (r.name || '') + ((r.entry || (r.params && r.params.trigger && r.params.trigger.kind)) ? ' · ' + ENTRY_TXT[r.entry || r.params.trigger.kind] : '');
     let PR_UND = '';        // results: '' = every underlying, else NIFTY / BANKNIFTY / SENSEX / a stock
     window.prLoad = async () => {
         const o = $('prOut'); if (!o) return; o.textContent = 'Loading…';
@@ -647,7 +644,7 @@
             ${bb('pause', '⏸️ Pause all', B.pause.length)}${bb('resume', '▶️ Resume all', B.resume.length)}${bb('stop', '⏹ Stop all', B.stop.length, '')}${bb('del', '🗑 Delete all finished', B.del.length, 'sc-del')}</div>`;
         el.classList.toggle('sc-grid', SC_TAB === 'rep');
         el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
-            <div class="sc-item-top"><b>${esc(s.name)} · ${s.label ? esc(s.label) : (({ reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' })[(s.trigger || {}).kind] || 'At a time')}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
+            <div class="sc-item-top"><b>${esc(s.name)} · ${({ reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' })[(s.trigger || {}).kind] || 'At a time'}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 ${isTpl(s) ? `<span class="sc-acts"><button class="sc-x sc-ed" onclick="scParams('${s.id}')" title="Entry, exit, trail and strategy settings">ⓘ Params</button>
                 <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
                 ${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>
@@ -808,7 +805,6 @@
             repSet('sc', s.repeat, t.at);
             const x = s.exit || {};
             ExitRules.set('sc', x);
-            if ($('scLabel')) $('scLabel').value = s.label || '';
             const tr = s.trail || {};
             clickSeg('scPaper', s.paper ? 'paper' : 'live');
             S.editId = id; $('scGo').textContent = '💾 Save changes';

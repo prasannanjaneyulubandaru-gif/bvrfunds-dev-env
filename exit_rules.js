@@ -31,7 +31,7 @@
             <div class="ex-sec"><div class="ex-sec-h">Long strategies <span>bought legs</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBsOn"> Buy leg stop: exit a bought leg when its price falls to its fill −</label><input id="${p}ExBs" type="number" step="1" min="1" max="99" value="10" style="width:80px" disabled><span>%</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBtOn"> 🎯 Bought leg target: exit a bought leg when it rises to its fill +</label><input id="${p}ExBt" type="number" step="5" min="1" max="1000" value="50" style="width:80px" disabled><span>%</span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBaOn"> ⏱️ Book the better bought leg (in profit or not) after</label><input id="${p}ExBa" type="number" step="5" min="1" max="375" value="30" style="width:80px" disabled><span>min from entry</span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBaOn"> ⏱️ Book the better bought leg (in profit or not) after</label><input id="${p}ExBa" type="number" step="5" min="1" max="375" value="10" style="width:80px" disabled><span>min from entry</span></div>
             </div>
             <div class="ex-sec"><div class="ex-sec-h">P&amp;L based <span>whole position</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExPHiOn"> If P&amp;L is at or above ₹</label><input id="${p}ExPHi" type="number" step="100" value="1000" style="width:100px" disabled>

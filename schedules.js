@@ -169,6 +169,7 @@
         { const d = new Date(Date.now() - 86400000 + 5.5 * 3600000).toISOString().slice(0, 10);
           $('sbDate').value = d; $('sbTo').value = d; $('sbFrom').value = new Date(Date.now() - 7 * 86400000 + 5.5 * 3600000).toISOString().slice(0, 10); }
         S.key = S.key || (pool().long_straddle ? 'long_straddle' : pool().short_straddle ? 'short_straddle' : Object.keys(pool())[0]);
+        if (!S._defd && !S.editId) { S._defd = true; scDefaults(); }   // once the strategy is known, so Long Straddle gets its own defaults
         paramsUi();
         loadExpiries();
     }

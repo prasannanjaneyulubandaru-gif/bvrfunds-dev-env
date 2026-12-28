@@ -79,7 +79,7 @@
           <div class="sc-card sc-mt">
             <div class="sc-sec0">Entry</div>
             <div class="sc-row">${seg('scTrig', [['time', 'At a time'], ['reversal', 'Recovery watch']], 'time')}
-                <label class="text-xs text-gray-400">Name</label><input id="scLabel" list="scLabelList" maxlength="40" placeholder="(entry type)" style="width:170px">
+                <span class="sc-name"><span class="sc-name-tag">🏷️ Name</span><input id="scLabel" list="scLabelList" maxlength="40" placeholder="pick or type…" autocomplete="off"></span>
                 <datalist id="scLabelList"><option value="At a time"><option value="Recovery watch"><option value="Harvest"></datalist></div>
             <div class="sc-row hidden" id="scRevRow"><span class="sc-badge sc-b-o">neutral</span>
                 <span><b>Recovery watch</b> on <span class="scIdxName">NIFTY</span> — the first layer that fires enters, once a day</span></div>

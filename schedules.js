@@ -496,7 +496,7 @@
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span></div>
                 <div class="hv-c2">${(+l.entry).toFixed(2)} → <b>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${l.pnl == null ? '—' : prRs(l.pnl)}</div>
-                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div>${w && pnl != null ? `<div class="hv-c4" title="Worst case: exit now at the market depth (display only)">WCS ${rs(pnl - w.unit * l.qty)}${w.thin ? ' ⚠️' : ''}</div>` : ''}</div>`; }).join('')}</div>`;
+                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('')}</div>`;
     }
     // 📉 running total by day + deepest dip from the peak
     function prCurve(R) {
@@ -725,7 +725,7 @@
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span>${l.out ? ' ' + st : ''}</div>
                 <div class="hv-c2">${avg.toFixed(2)} → <b>${p != null ? p.toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${pnl == null ? '—' : rs(pnl)}${capv && pnl != null ? ` <small>${(pnl / capv * 100 >= 0 ? '+' : '') + (pnl / capv * 100).toFixed(2)}% of capital</small>` : ''}</div>
-                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div>${l.out ? '' : st}${btn}</div>`; }).join('');
+                <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div>${w && pnl != null ? `<div class="hv-c4" title="Worst case: exit now at the market depth (display only)">WCS ${rs(pnl - w.unit * l.qty)}${w.thin ? ' ⚠️' : ''}</div>` : ''}${l.out ? '' : st}${btn}</div>`; }).join('');
         return `<div class="sc-res sc-hv">
             <div class="sc-hv-pnl">P&amp;L ${have === L.length ? rs(tot) : '…'}${capv && have === L.length ? ` <small class="text-gray-400">${(tot / capv * 100 >= 0 ? '+' : '') + (tot / capv * 100).toFixed(2)}%</small>` : ''} <span class="text-gray-500">${live ? 'open · live prices every 5 s' : 'closed · entry → exit'}</span>${live && slipOk && W && have === L.length ? ` <span class="text-gray-500" title="Worst case: exit every open leg now at the market depth (display only)">· WCS</span> ${rs(tot - slip)}` : ''}</div>
             <div class="sc-hv-legs">${legs}</div></div>`;

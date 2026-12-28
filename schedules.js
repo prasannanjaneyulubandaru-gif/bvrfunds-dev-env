@@ -185,7 +185,7 @@
     // one run = the backend replay (📦 archive for expired contracts, else Kite) with mode 'rules'
     async function sbOne(f, x, date, at) {
         const d = await call('schedules/wing-backtest', 'POST', { index: f.index, expiry: f.expiry, lots: f.lots, legs: f.legs, day: date, at,
-            exit: x.at || '15:29', exp_rule: $('sbExpRule').value === 'pick' ? null : $('sbExpRule').value, harvest: { mode: 'rules', rules: x }, trigger: sbTrig() });
+            exit: x.at || '15:29', exp_rule: $('sbExpRule').value === 'pick' ? null : $('sbExpRule').value, harvest: { mode: 'rules', rules: x }, trigger: sbTrig(), req: S.req || null });
         if (!d.success) throw new Error(d.error);
         if (d.skipped) throw new Error(((d.events || [])[0] || {}).msg || 'no entry');
         const e = [...d.events].reverse().find(v => /🏁/.test(v.msg));

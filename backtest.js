@@ -128,7 +128,7 @@
             const d = await call('lab/bt/data', { index: B.index, at: B.entry.at, legs: B.legs });
             if (!d.success) throw new Error(d.error);
             if (!d.times.length) throw new Error('no candles after the entry time');
-            B.data = d; B.i = 0; B.exits = {}; B.ovF = null;   // chart range follows each new deploy (entry day → end)
+            B.data = d; B.i = 0; B.exits = {}; B.ovF = null; B.sel = null;   // chart range follows each new deploy (entry day → end)
             // entry price = first available price of each leg
             B.entryPx = d.prices.map(p => p.find(v => v != null));
             render();
@@ -324,8 +324,24 @@
             <path d="${pathOf(path, YP, 0, i)}" fill="none" stroke="#14b8a6" stroke-width="2.2"/>
             ${inView ? `<line x1="${X(i)}" x2="${X(i)}" y1="${top}" y2="${bot}" stroke="#f8fafc" stroke-width="1.5"/>
             <circle cx="${X(i)}" cy="${YP(path[i])}" r="4" fill="#14b8a6"/><circle cx="${X(i)}" cy="${YN(mv[i] ?? 0)}" r="4" fill="#f59e0b"/>` : ''}
-            ${days}<line class="lb-guide" y1="${top}" y2="${bot}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>`;
+            ${B.sel && pos[B.sel.a] != null && pos[B.sel.b] != null ? `<rect x="${X(B.sel.a)}" y="${top}" width="${Math.max(1, X(B.sel.b) - X(B.sel.a))}" height="${bot - top}" fill="rgba(59,130,246,.12)" stroke="rgba(59,130,246,.6)"/>` : ''}
+            <rect class="lb-drag" y="${top}" height="${bot - top}" fill="rgba(59,130,246,.12)" style="display:none"/>
+            ${days}<line class="lb-guide" y1="${top}" y2="${bot}" stroke="currentColor" opacity=".35" style="display:none"/></svg><div class="lb-tip"></div></div>
+            <div class="text-xs text-gray-500" style="margin-top:6px">${selTxt(path, ce, pe)}</div>`;
     }
+    // 📏 drag-selected stretch: high / low / range of the index and each P&L line (minute closes)
+    function selTxt(path, ce, pe) {
+        if (!B.sel) return 'drag across the chart to see the high and low of that stretch · click (no drag) still jumps the replay';
+        const d = B.data, { a, b } = B.sel, ks = []; for (let k = a; k <= b; k++) ks.push(k);
+        const ext = (arr, money) => { const v = ks.map(k => [arr[k], k]).filter(x => x[0] != null); if (!v.length) return null;
+            const mx = v.reduce((m, x) => x[0] > m[0] ? x : m), mn = v.reduce((m, x) => x[0] < m[0] ? x : m), tm = k => d.times[k].slice(5).replace('T', ' ');
+            const f = n => money ? `${n < 0 ? '-' : '+'}₹${Math.abs(Math.round(n)).toLocaleString('en-IN')}` : f2(n);
+            return `high <b>${f(mx[0])}</b> @ ${tm(mx[1])} · low <b>${f(mn[0])}</b> @ ${tm(mn[1])} · range <b>${money ? '₹' + Math.round(mx[0] - mn[0]).toLocaleString('en-IN') : (mx[0] - mn[0]).toFixed(2) + ' pts'}</b>`; };
+        const rows = [[B.index, ext(d.spot, false)], ['Net P&amp;L', ext(path, true)], ['CE P&amp;L', ce && ext(ce, true)], ['PE P&amp;L', pe && ext(pe, true)]].filter(r => r[1]);
+        return `<b>${d.times[a].slice(5).replace('T', ' ')} → ${d.times[b].slice(5).replace('T', ' ')}</b> (${ks.length} min, minute closes) <a href="#" onclick="event.preventDefault();btSel(null)">✕ clear</a>`
+            + rows.map(([k, t]) => `<div><span style="display:inline-block;min-width:90px">${k}</span> ${t}</div>`).join('');
+    }
+    window.btSel = v => { B.sel = v; render(); };
 
 
     function hoverLine() {
@@ -337,8 +353,17 @@
                 g.setAttribute('x1', h.X(k)); g.setAttribute('x2', h.X(k)); g.style.display = '';
                 tip.innerHTML = h.text(k); tip.style.display = 'block'; tip.style.left = Math.min(h.X(k) / h.W * r.width + 12, r.width - tip.offsetWidth) + 'px'; tip.style.top = '8px'; };
             svg.onmouseleave = () => { tip.style.display = 'none'; g.style.display = 'none'; };
-            svg.onclick = e => { const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * h.W;
-                let k = 0, bd = 1e9; for (let q = 0; q < h.n; q++) { const dd = Math.abs(h.X(q) - vx); if (dd < bd) { bd = dd; k = q; } } B.i = h.idx[k]; render(); };
+            const near = e => { const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) / r.width * h.W;
+                let k = 0, bd = 1e9; for (let q = 0; q < h.n; q++) { const dd = Math.abs(h.X(q) - vx); if (dd < bd) { bd = dd; k = q; } } return k; };
+            const dr = svg.querySelector('.lb-drag');
+            if (dr) {                          // main chart: drag to select a stretch
+                svg.onmousedown = e => { h.d0 = near(e); e.preventDefault(); };
+                svg.addEventListener('mousemove', e => { if (h.d0 == null) return; const q = near(e), x0 = h.X(Math.min(h.d0, q)), x1 = h.X(Math.max(h.d0, q));
+                    dr.setAttribute('x', x0); dr.setAttribute('width', Math.max(1, x1 - x0)); dr.style.display = q === h.d0 ? 'none' : ''; });
+                svg.onmouseup = e => { const q = near(e), q0 = h.d0; h.d0 = null;
+                    if (q0 != null && q !== q0) { B.noClick = true; B.sel = { a: h.idx[Math.min(q0, q)], b: h.idx[Math.max(q0, q)] }; render(); } };
+            }
+            svg.onclick = e => { if (B.noClick) { B.noClick = false; return; } B.i = h.idx[near(e)]; render(); };
         });
     }
 

@@ -305,7 +305,8 @@
                 .map(([v, c, l]) => { const yv = Y(v); return yv > 4 && yv < H2 - 22 ? `<line x1="${pl}" x2="${W - pr}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-dasharray="4 4" opacity=".55"/><text x="${pl + 4}" y="${yv - 3}" font-size="10" fill="${c}">${l} ₹${v}</text>` : ''; }).join('');
             const end = `<circle cx="${X(n - 1)}" cy="${Y(P[n - 1])}" r="5" fill="#ef4444"><title>${esc(r.why)}</title></circle>`;
             chart = `<div class="lb-legend"><span><i style="background:var(--k-14b8a6, #14b8a6)"></i>Net P&amp;L (left)</span><span><i style="background:#22d3ee"></i>CE P&amp;L</span><span><i style="background:#f472b6"></i>PE P&amp;L</span><span><i style="background:#f59e0b"></i>${f.index} (right)</span><span><i style="background:#ef4444"></i>exit</span></div>
-                <div class="lb-wrap" id="sbC" style="position:relative" onmousemove="sbHover(event)" onmouseleave="sbHover(null)" ontouchmove="sbHover(event)">
+                <div class="lb-wrap" id="sbC" style="position:relative" onmousemove="sbHover(event);sbDrag(event,'m')" onmouseleave="sbHover(null)" ontouchmove="sbHover(event)" onmousedown="sbDrag(event,'d')" onmouseup="sbDrag(event,'u')">
+                <div id="sbSel" style="display:none;position:absolute;top:0;bottom:22px;background:rgba(59,130,246,.12);border-left:1px solid rgba(59,130,246,.6);border-right:1px solid rgba(59,130,246,.6);pointer-events:none"></div>
                 <div id="sbTip" style="display:none;position:absolute;top:6px;pointer-events:none;background:#0b1424;border:1px solid #1f3a4d;border-radius:8px;padding:6px 10px;font-family:monospace;font-size:12px;white-space:nowrap;z-index:2"></div>
                 <div id="sbLine" style="display:none;position:absolute;top:0;bottom:0;width:1px;background:rgba(148,163,184,.6);pointer-events:none"></div>
                 <svg viewBox="0 0 ${W} ${H2}" class="lb-svg" preserveAspectRatio="none">${ticks}
@@ -323,12 +324,33 @@
                 <div class="sc-card"><div class="lb-k">Best during the day</div><div class="lb-v">${rs(d.max)}</div></div>
                 <div class="sc-card"><div class="lb-k">Worst during the day</div><div class="lb-v">${rs(d.min)}</div></div>
                 <div class="sc-card"><div class="lb-k">Legs</div><div class="lb-v">${d.legs.length}</div></div></div>
-            <div class="sc-card sc-mt">${chart}</div>
+            <div class="sc-card sc-mt">${chart}<div id="sbRng" class="text-xs text-gray-500" style="margin-top:6px">drag across the chart to see the high and low of that stretch</div></div>
             <div class="sc-card sc-mt bt-mtable"><table><tr><th>Leg</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th></tr>
                 ${d.legs.map(l => { const sg = l.side === 'SELL' ? -1 : 1, ex = l.exit ?? null;
                     return `<tr><td>${l.side === 'SELL' ? 'S' : 'B'} ${esc(l.symbol)}</td><td>${l.qty}</td><td>${(+l.entry).toFixed(2)}</td><td>${ex != null ? (+ex).toFixed(2) : '—'}</td><td>${ex != null ? rs(sg * (ex - l.entry) * l.qty) : '—'}</td></tr>`; }).join('')}</table></div>
             <div class="sc-card sc-mt"><div class="sc-title">What happened</div>${(d.events || []).map(e => `<div class="text-xs"><span class="text-gray-500">${e.t.slice(0, 5)}</span> ${esc(e.msg)}</div>`).join('')}</div>`;
         if (!single) $('sbOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    // 📏 drag-select a stretch: high / low of the index and of each P&L line in it (minute closes)
+    const sbK = e => { const box = $('sbC'), ser = SB.ser || [], g = SB.geo; if (!box || !ser.length) return null;
+        const rc = box.getBoundingClientRect(), sx = (e.clientX - rc.left) / rc.width * g.W;
+        return Math.max(0, Math.min(ser.length - 1, Math.round((sx - g.pl) / (g.W - g.pl - g.pr) * (ser.length - 1)))); };
+    window.sbDrag = (e, w) => {
+        if (w === 'd') { SB.d0 = sbK(e); SB.drag = true; e.preventDefault(); return; }
+        if (!SB.drag) return;
+        const a = SB.d0, b = sbK(e); if (a == null || b == null) return;
+        const lo = Math.min(a, b), hi = Math.max(a, b), ser = SB.ser, g = SB.geo, box = $('sbC'), rc = box.getBoundingClientRect();
+        const px = k => (g.pl + (g.W - g.pl - g.pr) * k / Math.max(1, ser.length - 1)) / g.W * rc.width;
+        const sel = $('sbSel'); sel.style.display = ''; sel.style.left = px(lo) + 'px'; sel.style.width = Math.max(1, px(hi) - px(lo)) + 'px';
+        if (w === 'u') SB.drag = false;
+        if (hi === lo) { if (w === 'u') { sel.style.display = 'none'; $('sbRng').innerHTML = 'drag across the chart to see the high and low of that stretch'; } return; }
+        const seg = ser.slice(lo, hi + 1);
+        const ext = (i, money) => { const v = seg.map((x, k) => [x[i], x[0]]).filter(x => x[0] != null); if (!v.length) return null;
+            const mx = v.reduce((m, x) => x[0] > m[0] ? x : m), mn = v.reduce((m, x) => x[0] < m[0] ? x : m);
+            const f = n => money ? `${n < 0 ? '-' : '+'}₹${Math.abs(Math.round(n)).toLocaleString('en-IN')}` : (+n).toFixed(2);
+            return `high <b>${f(mx[0])}</b> @ ${mx[1]} · low <b>${f(mn[0])}</b> @ ${mn[1]} · range <b>${money ? '₹' + Math.round(mx[0] - mn[0]).toLocaleString('en-IN') : (mx[0] - mn[0]).toFixed(2) + ' pts'}</b>`; };
+        const rows = [[SB.idx, ext(2, false)], ['Net P&amp;L', ext(1, true)], ['CE P&amp;L', ext(3, true)], ['PE P&amp;L', ext(4, true)]].filter(r => r[1]);
+        $('sbRng').innerHTML = `<b>${seg[0][0]} → ${seg[seg.length - 1][0]}</b> (${seg.length} min, minute closes)` + rows.map(([k, t]) => `<div><span style="display:inline-block;min-width:90px">${k}</span> ${t}</div>`).join('');
     };
     window.sbHover = e => {
         const box = $('sbC'), tip = $('sbTip'), ln = $('sbLine'), ser = SB.ser || [];

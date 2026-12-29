@@ -1359,6 +1359,12 @@
         .hv-card { border: 1px solid var(--border); border-left: 3px solid #64748b; border-radius: 8px; padding: 6px 10px; min-width: 190px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; background: rgba(255,255,255,.02); }
         .hv-card.hv-up { border-left-color: var(--k-22c55e, #22c55e); } .hv-card.hv-dn { border-left-color: #ef4444; }
         .hv-card.hv-done { opacity: .6; }
+
+        /* ribbons coloured by side: longs blue / shorts red (Iron Man: longs gold, shorts red) — P&L keeps its own colour */
+        #scList .hv-card.hv-long, #prOut .hv-card.hv-long { border-left: 4px solid #1B3F8B !important; background: rgba(27,63,139,0.05); }
+        #scList .hv-card.hv-short, #prOut .hv-card.hv-short { border-left: 4px solid #DC2626 !important; background: rgba(220,38,38,0.05); }
+        [data-theme="ironman"] #scList .hv-card.hv-long, [data-theme="ironman"] #prOut .hv-card.hv-long { border-left-color: #A67C00 !important; background: rgba(166,124,0,0.06); }
+        [data-theme="ironman"] #scList .hv-card.hv-short, [data-theme="ironman"] #prOut .hv-card.hv-short { border-left-color: #B3121A !important; background: rgba(179,18,26,0.05); }
         /* ribbons: one leg per full-width row (running schedules + Results) */
         #scList .sc-hv-legs, #prOut .pr-legs { flex-direction: column !important; flex-wrap: nowrap !important; gap: 6px !important; }
         #scList .hv-card, #prOut .hv-card { flex-direction: row; align-items: center; flex-wrap: wrap; column-gap: 28px; row-gap: 2px; width: 100%; min-width: 0; padding: 8px 14px; }
@@ -2677,11 +2683,11 @@
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
     <script src="simulate.js?v=20261225h"></script>
-    <script src="schedules.js?v=20261229e"></script>
+    <script src="schedules.js?v=20261229f"></script>
     <script src="lab.js?v=20261225m"></script>
     <script src="pulse.js?v=20261225g"></script>
     <script src="backtest.js?v=20261229a"></script>
-    <script src="strategies.js?v=20261229a"></script>
+    <script src="strategies.js?v=20261229b"></script>
     <script src="engine_deploy.js?v=20261225e"></script>
     <script src="rules_deploy.js?v=20261225e"></script>
     <script src="trading_page.js?v=20261227a"></script>  <!-- ★ NEW -->

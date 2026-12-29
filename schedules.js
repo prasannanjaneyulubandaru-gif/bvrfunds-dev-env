@@ -501,7 +501,7 @@
             <div class="pr-legs" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
             const pm = l.exit != null && l.entry ? sg(l) * (l.exit - l.entry) / l.entry * 100 : null;
             const sym = esc(l.symbol.replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
-            return `<div class="hv-card hv-done${l.pnl == null ? '' : l.pnl >= 0 ? ' hv-up' : ' hv-dn'}">
+            return `<div class="hv-card ${l.side === 'SELL' ? 'hv-short' : 'hv-long'} hv-done${l.pnl == null ? '' : l.pnl >= 0 ? ' hv-up' : ' hv-dn'}">
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span></div>
                 <div class="hv-c2">${(+l.entry).toFixed(2)} → <b>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${l.pnl == null ? '—' : prRs(l.pnl)}</div>
@@ -737,7 +737,7 @@
                 else { if (X.buy_sl != null) lv('🔻 stop', avg * (1 - X.buy_sl / 100)); if (X.buy_tp != null) lv('🎯 target', avg * (1 + X.buy_tp / 100)); }
             }
             const btn = live && !l.out ? `<button class="sc-x sc-ed hv-book" onclick="scExitLeg('${s.id}', '${esc(l.symbol)}')">🚪 Exit</button>` : '';
-            return `<div class="hv-card${gone ? ' hv-done' : ''}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
+            return `<div class="hv-card ${l.side === 'SELL' ? 'hv-short' : 'hv-long'}${gone ? ' hv-done' : ''}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span>${l.out ? ' ' + st : ''}</div>
                 <div class="hv-c2">${avg.toFixed(2)} → <b>${p != null ? p.toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${pnl == null ? '—' : rs(pnl)}${capv && pnl != null ? ` <small>${(pnl / capv * 100 >= 0 ? '+' : '') + (pnl / capv * 100).toFixed(2)}% of capital</small>` : ''}</div>
@@ -787,7 +787,7 @@
             const on = l.status === 'open', p = on ? mark[l.symbol] : l.exit;
             const pnl = p != null ? sg(l) * (p - l.entry) * l.qty : null, pm = p != null && l.entry ? sg(l) * (p - l.entry) / l.entry * 100 : null;
             const sym = esc(l.symbol.replace(/^(NIFTY|BANKNIFTY)\d+\w{3}|^(NIFTY|BANKNIFTY)\d{2}\w\d{2}/, ''));
-            return `<div class="hv-card${on ? '' : ' hv-done'}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
+            return `<div class="hv-card ${l.side === 'SELL' ? 'hv-short' : 'hv-long'}${on ? '' : ' hv-done'}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span>${on ? '' : ` <span class="hv-tag">${esc(l.status)}</span>`}</div>
                 <div class="hv-c2">${l.entry.toFixed(2)} → <b>${p != null ? (+p).toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${pnl == null ? '—' : rs(pnl)}${capv && pnl != null ? ` <small>${(pnl / capv * 100 >= 0 ? '+' : '') + (pnl / capv * 100).toFixed(2)}% of capital</small>` : ''}</div>

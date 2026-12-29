@@ -141,10 +141,6 @@
                     const nv = rest.slice(0, at).concat(R, rest.slice(at));
                     localStorage.setItem(PANEL_KEY, JSON.stringify(nv)); savePref('strat_panel', nv); return nv.filter(k => STRATS[k]);
                 }
-                if (!v.includes('spread_pair') && v.includes('bull_put') && v.includes('bear_call')) {    // the two credit spreads become one card, at the top
-                    const nv = ['spread_pair'].concat(v.filter(k => !['spread_pair', 'bull_put', 'bear_call'].includes(k)));
-                    localStorage.setItem(PANEL_KEY, JSON.stringify(nv)); savePref('strat_panel', nv); return nv.filter(k => STRATS[k]);
-                }
                 if (!localStorage.getItem('bvr_ladders_pinned')) {      // one time: put the new options-only ladders on the panel
                     localStorage.setItem('bvr_ladders_pinned', '1');
                     const add = ['ladder_pair', 'bear_put_ladder', 'bull_call_ladder'].filter(k => !v.includes(k));

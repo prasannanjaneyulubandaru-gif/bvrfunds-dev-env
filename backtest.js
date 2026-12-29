@@ -311,7 +311,8 @@
         const pop = document.createElement('div');
         pop.id = 'btPickPop'; pop.className = 'st-pop';
         let tab = 'down';
-        const all = Object.entries(pool()).map(([k, st], i) => ({ k, st, rank: i + 1 }));
+        const P0 = pool(), TOP = ['spread_pair', 'bear_call', 'bull_put', 'ladder_pair', 'bear_put_ladder', 'bull_call_ladder', 'rocket_pair', 'put_rocket', 'call_rocket', 'rocket_pair_itm', 'put_rocket_itm', 'call_rocket_itm'];
+        const all = [...TOP.filter(k => P0[k]), ...Object.keys(P0).filter(k => !TOP.includes(k))].map((k, i) => ({ k, st: P0[k], rank: i + 1 }));
         const col = (title, cls, dirs, t) => `<div class="st-pcol" data-col="${t}"><div class="st-pcol-h ${cls}" data-tab="${t}">${title}</div>${
             all.filter(x => dirs.includes(x.st.dir)).map(({ k, st, rank }) => `
             <div class="st-prow st-${st.dir} sc-prow${k === B.key ? ' sc-on' : ''}" data-k="${k}" role="button">

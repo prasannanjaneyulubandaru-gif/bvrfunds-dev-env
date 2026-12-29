@@ -380,7 +380,11 @@
         let tab = 'down';   // phones show one column at a time; the headings act as tabs
         const draw = () => {
             const on = new Set(panel());
-            const all = Object.entries(STRATS).map(([k, st], i) => ({ k, st, rank: i + 1 }));
+            // your order: spreads, then ladders, then rockets — each row bearish · both · bullish
+            const TOP = ['spread_pair', 'bear_call', 'bull_put', 'ladder_pair', 'bear_put_ladder', 'bull_call_ladder',
+                'rocket_pair', 'put_rocket', 'call_rocket', 'rocket_pair_itm', 'put_rocket_itm', 'call_rocket_itm'];
+            const keys = [...TOP.filter(k => STRATS[k]), ...Object.keys(STRATS).filter(k => !TOP.includes(k))];
+            const all = keys.map((k, i) => ({ k, st: STRATS[k], rank: i + 1 }));
             const col = (title, cls, dirs, tab) => `<div class="st-pcol" data-col="${tab}"><div class="st-pcol-h ${cls}" data-tab="${tab}">${title}</div>${all.filter(x => dirs.includes(x.st.dir)).map(({ k, st, rank }) => `
                     <div class="st-prow st-${st.dir}">
                         <div class="st-prow-top">

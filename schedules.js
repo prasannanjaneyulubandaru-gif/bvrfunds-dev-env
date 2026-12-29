@@ -498,7 +498,7 @@
         const sg = l => l.side === 'SELL' ? -1 : 1;
         const pi = (window._PRR = window._PRR || []).push(r) - 1;
         return `<div class="text-xs text-gray-400" style="margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="sc-x sc-ed" style="font-size:11px" onclick="event.stopPropagation();prParams(${pi})">ⓘ Params</button><span>${r.expiry ? 'expiry ' + esc(r.expiry) + ' · ' : ''}${r.entered ? 'entered ' + esc(r.entered) + ' → ' : ''}closed ${esc(r.time || '')}${r.why ? ' — ' + esc(r.why) : ''}${r.charges ? ` · gross ${prRs(r.gross)} − ₹${Math.round(r.charges)} charges` : ''}${r.slippage != null ? ` · slippage ${prRs(-r.slippage)}` : ''}${r.mode === 'live' ? ' · exit prices are the LTP at the exit (your Kite fills may differ slightly)' : ''}</span></div>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
+            <div class="pr-legs" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px">${r.legs.map(l => {
             const pm = l.exit != null && l.entry ? sg(l) * (l.exit - l.entry) / l.entry * 100 : null;
             const sym = esc(l.symbol.replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
             return `<div class="hv-card hv-done${l.pnl == null ? '' : l.pnl >= 0 ? ' hv-up' : ' hv-dn'}">

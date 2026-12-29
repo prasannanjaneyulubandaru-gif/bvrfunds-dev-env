@@ -1359,6 +1359,15 @@
         .hv-card { border: 1px solid var(--border); border-left: 3px solid #64748b; border-radius: 8px; padding: 6px 10px; min-width: 190px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; background: rgba(255,255,255,.02); }
         .hv-card.hv-up { border-left-color: var(--k-22c55e, #22c55e); } .hv-card.hv-dn { border-left-color: #ef4444; }
         .hv-card.hv-done { opacity: .6; }
+        /* ribbons: one leg per full-width row (running schedules + Results) */
+        #scList .sc-hv-legs, #prOut .pr-legs { flex-direction: column !important; flex-wrap: nowrap !important; gap: 6px !important; }
+        #scList .hv-card, #prOut .hv-card { flex-direction: row; align-items: center; flex-wrap: wrap; column-gap: 28px; row-gap: 2px; width: 100%; min-width: 0; padding: 8px 14px; }
+        #scList .hv-card > .hv-c1, #prOut .hv-card > .hv-c1 { min-width: 170px; }
+        #scList .hv-card > .hv-c2, #prOut .hv-card > .hv-c2 { min-width: 170px; }
+        #scList .hv-card > .hv-c3, #prOut .hv-card > .hv-c3 { min-width: 150px; }
+        #scList .hv-card .hv-book { margin-left: auto; }
+        @media (max-width: 700px) { #scList .hv-card, #prOut .hv-card { column-gap: 14px; } #scList .hv-card > div, #prOut .hv-card > div { min-width: 0 !important; } }
+
         .hv-c1 b { font-family: ui-monospace, monospace; } .hv-c2 { font-family: ui-monospace, monospace; color: #cbd5e1; }
         .hv-c3 { font-size: 14px; } .hv-c3 small, .hv-c4 { color: #94a3b8; font-size: 11px; }
         .hv-tag { font-size: 10px; padding: 0 5px; border-radius: 4px; background: rgba(148,163,184,.15); color: #94a3b8; }
@@ -2668,7 +2677,7 @@
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
     <script src="simulate.js?v=20261225h"></script>
-    <script src="schedules.js?v=20261229c"></script>
+    <script src="schedules.js?v=20261229d"></script>
     <script src="lab.js?v=20261225m"></script>
     <script src="pulse.js?v=20261225g"></script>
     <script src="backtest.js?v=20261225m"></script>

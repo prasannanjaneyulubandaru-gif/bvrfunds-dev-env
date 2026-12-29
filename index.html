@@ -2757,6 +2757,9 @@
                 <div class="ox-card"><div class="ox-head"><span>🎯</span><div><b>Smart entry</b><br><small>Deploy All · Deploy with rules · live schedules</small></div><label class="ox-sw"><input type="checkbox" id="oxEOn" ${s.entry_on ? 'checked' : ''}> On</label></div>
                     ${row('Slippage cap', 'oxECap', s.entry_cap, '%', "of that strike's premium")}
                     ${row('Give up after', 'oxEWait', s.entry_wait, 's', 'per wave: buys in parallel, then sells in parallel')}
+                    ${row('Futures cap · NIFTY', 'oxFN', (s.fut_pts || {}).NIFTY ?? 20, 'pts', 'futures use points, not % — entry and exit (exit widening doubles it per step)')}
+                    ${row('Futures cap · BANKNIFTY', 'oxFB', (s.fut_pts || {}).BANKNIFTY ?? 50, 'pts', '')}
+                    ${row('Futures cap · SENSEX', 'oxFS', (s.fut_pts || {}).SENSEX ?? 60, 'pts', '')}
                     <div class="ox-note">A buy not filled → nothing is sold and filled buys are reversed. A sell not filled → schedules reverse everything; manual keeps the position and alerts you.</div></div>
                 <div class="ox-card"><div class="ox-head"><span>🚪</span><div><b>Smart exit</b><br><small>Exit All · Exit all CE/PE · locks · schedules · 15:29</small></div><label class="ox-sw"><input type="checkbox" id="oxXOn" ${d.exit_on ? 'checked' : ''}> On</label></div>
                     ${row('Slippage cap', 'oxXCap', s.exit_cap, '%', 'where it starts')}
@@ -2771,7 +2774,8 @@
             document.getElementById('oxSave').onclick = async () => {
                 const v = id => document.getElementById(id).value;
                 const body = { entry_on: document.getElementById('oxEOn').checked, exit_on: document.getElementById('oxXOn').checked,
-                    entry_cap: v('oxECap'), entry_wait: v('oxEWait'), exit_cap: v('oxXCap'), exit_widen: v('oxXWiden'), exit_wait: v('oxXWait'), reprice: v('oxRep') };
+                    entry_cap: v('oxECap'), entry_wait: v('oxEWait'), exit_cap: v('oxXCap'), exit_widen: v('oxXWiden'), exit_wait: v('oxXWait'), reprice: v('oxRep'),
+                    fut_pts: { NIFTY: v('oxFN'), BANKNIFTY: v('oxFB'), SENSEX: v('oxFS') } };
                 try {
                     const r = await (await fetch(API + '/api/positions/order-exec', { method: 'POST', headers: H, body: JSON.stringify(body) })).json();
                     if (!r.success) throw new Error(r.error);

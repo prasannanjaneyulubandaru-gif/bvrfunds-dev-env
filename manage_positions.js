@@ -1570,7 +1570,7 @@ async function _exGo() {
             positionsState.exChecked = key;
             const b = $('exGoBtn');
             b.textContent = hit ? '⚠️ Start anyway — exits immediately' : '✓ Looks right — start watching';
-            b.style.background = hit ? '#b91c1c' : '';
+            b.style.background = hit ? '#b91c1c' : 'var(--primary, #2563eb)';
         } catch (e) { $('exMsg').innerHTML = `<span style="color:#f87171">${e.message}</span>`; }
         return;
     }

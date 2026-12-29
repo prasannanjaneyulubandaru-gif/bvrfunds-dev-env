@@ -36,6 +36,15 @@
     const years = (t, leg) => { const c = (B.data.expiry_close || {})[leg.expiry] || '15:30';
         return Math.max(0, (new Date(`${leg.expiry}T${c}:00+05:30`) - new Date(`${t}:00+05:30`)) / (365 * 864e5)); };
     const qty = l => (l.side === 'BUY' ? 1 : -1) * l.lots * l.lot_size;
+    // ✂️ partial exits: B.exits[j] = [{ i, px, lots }] — each closes `lots` at `px` from minute i on
+    const exOf = j => Array.isArray(B.exits[j]) ? B.exits[j] : [];
+    const remLots = (j, i) => B.legs[j].lots - exOf(j).filter(e => i >= e.i).reduce((a, e) => a + e.lots, 0);
+    function legPnl(j, i) {
+        const l = B.legs[j], e0 = B.entryPx[j], live = B.data.prices[j][i]; if (e0 == null) return null;
+        const per = (l.side === 'BUY' ? 1 : -1) * l.lot_size, done = exOf(j).filter(e => i >= e.i), rem = remLots(j, i);
+        if (rem > 0 && live == null) return null;
+        return per * (done.reduce((a, e) => a + e.lots * (e.px - e0), 0) + (rem > 0 ? rem * (live - e0) : 0));
+    }
 
     function shell(box) {
         if (box.dataset.built) return;
@@ -130,8 +139,7 @@
         let t = 0;
         B.legs.forEach((l, j) => {
             if (typ && l.type !== typ) return;
-            const ex = B.exits[j], px = ex && i >= ex.i ? ex.px : B.data.prices[j][i];
-            if (px != null && B.entryPx[j] != null) t += qty(l) * (px - B.entryPx[j]);
+            const v = legPnl(j, i); if (v != null) t += v;
         });
         return t;
     }
@@ -157,27 +165,32 @@
         <div class="sc-card sc-mt"><div class="lb-fbar"><div class="sc-title" style="margin:0">P&L vs NIFTY move <span class="text-xs text-gray-400 font-normal">hover for prices · click to jump</span></div>${ovFilters()}</div>
             ${overlay(path, i)}</div>
         <div class="sc-card sc-mt"><table class="lb-t"><tr><th>Leg</th><th>Side</th><th>Qty</th><th>Entry</th><th>Now</th><th>IV</th><th>P&L</th><th></th></tr>${
-            B.legs.map((l, j) => { const ex = B.exits[j], live = d.prices[j][i], px = ex && i >= ex.i ? ex.px : live;
+            B.legs.map((l, j) => { const live = d.prices[j][i], rem = remLots(j, i), lp = legPnl(j, i), done = exOf(j).filter(e => i >= e.i);
                 const v = l.type === 'FUT' ? null : iv(l.type, S, l.strike, years(t, l), live);
-                return `<tr><td>${esc(l.symbol)}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${l.lots}×${l.lot_size}</td>
+                return `<tr><td>${esc(l.symbol)}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${rem < l.lots ? `<b>${rem}</b>/` : ''}${l.lots}×${l.lot_size}</td>
                     <td>${f2(B.entryPx[j])}</td><td>${f2(live)}</td><td>${v ? (v * 100).toFixed(1) + '%' : '—'}</td>
-                    <td>${px != null && B.entryPx[j] != null ? rs(qty(l) * (px - B.entryPx[j])) : '—'}</td>
-                    <td>${ex && i >= ex.i ? `<span class="sim-tag sim-tag-x">EXITED @ ${f2(ex.px)} · ${d.times[ex.i].slice(11)}</span> <button class="sim-link" onclick="btUnexit(${j})">Undo</button>`
-                        : `<button class="sim-exit" onclick="btExit(${j})">Exit here</button>`}</td></tr>`; }).join('')}</table>
-            <div class="lb-s mt-1">"Exit here" closes that leg at this replay minute's price; stepping on keeps its P&L fixed.</div></div>`;
+                    <td>${lp != null ? rs(lp) : '—'}</td>
+                    <td>${done.map(e => `<span class="sim-tag sim-tag-x">${e.lots}L @ ${f2(e.px)} · ${d.times[e.i].slice(11)}</span> <button class="sim-link" onclick="btUnexit(${j},${exOf(j).indexOf(e)})">Undo</button> `).join('')}
+                        ${rem > 0 && live != null ? `<span style="white-space:nowrap"><input id="btXl${j}" type="number" min="1" max="${rem}" value="${rem}" style="width:52px" title="lots to exit"> lots @
+                        <input id="btXp${j}" type="number" step="0.05" value="${live.toFixed(2)}" style="width:92px" title="exit price (default: this minute's price)">
+                        <button class="sim-exit" onclick="btExit(${j})">Exit here</button></span>` : ''}</td></tr>`; }).join('')}</table>
+            <div class="lb-s mt-1">"Exit here" closes the lots you set at the price you set (default: all that's left, at this minute's price); stepping on keeps their P&L fixed. Undo removes one exit.</div></div>`;
         hoverLine();
     }
     window.btStep = n => { B.i = Math.max(0, Math.min(B.data.times.length - 1, B.i + n)); render(); };
     window.btJump = v => { B.i = +v; render(); };
-    window.btExit = j => { const px = B.data.prices[j][B.i]; if (px != null) { B.exits[j] = { i: B.i, px }; render(); } };
-    window.btUnexit = j => { delete B.exits[j]; render(); };
+    window.btExit = j => {
+        const rem = remLots(j, B.i), n = Math.round(+($('btXl' + j) || {}).value || rem), px = +($('btXp' + j) || {}).value || B.data.prices[j][B.i];
+        if (!(n >= 1 && n <= rem) || !(px > 0)) return alert(`Lots must be 1–${rem}, price above 0`);
+        B.exits[j] = exOf(j).concat([{ i: B.i, px, lots: n }]); render(); };
+    window.btUnexit = (j, k) => { const a = exOf(j).slice(); a.splice(k, 1); B.exits[j] = a; render(); };
 
     function greeks(i) {
         const d = B.data, t = d.times[i], S = d.spot[i];
         let de = 0, th = 0, ve = 0;
         B.legs.forEach((l, j) => {
-            const ex = B.exits[j]; if (ex && i >= ex.i) return;
-            const q = qty(l);
+            const rem = remLots(j, i); if (rem <= 0) return;
+            const q = qty(l) * rem / l.lots;
             if (l.type === 'FUT') { de += q; return; }
             const T = years(t, l), v = iv(l.type, S, l.strike, T, d.prices[j][i]); if (!v || T <= 0) return;
             const h = S * 0.001, dt = 1 / 365;

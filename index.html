@@ -904,7 +904,9 @@
         .sc-leg .st-b, .sc-leg .st-s { padding: 0 6px; border-radius: 4px; font-weight: 800; }
         .sc-margin { display: flex; gap: 16px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--text-secondary); }
         .sc-margin b { color: var(--text-primary); }
-        #scList.sc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        #scList.sc-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+        .sc-next { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+        .sc-near { color: var(--primary); font-weight: 600; }
         #scList.sc-grid > .sc-tabs, #scList.sc-grid > .sc-row, #scList.sc-grid > .sc-empty { grid-column: 1 / -1; }
         #scList.sc-grid .sc-item { border: 1px solid var(--border); border-top: 4px solid var(--primary); border-radius: 10px; padding: 12px 14px; }
         #scList.sc-grid .sc-item-top .sc-acts { min-width: 0; margin-left: 0; width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
@@ -2666,7 +2668,7 @@
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
     <script src="simulate.js?v=20261225h"></script>
-    <script src="schedules.js?v=20261229a"></script>
+    <script src="schedules.js?v=20261229b"></script>
     <script src="lab.js?v=20261225m"></script>
     <script src="pulse.js?v=20261225g"></script>
     <script src="backtest.js?v=20261225m"></script>

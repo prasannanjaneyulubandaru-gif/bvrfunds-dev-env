@@ -505,6 +505,7 @@
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span></div>
                 <div class="hv-c2">${(+l.entry).toFixed(2)} → <b>${l.exit != null ? (+l.exit).toFixed(2) : '—'}</b></div>
                 <div class="hv-c3">${l.pnl == null ? '—' : prRs(l.pnl)}</div>
+                ${near.map(t => `<div class="hv-c4 sc-near">${t}</div>`).join('')}
                 <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div></div>`; }).join('')}</div>`;
     }
     // 📉 running total by day + deepest dip from the peak
@@ -674,6 +675,7 @@
             ${s.trigger_note && s.status !== 'pending' ? `<div class="sc-res">🎯 ${esc(s.trigger_note)}</div>` : ''}
             ${s.status === 'expired' && s.note ? `<div class="sc-res">⏳ ${esc(s.note)}</div>` : ''}
             ${s.lock && !s.basket && s.status === 'pending' ? `<div class="sc-res">⚖️ since ${esc(s.lock.since)} watching ${(s.lock.strikes || [s.lock.atm]).join(' · ')} · enters the first within ${s.harvest.bal_pts} pts${s.lock.px ? ` · closest now ${s.lock.best || s.lock.atm}: ${(+s.lock.px[0]).toFixed(2)} / ${(+s.lock.px[1]).toFixed(2)} (gap ${Math.abs(s.lock.px[0] - s.lock.px[1]).toFixed(2)})` : ''} · enters anyway at ${esc(String(s.lock.until).slice(11, 19))}</div>` : ''}
+            ${isTpl(s) && s.status === 'repeat' ? tplNext(s) : ''}
             ${s.harvest && s.harvest.on ? hvBlock(s) : stBlock(s)}
             ${s.exit_result ? `<div class="sc-res">Exit (${esc(s.exit_result.why)}): ${s.exit_result.exited} leg(s) exited${s.exit_result.failed ? `, ${s.exit_result.failed} failed` : ''}${s.exit_result.paper_pnl != null ? ` · 📝 paper P&L ₹${(+s.exit_result.paper_pnl).toLocaleString('en-IN')}` : ''}</div>` : ''}
             ${s.note ? `<div class="sc-res">${esc(s.note)}</div>` : ''}
@@ -729,6 +731,12 @@
             const sym = esc(String(l.symbol).replace(/^[A-Z&-]+?\d{2}(?:[A-Z]{3}|[1-9OND]\d{2})/, ''));
             const st = l.exit_status ? (l.out ? `<span class="hv-tag">✂️ ${esc(l.exit_t || '')} ${l.exit_status === 'PAPER' ? 'paper' : 'filled'}</span>`
                 : `<div class="text-xs text-red-400">❌ exit ${esc(l.exit_status)}</div>`) : '';
+            const X = s.exit || {}, near = [];
+            if (live && !l.out && p != null && avg) {
+                const lv = (k, lvl) => near.push(`${k} ${lvl.toFixed(2)} · ${Math.abs(p - lvl).toFixed(2)} pts / ₹${Math.round(Math.abs(p - lvl) * l.qty).toLocaleString('en-IN')} away`);
+                if (l.side === 'SELL') { if (X.leg_sl != null) lv('✂️ stop', avg * (1 + X.leg_sl / 100)); if (X.sell_tp != null) lv('🎯 target', avg * (1 - X.sell_tp / 100)); }
+                else { if (X.buy_sl != null) lv('🔻 stop', avg * (1 - X.buy_sl / 100)); if (X.buy_tp != null) lv('🎯 target', avg * (1 + X.buy_tp / 100)); }
+            }
             const btn = live && !l.out ? `<button class="sc-x sc-ed hv-book" onclick="scExitLeg('${s.id}', '${esc(l.symbol)}')">🚪 Exit</button>` : '';
             return `<div class="hv-card${gone ? ' hv-done' : ''}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span>${l.out ? ' ' + st : ''}</div>
@@ -737,7 +745,27 @@
                 <div class="hv-c4">premium ${pm == null ? '—' : (pm >= 0 ? '+' : '') + pm.toFixed(1) + '%'}</div>${w && pnl != null ? `<div class="hv-c4" title="Worst case: exit now at the market depth (display only)">WCS ${rs(pnl - w.unit * l.qty)}${w.thin ? ' ⚠️' : ''}</div>` : ''}${l.out ? '' : st}${btn}</div>`; }).join('');
         return `<div class="sc-res sc-hv">
             <div class="sc-hv-pnl">P&amp;L ${have === L.length ? rs(tot) : '…'}${capv && have === L.length ? ` <small class="text-gray-400">${(tot / capv * 100 >= 0 ? '+' : '') + (tot / capv * 100).toFixed(2)}%</small>` : ''} <span class="text-gray-500">${live ? 'open · live prices every 5 s' : 'closed · entry → exit'}</span>${live && slipOk && W && have === L.length ? ` <span class="text-gray-500" title="Worst case: exit every open leg now at the market depth (display only)">· WCS</span> ${rs(tot - slip)}` : ''}</div>
-            <div class="sc-hv-legs">${legs}</div></div>`;
+            ${live ? scNext(s) : ''}<div class="sc-hv-legs">${legs}</div></div>`;
+    }
+    // ⏳ how long until the time-based exits fire (display only)
+    const mins = t => { const [h, m, x] = String(t).split(':').map(Number); return h * 60 + m + (x || 0) / 60; };
+    const nowIst = () => { const d = new Date(Date.now() + 5.5 * 36e5); return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60; };
+    const inTxt = m => m <= 0 ? 'now' : m < 60 ? `in ${Math.ceil(m)}m` : `in ${Math.floor(m / 60)}h ${Math.round(m % 60)}m`;
+    function scNext(s) {
+        const X = s.exit || {}, out = [], n = nowIst();
+        if (X.at) out.push(`⏰ exit ${String(X.at).slice(0, 5)} · ${inTxt(mins(X.at) - n)}`);
+        if (X.book_after != null && !s.ba_done && s.fired_at) { const t0 = mins(String(s.fired_at).slice(11, 19)); out.push(`⏱️ book better leg ${inTxt(t0 + X.book_after - n)}`); }
+        return out.length ? `<div class="sc-next">${out.join(' <span class="text-gray-500">·</span> ')}</div>` : '';
+    }
+    function tplNext(s) {           // repeating template: next entry and what will exit it
+        const r = s.repeat || {}, days = r.days || [0, 1, 2, 3, 4], times = (r.times || []).slice().sort(), n = nowIst();
+        const d = new Date(Date.now() + 5.5 * 36e5), wd = d.getUTCDay();
+        let nx = null;
+        for (let k = 0; k < 8 && !nx; k++) { const w = ((wd + k) % 7 + 6) % 7; if (!days.includes(w)) continue;      // repeat days are Mon = 0 … Fri = 4
+            const t = times.find(t => k > 0 || mins(t) > n); if (t) nx = { k, t }; }
+        const ex = (() => { try { return ExitRules.text(s.exit || {}, s.index); } catch (e) { return []; } })();
+        const when = !nx ? '' : nx.k === 0 ? `next entry today ${nx.t.slice(0, 5)} · ${inTxt(mins(nx.t) - n)}` : `next entry ${nx.k === 1 ? 'tomorrow' : DN[(((wd + nx.k) % 7) + 6) % 7]} ${nx.t.slice(0, 5)}`;
+        return `<div class="sc-next">${s.paused ? '⏸️ paused' : when}${ex.length ? ` <span class="text-gray-500">·</span> exits on: ${ex.map(esc).join(' · ')}` : ''}</div>`;
     }
     function hvBlock(s) {
         const h = s.harvest, st = (s.result || {}).hv;

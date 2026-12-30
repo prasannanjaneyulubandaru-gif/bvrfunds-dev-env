@@ -50,6 +50,9 @@
     function scDefaults() {
         if ($('scAt')) $('scAt').value = '09:20:00';
         const nm = ((pool()[S.key] || {}).name || '').toLowerCase();
+        const SP = ['spread_pair', 'bear_call', 'bull_put', 'ladder_pair', 'bear_put_ladder', 'bull_call_ladder',
+            'rocket_pair', 'put_rocket', 'call_rocket', 'rocket_pair_itm', 'put_rocket_itm', 'call_rocket_itm'];
+        if (SP.includes(S.key)) { try { ExitRules.set('sc', { at: '15:29:00', tp_pct: 1.5, kill_pct: 1.5 }); } catch (e) { /* */ } return; }   // spreads · ladders · rockets
         try { ExitRules.set('sc', (nm.includes('long straddle') || nm.includes('long strangle'))
             ? { at: '12:29:00', buy_sl: 10 }              // long straddle
             : { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }

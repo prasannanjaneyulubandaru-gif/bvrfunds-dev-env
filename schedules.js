@@ -670,16 +670,18 @@
         el.innerHTML = tabs + bulk + ordered.map(([s]) => `<div class="sc-item">
             <div class="sc-item-top"><b>${esc(s.name)} · ${({ reversal: 'Recovery watch', time: 'At a time', price: 'At index price', oi: 'OI tilt' })[(s.trigger || {}).kind] || 'At a time'}</b> <span class="text-gray-400">${s.index} ${s.repeat ? `${(!IDXS.includes(s.index) && ['near', 'nearx', 'next', 'month'].includes(s.repeat.exp_rule) ? 'monthly (next month on expiry day)' : s.repeat.exp_rule === 'nextm' ? 'next monthly' : s.repeat.exp_rule === 'mix' ? 'hedges this month · sells next month' : ({ nearx: 'nearest weekly (next on expiry day)', near: 'nearest weekly', next: 'next weekly', month: 'monthly', date: 'expiry ' + s.expiry })[s.repeat.exp_rule]) || `expiry #${(s.repeat.exp_pos || 0) + 1}`}` : s.expiry} · ${s.lots} lot · ${s.product} · ${s.repeat ? repTxt(s.repeat) : dayTxt(s.day)}${s.parent ? ' · 🔁' : ''}</span>
                 ${isTpl(s) ? `<span class="sc-acts"><button class="sc-x sc-ed" onclick="scParams('${s.id}')" title="Entry, exit, trail and strategy settings">ⓘ Params</button>
-                <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
+                <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : s.wpaused ? '⏸️ open · watch paused' : label[s.status] || s.status}</span>
                 ${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>
                 <button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">Stop</button>
                 <button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button>
                 ${isPaper(s) && !(s.harvest || {}).on ? `<button class="sc-x sc-ed" onclick="scLive('${s.id}')" title="Open as a new LIVE schedule with the same settings">⚡ Make live</button>` : ''}
                 <button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>`
                 : `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>`}</span>` : `
-                <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : label[s.status] || s.status}</span>
+                <span class="sc-badge ${s.paused ? 'sc-b-c' : badge[s.status] || ''}">${s.paused ? '⏸️ paused' : s.wpaused ? '⏸️ open · watch paused' : label[s.status] || s.status}</span>
                 <span class="sc-acts"><button class="sc-x sc-ed" onclick="scParams('${s.id}')" title="Entry, exit, trail and strategy settings">ⓘ Params</button>${s.status === 'repeat' ? `<button class="sc-x sc-ed" onclick="scNow('${s.id}')" title="Enter once right now with this schedule's settings and exits">⚡ Deploy now</button>` : ''}
                 ${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}
+                ${s.status === 'open' && !(s.harvest || {}).on ? (s.wpaused ? `<button class="sc-x sc-ed" onclick="scResume('${s.id}')" title="Start checking the exit rules again — original or new">▶️ Resume watching</button>`
+                    : `<button class="sc-x sc-ed" onclick="scWatch('${s.id}','pause')" title="Stop checking every exit rule for now; positions and settings stay">⏸️ Pause watching</button>`) : ''}
                 ${s.status === 'open' ? `<button class="sc-x sc-ed" onclick="scExitNow('${s.id}')" title="Exit every leg this schedule holds now (smart exit when it is on)">🚪 Exit now</button>` : ''}
                 ${['pending', 'open', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button><button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</span>`}</div>
@@ -872,6 +874,44 @@
         clickSeg('scPaper', 'live');
         $('scMsg').innerHTML = `<span class="text-yellow-400">⚡ LIVE copy of ${esc(s.name)} (${esc(s.index)}) — check it, press 🗓 Schedule, then Stop the paper one if you no longer want it</span>`;
     };
+    // ⏸️ / ▶️ exit watch of a running schedule
+    window.scWatch = async (id, action, exit) => {
+        if (action === 'pause' && !confirm('Pause watching? No exit rule (stops, trail, locks, time exit) is checked until you resume. Positions stay open.')) return;
+        try { const d = await call('schedules/watch', 'POST', Object.assign({ id, action }, exit !== undefined ? { exit } : {}));
+            if (!d.success) throw new Error(d.error); list(d.schedules); } catch (e) { alert(e.message); }
+    };
+    window.scResume = id => {
+        const s = (S.items || []).find(x => x.id === id), box = $('sced_' + id); if (!s || !box) return;
+        box.classList.remove('hidden');
+        box.innerHTML = `<div class="sc-row"><b>▶️ Resume watching with</b>
+            <button class="sc-sim" type="button" onclick="scResumeMode('${id}','orig')">Original rules</button>
+            <button class="sc-sim" type="button" onclick="scResumeMode('${id}','new')">New rules</button>
+            <button class="sc-x" type="button" onclick="$('sced_${id}').classList.add('hidden')">Cancel</button></div><div id="rsb_${id}"></div>`;
+    };
+    window.scResumeMode = (id, mode) => {
+        const s = (S.items || []).find(x => x.id === id), b = $('rsb_' + id), p = 'rw' + id; if (!s || !b) return;
+        S.rsMode = Object.assign(S.rsMode || {}, { [id]: mode });
+        b.innerHTML = (mode === 'new' ? `<div class="text-xs text-gray-500">New exit rules — start from the original, change anything</div>${ExitRules.html(p, { und: s.index })}` : `<div class="text-xs text-gray-500">Original rules: ${esc(ExitRules.text(s.exit || {}, s.index).join(' · ') || 'none')}</div>`)
+            + `<div class="sc-row"><button class="sc-sim" type="button" onclick="scResumeCheck('${id}')">📏 Check distances</button></div><div id="rsc_${id}" class="text-xs"></div>`;
+        if (mode === 'new') { ExitRules.wire(p); const cap = (s.exit || {}).cap || (s.result || {}).cap; if (cap) ExitRules.setCap(p, cap);
+            ExitRules.set(p, Object.assign({}, s.exit || {}, (s.exit || {}).at ? { at: s.exit.at.slice(0, 8) } : {})); }
+        scResumeCheck(id);
+    };
+    window.scResumeCheck = async id => {
+        const mode = (S.rsMode || {})[id], o = $('rsc_' + id); let exit;
+        if (mode === 'new') { try { exit = ExitRules.get('rw' + id); } catch (e) { o.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; return; } }
+        o.textContent = 'Checking…';
+        try { const d = await call('schedules/watch', 'POST', Object.assign({ id, action: 'check' }, exit !== undefined ? { exit } : {}));
+            if (!d.success) throw new Error(d.error);
+            const hit = (d.check || []).some(c => c.hit);
+            S.rsExit = Object.assign(S.rsExit || {}, { [id]: exit });
+            o.innerHTML = `<div style="margin-top:4px;padding:8px 10px;border-radius:8px;border:1px solid ${hit ? '#b91c1c' : 'var(--border)'};line-height:1.6"><b>Distance to each rule</b>
+                ${(d.check || []).map(c => `<div style="color:${c.hit ? '#ef4444' : 'inherit'};font-weight:${c.hit ? 800 : 500}">${esc(c.text)}</div>`).join('') || '<div>no rule to check</div>'}
+                ${hit ? '<div style="color:#ef4444;font-weight:800;margin-top:4px">⚠️ A rule is already past — resuming will exit right away.</div>' : ''}</div>
+                <div class="sc-row"><button class="sc-sim" type="button" style="${hit ? 'background:#b91c1c;color:#fff' : ''}" onclick="scResumeGo('${id}')">${hit ? '⚠️ Resume anyway — exits immediately' : '✓ Looks right — resume watching'}</button></div>`;
+        } catch (e) { o.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+    };
+    window.scResumeGo = id => scWatch(id, 'resume', (S.rsExit || {})[id]);
     function scEditInline(s) {
         const box = $('sced_' + s.id); if (!box) return;
         if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }

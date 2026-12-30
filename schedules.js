@@ -38,10 +38,11 @@
         const st = pool()[S.key];
         if (!st) return [];
         const p = Object.assign({}, DEFP[S.index], P(), { sk: 'R500' });
-        if (S.adjKey !== S.key + S.index) { S.adj = []; S.adjKey = S.key + S.index; }
-        return st.legs(0, p).map(([side, type, k, mult, tag], i) => [side, type, k == null ? null : typeof k === 'number' ? k + (S.adj[i] || 0) * STEP[S.index] : k, mult || 1, tag || '']);
+        if (S.adjKey !== S.key + S.index) { S.adj = []; S.mul = []; S.adjKey = S.key + S.index; }
+        return st.legs(0, p).map(([side, type, k, mult, tag], i) => [side, type, k == null ? null : typeof k === 'number' ? k + (S.adj[i] || 0) * STEP[S.index] : k, S.mul[i] || mult || 1, tag || '']);
     }
     window.scShift = (i, dir) => { S.adj[i] = (S.adj[i] || 0) + dir; preview(); };
+    window.scMul = (i, dir) => { const cur = (relLegs()[i] || [])[3] || 1; S.mul[i] = Math.max(1, Math.min(20, cur + dir)); preview(); };   // lots per leg (× the Lots box)
     function form() {
         return { index: S.index, expiry: $('scExp').value, lots: +$('scLots').value || 1, product: $('scProd').value,
                  name: (pool()[S.key] || {}).name, legs: relLegs(), params: P() };
@@ -415,6 +416,7 @@
                         <b>${o.type === 'FUT' ? 'FUT' : o.strike + ' ' + o.type}</b>${typeof k === 'number' && o.type !== 'FUT' ? ` <small>ATM${k ? (k > 0 ? '+' : '') + k : ''}</small>` : ''}${o.hedge ? ' <small>⛨ hedge</small>' : ''}
                         <small>${esc(o.tradingsymbol)}</small><span class="bt-px">${o.ltp != null ? '@ ' + (+o.ltp).toFixed(2) : '—'}</span>
                         ${typeof k === 'number' && o.type !== 'FUT' ? `<span class="tp-stepper"><button type="button" onclick="scShift(${i},-1)">◂</button><button type="button" onclick="scShift(${i},1)">▸</button></span>` : ''}
+                        <span class="tp-stepper" title="lots for this leg (× the Lots box)"><button type="button" onclick="scMul(${i},-1)">−</button><small style="padding:0 4px">×${(relLegs()[i] || [])[3] || 1}</small><button type="button" onclick="scMul(${i},1)">+</button></span>
                         ${o.lots > 1 ? `<small>${o.lots} lots</small>` : ''}</div>`; }).join('')}</div>
                     <div class="sc-pv-m">At ${S.index} ${(+d.spot).toFixed(1)} (ATM ${d.atm}) · Required <b>${f(d.required)}</b> · Available <b>${f(d.available)}</b>
                         <span class="${d.sufficient ? 'text-green-400' : 'text-red-400'}">${d.sufficient ? '✓ Sufficient' : '✗ Insufficient'}</span>

@@ -15,6 +15,8 @@
             <div class="ex-sec"><div class="ex-sec-h">Basics <span>time · index range · kill switch</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExAtOn" checked> At time</label>
                 <input id="${p}ExAt" type="time" min="09:15" max="15:29" step="1" value="${DEF.at}"></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExAfOn"> ⏳ After</label><input id="${p}ExAf" type="number" step="5" min="1" max="375" value="30" style="width:80px" disabled><span>min from entry</span>
+                <span class="text-xs text-gray-500">(with At time too: whichever comes first · capped at 15:29)</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExRngOn" checked> If ${und} goes outside</label>
                 <select id="${p}ExRng"><option value="points">± points from ${o.from || 'the entry'}</option><option value="breakeven" selected>the breakevens (${o.from === 'now' ? 'from your averages' : 'from actual fills'})</option><option value="custom">my own range</option></select>
                 <span id="${p}ExPts" class="hidden"><label>−</label><input id="${p}ExDn" type="number" min="5" step="5" value="100" style="width:80px"><label>/ +</label><input id="${p}ExUp" type="number" min="5" step="5" value="100" style="width:80px"></span>
@@ -57,7 +59,7 @@
         const v = $(p + 'ExRng').value;
         $(p + 'ExPts').classList.toggle('hidden', !(on('ExRngOn') && v === 'points'));
         $(p + 'ExCustom').classList.toggle('hidden', !(on('ExRngOn') && v === 'custom'));
-        $(p + 'ExKl').disabled = !on('ExKlOn'); $(p + 'ExTp').disabled = !on('ExTpOn');
+        $(p + 'ExKl').disabled = !on('ExKlOn'); $(p + 'ExAf').disabled = !on('ExAfOn'); $(p + 'ExTp').disabled = !on('ExTpOn');
         if ($(p + 'ExLs')) $(p + 'ExLs').disabled = !on('ExLsOn'); if ($(p + 'ExBs')) $(p + 'ExBs').disabled = !on('ExBsOn'); if ($(p + 'ExSt')) $(p + 'ExSt').disabled = !on('ExStOn'); if ($(p + 'ExBt')) $(p + 'ExBt').disabled = !on('ExBtOn'); if ($(p + 'ExBa')) $(p + 'ExBa').disabled = !on('ExBaOn'); if ($(p + 'ExLbOn')) $(p + 'ExLbOn').disabled = !on('ExLsOn'); if ($(p + 'ExTbOn')) $(p + 'ExTbOn').disabled = !on('ExStOn');
         $(p + 'ExPHi').disabled = !on('ExPHiOn'); $(p + 'ExPLo').disabled = !on('ExPLoOn');
         $(p + 'ExLkA').disabled = $(p + 'ExLkF').disabled = !on('ExLkOn');
@@ -77,7 +79,7 @@
     }
     function wire(p) {
         const box = $(p + 'ExAtOn').closest('.sc-card, [data-exit]') || document;
-        ['ExAtOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExTpOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExLrOn', 'ExTlOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
+        ['ExAtOn', 'ExAfOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExTpOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExLrOn', 'ExTlOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
         ['ExKl', 'ExTp', 'ExLkA', 'ExLkF', 'ExTlA', 'ExTlL', 'ExTlS'].forEach(k => { $(p + k).oninput = () => hints(p); });
         ui(p); return box;
     }
@@ -87,6 +89,7 @@
     function get(p) {
         const on = k => $(p + k).checked, v = k => $(p + k).value.trim(), x = {};
         if (on('ExAtOn')) x.at = $(p + 'ExAt').value;
+        if (on('ExAfOn')) { const a = Math.round(+v('ExAf')); if (!(a >= 1 && a <= 375)) throw new Error('Exit after: give 1–375 minutes'); x.after = a; }
         if (on('ExRngOn')) {
             x.range = $(p + 'ExRng').value;
             if (x.range === 'points') { x.down = +v('ExDn') || null; x.up = +v('ExUp') || null; if (!x.down && !x.up) throw new Error('Range: give points down and/or up'); }
@@ -132,6 +135,7 @@
         x = x || {};
         const chk = (k, b) => { $(p + k).checked = !!b; };
         chk('ExAtOn', x.at); if (x.at) $(p + 'ExAt').value = x.at;
+        chk('ExAfOn', x.after != null); if (x.after != null) $(p + 'ExAf').value = x.after;
         chk('ExRngOn', x.range); if (x.range) $(p + 'ExRng').value = x.range;
         if (x.range === 'custom') { $(p + 'ExLo').value = x.low ?? ''; $(p + 'ExHi').value = x.high ?? ''; }
         if (x.range === 'points') { $(p + 'ExDn').value = x.down ?? ''; $(p + 'ExUp').value = x.up ?? ''; }
@@ -155,7 +159,7 @@
     function text(x, und = 'index') {
         x = x || {};
         const r = (v, d) => v == null ? d : v;
-        return [x.at && `at ${x.at}`,
+        return [x.at && `at ${x.at}`, x.after != null && `${x.after} min after entry`,
             x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${und} −${r(x.down, '—')} / +${r(x.up, '—')} pts` : `outside ${r(x.low, '—')}–${r(x.high, '—')}`),
             x.kill_pct != null && `kill at P&L −${x.kill_pct}%`, x.tp_pct != null && `target at P&L +${x.tp_pct}%`,
             x.leg_sl != null && `leg stop +${x.leg_sl}%${x.leg_be ? ' → other to BE' : ''}`, x.leg_hx && 'hedges out when shorts are gone',
@@ -177,5 +181,14 @@
         } catch (e) { if ($(p + 'ExCap')) $(p + 'ExCap').textContent = 'could not load (' + e.message + ')'; }
     }
 
-    window.ExitRules = { html, wire, get, set, setCap, text, fetchCap, ui };
+    // ⏳ 'exit after N min' is remembered (on/off + minutes) and survives refreshes and strategy defaults
+    const AF_KEY = 'bvr_exit_after';
+    function afterPref(p) {
+        const on = $(p + 'ExAfOn'), box = $(p + 'ExAf'); if (!on || !box) return;
+        try { const v = JSON.parse(localStorage.getItem(AF_KEY) || 'null'); if (v) { on.checked = !!v.on; box.value = v.min || 30; } } catch (e) { /* */ }
+        const save = () => { try { localStorage.setItem(AF_KEY, JSON.stringify({ on: on.checked, min: +box.value || 30 })); } catch (e) { /* */ } };
+        on.addEventListener('change', save); box.addEventListener('input', save);
+        ui(p);
+    }
+    window.ExitRules = { html, wire, get, set, setCap, text, fetchCap, ui, afterPref };
 })();

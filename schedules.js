@@ -48,7 +48,9 @@
                  name: (pool()[S.key] || {}).name, legs: relLegs(), params: P() };
     }
 
-    function scDefaults() {
+    const afKeep = () => { try { const v = JSON.parse(localStorage.getItem('bvr_exit_after') || 'null'); if (v && $('scExAfOn')) { $('scExAfOn').checked = !!v.on; $('scExAf').value = v.min || 30; ExitRules.ui('sc'); } } catch (e) { /* */ } };
+    function scDefaults() { scDefaults0(); afKeep(); }
+    function scDefaults0() {
         if ($('scAt')) $('scAt').value = '09:20:00';
         const nm = ((pool()[S.key] || {}).name || '').toLowerCase();
         const SP = ['spread_pair', 'bear_call', 'bull_put', 'ladder_pair', 'bear_put_ladder', 'bull_call_ladder',
@@ -58,7 +60,8 @@
             ? { at: '12:29:00', buy_sl: 10 }              // long straddle
             : { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
     }
-    function scRevDefaults() {         // your recovery-watch defaults
+    function scRevDefaults() { scRevDefaults0(); afKeep(); }
+    function scRevDefaults0() {         // your recovery-watch defaults
         try { revSet({ kind: 'reversal', until: '14:00', at_end: 'deploy', layers: { c30: { on: true, cover: 70, cap: 150 }, c60: { on: true, cover: 70, cap: 150 }, day: { on: true, from: '11:15', pct: 50 } } }); } catch (e) { /* */ }
         try { ExitRules.set('sc', { at: '15:29:00', range: 'breakeven', kill_pct: 1.5, tl_arm: 1, tl_lock: 0.5, tl_step: 0.25 }); } catch (e) { /* */ }
     }
@@ -156,7 +159,7 @@
             const w = ['reversal', 'oi'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
             $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
-        ExitRules.wire('sc');
+        ExitRules.wire('sc'); ExitRules.afterPref('sc');
         scDefaults();                 // the form opens on At a time with your 09:20 straddle defaults
         $('prIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('prIdx').children].forEach(x => x.classList.toggle('on', x === b)); PR_UND = b.dataset.v; prDraw(); };
         window.bvrStockSel && window.bvrStockSel('prIdx', v => { PR_UND = v; prDraw(); });
@@ -190,7 +193,8 @@
     // one run = the backend replay (📦 archive for expired contracts, else Kite) with mode 'rules'
     async function sbOne(f, x, date, at) {
         const d = await call('schedules/wing-backtest', 'POST', { index: f.index, expiry: f.expiry, lots: f.lots, legs: f.legs, day: date, at,
-            exit: x.at || '15:29', exp_rule: $('sbExpRule').value === 'pick' ? null : $('sbExpRule').value, harvest: { mode: 'rules', rules: x }, trigger: sbTrig(), req: S.req || null });
+            exit: (() => { let e = (x.at || '15:29').slice(0, 5); if (x.after) { const [h, m] = at.split(':').map(Number), t = h * 60 + m + x.after,
+                a2 = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; if (a2 < e) e = a2; } return e > '15:29' ? '15:29' : e; })(), exp_rule: $('sbExpRule').value === 'pick' ? null : $('sbExpRule').value, harvest: { mode: 'rules', rules: x }, trigger: sbTrig(), req: S.req || null });
         if (!d.success) throw new Error(d.error);
         if (d.skipped) throw new Error(((d.events || [])[0] || {}).msg || 'no entry');
         const e = [...d.events].reverse().find(v => /🏁/.test(v.msg));

@@ -40,10 +40,13 @@
             <div class="ex-sec"><div class="ex-sec-h">P&amp;L based <span>whole position</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExPHiOn"> If P&amp;L is at or above ₹</label><input id="${p}ExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
                 <label class="sc-chk"><input type="checkbox" id="${p}ExPLoOn"> at or below ₹</label><input id="${p}ExPLo" type="number" step="100" value="-1000" style="width:100px" disabled></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="1" style="width:80px" disabled><span>%</span>
+            <div class="sc-row" id="${p}ExLkRow" style="display:none"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="1" style="width:80px" disabled><span>%</span>
                 <label>exit if it falls back to</label><input id="${p}ExLkF" type="number" step="0.25" value="0.5" style="width:80px" disabled><span>%</span>
                 <span id="${p}ExLkRs" class="text-xs text-gray-500"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLrOn"> ₹ Profit lock: once P&amp;L reaches ₹</label><input id="${p}ExLrA" type="number" step="100" value="2000" style="width:90px" disabled><label>exit if it falls back to ₹</label><input id="${p}ExLrF" type="number" step="100" value="1000" style="width:90px" disabled></div>
+            <div class="sc-row" id="${p}ExTrRow"><label class="sc-chk"><input type="checkbox" id="${p}ExTrOn"> ₹ Trailing lock: once P&amp;L reaches ₹</label><input id="${p}ExTrA" type="number" step="100" value="2000" style="width:90px" disabled>
+                <label>lock ₹</label><input id="${p}ExTrL" type="number" step="100" value="1000" style="width:90px" disabled>
+                <label>· every further ₹</label><input id="${p}ExTrS" type="number" step="100" min="1" value="500" style="width:90px" disabled><span>raises the lock by that much</span></div>
+            <div class="sc-row" id="${p}ExLrRow" style="display:none"><label class="sc-chk"><input type="checkbox" id="${p}ExLrOn"> ₹ Profit lock: once P&amp;L reaches ₹</label><input id="${p}ExLrA" type="number" step="100" value="2000" style="width:90px" disabled><label>exit if it falls back to ₹</label><input id="${p}ExLrF" type="number" step="100" value="1000" style="width:90px" disabled></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExTlOn"> Trailing lock: once P&amp;L reaches</label><input id="${p}ExTlA" type="number" step="0.25" min="0" value="1" style="width:80px" disabled><span>%</span>
                 <label>lock</label><input id="${p}ExTlL" type="number" step="0.25" value="0.5" style="width:80px" disabled><span>%</span>
                 <label>· every further</label><input id="${p}ExTlS" type="number" step="0.25" min="0.05" value="0.25" style="width:80px" disabled><span>% raises the lock by that much</span>
@@ -65,6 +68,7 @@
         $(p + 'ExLkA').disabled = $(p + 'ExLkF').disabled = !on('ExLkOn');
         if ($(p + 'ExLrA')) $(p + 'ExLrA').disabled = $(p + 'ExLrF').disabled = !on('ExLrOn');
         ['ExTlA', 'ExTlL', 'ExTlS'].forEach(k => { $(p + k).disabled = !on('ExTlOn'); });
+        ['ExTrA', 'ExTrL', 'ExTrS'].forEach(k => { $(p + k).disabled = !on('ExTrOn'); });
         hints(p);
     }
     function hints(p) {
@@ -79,7 +83,7 @@
     }
     function wire(p) {
         const box = $(p + 'ExAtOn').closest('.sc-card, [data-exit]') || document;
-        ['ExAtOn', 'ExAfOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExTpOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExLrOn', 'ExTlOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
+        ['ExAtOn', 'ExAfOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExTpOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExLrOn', 'ExTrOn', 'ExTlOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
         ['ExKl', 'ExTp', 'ExLkA', 'ExLkF', 'ExTlA', 'ExTlL', 'ExTlS'].forEach(k => { $(p + k).oninput = () => hints(p); });
         ui(p); return box;
     }
@@ -117,6 +121,12 @@
             if (+v('ExLrF') >= +v('ExLrA')) throw new Error('₹ Profit lock: the exit amount must be below the amount that arms it');
             x.lock_arm = +v('ExLrA'); x.lock_floor = +v('ExLrF');
         }
+        if (on('ExTrOn')) {
+            if (['ExTrA', 'ExTrL', 'ExTrS'].some(k => v(k) === '')) throw new Error('Fill in all three ₹ trailing-lock amounts');
+            if (+v('ExTrL') >= +v('ExTrA')) throw new Error('₹ Trailing lock: the lock must be below the P&L that arms it');
+            if (!(+v('ExTrS') > 0)) throw new Error('₹ Trailing lock: the step must be above 0');
+            x.tlr_arm = +v('ExTrA'); x.tlr_lock = +v('ExTrL'); x.tlr_step = +v('ExTrS');
+        }
         if (on('ExTlOn')) {
             if (['ExTlA', 'ExTlL', 'ExTlS'].some(k => v(k) === '')) throw new Error('Fill in all three trailing-lock %');
             if (+v('ExTlL') >= +v('ExTlA')) throw new Error('Trailing lock: the lock % must be below the % that arms it');
@@ -151,6 +161,8 @@
         chk('ExBaOn', x.book_after != null); if (x.book_after != null) $(p + 'ExBa').value = x.book_after;
         chk('ExBsOn', x.buy_sl != null); if (x.buy_sl != null) $(p + 'ExBs').value = x.buy_sl;
         chk('ExLsOn', x.leg_sl != null); if (x.leg_sl != null) $(p + 'ExLs').value = x.leg_sl; if ($(p + 'ExLbOn')) chk('ExLbOn', x.leg_be); if ($(p + 'ExLhOn')) chk('ExLhOn', x.leg_hx);
+        chk('ExTrOn', x.tlr_arm != null); if (x.tlr_arm != null) { $(p + 'ExTrA').value = x.tlr_arm; $(p + 'ExTrL').value = x.tlr_lock; $(p + 'ExTrS').value = x.tlr_step; }
+        $(p + 'ExLkRow').style.display = lp ? '' : 'none'; $(p + 'ExLrRow').style.display = x.lock_arm != null ? '' : 'none';   // old lock rows: only for schedules that use them
         chk('ExTlOn', x.tl_arm != null); if (x.tl_arm != null) { $(p + 'ExTlA').value = x.tl_arm; $(p + 'ExTlL').value = x.tl_lock; $(p + 'ExTlS').value = x.tl_step; }
         ui(p);
     }
@@ -167,7 +179,7 @@
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
             x.lock_arm != null && `₹ lock: back to ₹${x.lock_floor} after ₹${x.lock_arm}`,
             x.lock_pct_arm != null && `lock back to ${x.lock_pct_floor}% after ${x.lock_pct_arm}%`,
-            x.tl_arm != null && `trailing lock ${x.tl_lock}% from ${x.tl_arm}% +${x.tl_step}% steps`].filter(Boolean);
+            x.tl_arm != null && `trailing lock ${x.tl_lock}% from ${x.tl_arm}% +${x.tl_step}% steps`, x.tlr_arm != null && `₹ trailing lock ₹${x.tlr_lock} from ₹${x.tlr_arm} +₹${x.tlr_step} steps`].filter(Boolean);
     }
 
     // capital for legs that are not in a strategy preview (basket / held positions): Kite margin for them, fresh

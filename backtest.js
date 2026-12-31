@@ -189,13 +189,14 @@
             B.legs.map((l, j) => { const live = d.prices[j][i], rem = remLots(j, i), done = exOf(j).filter(e => i >= e.i);
                 const per = (l.side === 'BUY' ? 1 : -1) * l.lot_size, e0 = B.entryPx[j], lp = rem > 0 && live != null && e0 != null ? per * rem * (live - e0) : (rem > 0 ? null : 0);
                 const v = l.type === 'FUT' ? null : iv(l.type, S, l.strike, years(t, l), live);
-                return `<tr><td>${esc(l.symbol)}${l.addAt != null ? ` <span class="sim-tag">➕ added @ ${d.times[l.addAt].slice(11)}</span>${j === B.legs.length - 1 ? ` <button class="sim-link" onclick="btUnadd()">Remove</button>` : ''}` : ''}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${rem}×${l.lot_size}</td>
+                const tag = l.addAt != null ? ` <span class="sim-tag">➕ added @ ${d.times[l.addAt].slice(11)}</span>${j === B.legs.length - 1 ? ` <button class="sim-link" onclick="btUnadd()">Remove</button>` : ''}` : '';
+                return (rem <= 0 && done.length ? '' : `<tr><td>${esc(l.symbol)}${l.addAt != null ? ` <span class="sim-tag">➕ added @ ${d.times[l.addAt].slice(11)}</span>${j === B.legs.length - 1 ? ` <button class="sim-link" onclick="btUnadd()">Remove</button>` : ''}` : ''}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${rem}×${l.lot_size}</td>
                     <td>${f2(B.entryPx[j])}</td><td>${f2(live)}</td><td>${v ? (v * 100).toFixed(1) + '%' : '—'}</td>
                     <td>${lp != null ? rs(lp) : '—'}</td>
                     <td>${rem > 0 && live != null ? `<span style="white-space:nowrap"><input id="btXl${j}" type="number" min="1" max="${rem}" value="${rem}" style="width:52px" title="lots to exit"> lots @
                         <input id="btXp${j}" type="number" step="0.05" value="${live.toFixed(2)}" style="width:92px" title="exit price (default: this minute's price)">
-                        <button class="sim-exit" onclick="btExit(${j})">Exit here</button></span>` : rem <= 0 ? '<span class="text-xs text-gray-500">all exited</span>' : ''}</td></tr>`
-                    + done.map(e => `<tr style="background:rgba(166,124,0,.06)"><td>${esc(l.symbol)}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${e.lots}×${l.lot_size}</td>
+                        <button class="sim-exit" onclick="btExit(${j})">Exit here</button></span>` : rem <= 0 ? '<span class="text-xs text-gray-500">all exited</span>' : ''}</td></tr>`)
+                    + done.map((e, q) => `<tr style="background:rgba(166,124,0,.06)"><td>${esc(l.symbol)}${q === 0 && rem <= 0 ? tag : ''}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${e.lots}×${l.lot_size}</td>
                         <td>${f2(e0)}</td><td>${f2(e.px)}</td><td>—</td><td>${e0 != null ? rs(per * e.lots * (e.px - e0)) : '—'}</td>
                         <td><span class="sim-tag sim-tag-x">EXITED @ ${f2(e.px)} · ${d.times[e.i].slice(11)}</span> <button class="sim-link" onclick="btUnexit(${j},${exOf(j).indexOf(e)})">Undo</button></td></tr>`).join(''); }).join('')}</table>
             <div class="sc-row mt-1" style="gap:6px;flex-wrap:wrap"><button class="sim-exit" style="color:var(--primary);border-color:var(--primary)" onclick="btChain()">➕ Add a leg at this minute</button>
@@ -214,20 +215,22 @@
     const STP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100, BANKEX: 100 };
     function chainHtml() {
         const C = B.chain, f = v => v == null ? '—' : (+v).toFixed(2), bs = (q, t) => `<button class="sim-link" style="color:var(--primary)" onclick="btPick(${q},'${t}','BUY')">B</button> <button class="sim-link" style="color:#dc2626" onclick="btPick(${q},'${t}','SELL')">S</button>`;
-        return `<div class="sim-add-wrap sc-mt"><table class="sim-add-t" style="width:100%"><thead><tr><th>CE @ ${B.data.times[C.i].slice(11)}</th><th></th><th>Strike</th><th></th><th>PE @ ${B.data.times[C.i].slice(11)}</th></tr></thead><tbody>${
+        return `<div class="sim-add-wrap sc-mt" style="max-height:360px;overflow:auto"><table class="sim-add-t" style="width:100%"><thead><tr><th>CE @ ${B.data.times[C.i].slice(11)}</th><th></th><th>Strike</th><th></th><th>PE @ ${B.data.times[C.i].slice(11)}</th></tr></thead><tbody>${
             C.rows.map((r, q) => `<tr class="${r.k === C.atm ? 'sim-add-atm' : ''}"${r.k === C.atm ? ' style="background:var(--surface-2,#eef2f7)"' : ''}><td><b>${f(r.ce && r.ce.price)}</b></td><td>${r.ce ? bs(q, 'ce') : ''}</td>
                 <td class="sim-add-k"><b>${r.k}</b>${r.k === C.atm ? ' <span class="sim-sub">ATM</span>' : ''}</td><td>${r.pe ? bs(q, 'pe') : ''}</td><td><b>${f(r.pe && r.pe.price)}</b></td></tr>`).join('')}</tbody></table></div>`;
     }
     window.btChain = async () => {
         const d = B.data, i = B.i, at = d.times[i], m = $('btAm'), S = STP[B.index] || 50;
-        const exp = (B.legs.find(l => l.type !== 'FUT') || B.legs[0]).expiry;
+        const exp = (B.legs.find(l => l.type !== 'FUT') || B.legs[0]).expiry, key = exp + '|' + at;
+        B.chainC = B.chainC || {};
+        if (B.chainC[key]) { B.chain = Object.assign({}, B.chainC[key], { i }); render(); return; }   // same minute and expiry: no reload
         m.textContent = 'loading the chain at this minute (about 10 s)…';
         try {
             const legs = []; for (let n = -5; n <= 5; n++) { legs.push(['BUY', 'CE', n * S, 1, '']); legs.push(['BUY', 'PE', n * S, 1, '']); }
             const r = await call('lab/bt/resolve', { index: B.index, expiry: exp, at, legs });
             if (!r.success) throw new Error(r.error);
             const rows = []; for (let q = 0; q < r.legs.length; q += 2) rows.push({ k: +r.legs[q].strike, ce: r.legs[q], pe: r.legs[q + 1] });
-            B.chain = { i, atm: +r.atm, rows }; m.textContent = ''; render();
+            B.chain = { i, atm: +r.atm, rows }; B.chainC[key] = B.chain; m.textContent = ''; render();
             const w = document.querySelector('#btChainBox .sim-add-wrap'), a = document.querySelector('#btChainBox .sim-add-atm');
             if (w && a) w.scrollTop += a.getBoundingClientRect().top - w.getBoundingClientRect().top - (w.clientHeight - a.offsetHeight) / 2;
         } catch (e) { m.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
@@ -243,7 +246,7 @@
             const map = {}; dd.times.forEach((t, q) => { map[t] = dd.prices[0][q]; });
             let last = null; const arr = d.times.map(t => { if (map[t] != null) last = map[t]; return last; });
             if (arr[i] == null) throw new Error('no price for that contract at this minute');
-            delete leg.price; leg.addAt = i; B.chain = null; B.legs.push(leg); d.prices.push(arr); B.entryPx.push(arr[i]); B.exits[B.legs.length - 1] = [];
+            delete leg.price; leg.addAt = i; B.legs.push(leg); d.prices.push(arr); B.entryPx.push(arr[i]); B.exits[B.legs.length - 1] = [];
             render();
         } catch (e) { m.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };

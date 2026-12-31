@@ -87,10 +87,12 @@ function updatePrivacyButtonUI() {
     
     if (dashboardState.privacyMode) {
         toggleBtn.className = 'px-4 py-2 rounded-lg font-semibold text-sm shadow-lg transition-all hover:scale-105 bg-blue-600 text-white hover:bg-blue-700';
+        toggleBtn.style.background = '';
         icon.textContent = '🔒';
         text.textContent = 'Private Mode ON';
     } else {
-        toggleBtn.className = 'px-4 py-2 rounded-lg font-semibold text-sm shadow-lg transition-all hover:scale-105 bg-gray-200 text-gray-700 hover:bg-gray-300';
+        toggleBtn.className = 'px-4 py-2 rounded-lg font-semibold text-sm shadow-lg transition-all hover:scale-105 text-white';
+        toggleBtn.style.background = '#DC2626';           // 🔴 values visible
         icon.textContent = '👁️';
         text.textContent = 'Private Mode OFF';
     }

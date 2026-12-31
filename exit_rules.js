@@ -12,7 +12,7 @@
     function html(p, o = {}) {
         const und = `<span class="${p}IdxName">${o.und || 'NIFTY'}</span>`;
         return `
-            <div class="ex-sec"><div class="ex-sec-h">Basics <span>time · index range · kill switch</span></div>
+            <div class="ex-sec"><div class="ex-sec-h">Basics <span>time · index range</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExAtOn" checked> At time</label>
                 <input id="${p}ExAt" type="time" min="09:15" max="15:29" step="1" value="${DEF.at}"></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExAfOn"> ⏳ After</label><input id="${p}ExAf" type="number" step="5" min="1" max="375" value="30" style="width:80px" disabled><span>min from entry</span>
@@ -22,10 +22,6 @@
                 <span id="${p}ExPts" class="hidden"><label>−</label><input id="${p}ExDn" type="number" min="5" step="5" value="100" style="width:80px"><label>/ +</label><input id="${p}ExUp" type="number" min="5" step="5" value="100" style="width:80px"></span>
                 <span id="${p}ExCustom" class="hidden"><input id="${p}ExLo" type="number" step="5" placeholder="low" style="width:90px"> –
                     <input id="${p}ExHi" type="number" step="5" placeholder="high" style="width:90px"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExKlOn" checked> Kill switch: exit everything if P&amp;L falls to −</label><input id="${p}ExKl" type="number" step="0.25" min="0.05" value="${DEF.kill}" style="width:80px"><span>% of capital</span>
-                <span id="${p}ExKlRs" class="text-xs text-gray-500"></span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExTpOn"> 🎯 P&amp;L target: exit everything if P&amp;L reaches +</label><input id="${p}ExTp" type="number" step="0.25" min="0.05" value="1.5" style="width:80px" disabled><span>% of capital</span>
-                <span id="${p}ExTpRs" class="text-xs text-gray-500"></span></div>
             </div>
             <div class="ex-sec"><div class="ex-sec-h">Short strategies <span>sold legs</span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExLsOn"> Leg stop: exit a sold leg when its price reaches its fill +</label><input id="${p}ExLs" type="number" step="5" min="5" max="300" value="50" style="width:80px" disabled><span>%</span><label class="sc-chk" title="once one sold leg is stopped, the other sold leg exits if it climbs back to its own fill price"><input type="checkbox" id="${p}ExLbOn" disabled> ⚖️ other leg to breakeven</label></div>
@@ -38,6 +34,10 @@
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBaOn"> ⏱️ Book the better bought leg (in profit or not) after</label><input id="${p}ExBa" type="number" step="5" min="1" max="375" value="10" style="width:80px" disabled><span>min from entry</span></div>
             </div>
             <div class="ex-sec"><div class="ex-sec-h">P&amp;L based <span>whole position</span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExKlOn" checked> Kill switch: exit everything if P&amp;L falls to −</label><input id="${p}ExKl" type="number" step="0.25" min="0.05" value="${DEF.kill}" style="width:80px"><span>% of capital</span>
+                <span id="${p}ExKlRs" class="text-xs text-gray-500"></span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExTpOn"> 🎯 P&amp;L target: exit everything if P&amp;L reaches +</label><input id="${p}ExTp" type="number" step="0.25" min="0.05" value="1.5" style="width:80px" disabled><span>% of capital</span>
+                <span id="${p}ExTpRs" class="text-xs text-gray-500"></span></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExPHiOn"> If P&amp;L is at or above ₹</label><input id="${p}ExPHi" type="number" step="100" value="1000" style="width:100px" disabled>
                 <label class="sc-chk"><input type="checkbox" id="${p}ExPLoOn"> at or below ₹</label><input id="${p}ExPLo" type="number" step="100" value="-1000" style="width:100px" disabled></div>
             <div class="sc-row" id="${p}ExLkRow" style="display:none"><label class="sc-chk"><input type="checkbox" id="${p}ExLkOn"> Profit lock: once P&amp;L reaches</label><input id="${p}ExLkA" type="number" step="0.25" min="0" value="1" style="width:80px" disabled><span>%</span>
@@ -61,7 +61,21 @@
             <div class="text-xs text-gray-500">P&amp;L = total of ${o.from === 'now' ? 'these positions from your averages' : 'the legs it filled'} · % = of capital, the margin <b>Required</b> for these legs (<span id="${p}ExCap">—</span>)</div>`;
     }
 
+    const NON_PNL = ['ExAtOn', 'ExAfOn', 'ExRngOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExLbOn'];
+    function advLock(p) {          // Advanced on: time / range / leg rules are switched off (the lock decides those); P&L based rules stay
+        const on = $(p + 'ExAdOn') && $(p + 'ExAdOn').checked;
+        NON_PNL.forEach(k => { const el = $(p + k); if (!el) return; if (on) el.checked = false; el.disabled = !!on; });
+    }
+    // the ₹ level (and the rest of Advanced) is remembered across refreshes and logins
+    const AD_KEY = 'bvr_adv_pref';
+    function advPref(p) {
+        const ids = ['ExAdB', 'ExAdT', 'ExAdM', 'ExAdC'], el = k => $(p + k); if (!el('ExAdB')) return;
+        try { const v = JSON.parse(localStorage.getItem(AD_KEY) || 'null'); if (v) { if (v.be != null) el('ExAdB').value = v.be; if (v.trig) el('ExAdT').value = v.trig; if (v.mode) el('ExAdM').value = v.mode; el('ExAdC').checked = !!v.carry; } } catch (e) { /* */ }
+        const save = () => { try { localStorage.setItem(AD_KEY, JSON.stringify({ be: +el('ExAdB').value, trig: +el('ExAdT').value, mode: el('ExAdM').value, carry: el('ExAdC').checked })); } catch (e) { /* */ } };
+        ids.forEach(k => { el(k).addEventListener('change', save); el(k).addEventListener('input', save); });
+    }
     function ui(p) {
+        advLock(p);
         const on = k => $(p + k).checked;
         $(p + 'ExAt').disabled = !on('ExAtOn');
         $(p + 'ExRng').disabled = !on('ExRngOn');
@@ -211,5 +225,5 @@
         on.addEventListener('change', save); box.addEventListener('input', save);
         ui(p);
     }
-    window.ExitRules = { html, wire, get, set, setCap, text, fetchCap, ui, afterPref };
+    window.ExitRules = { html, wire, get, set, setCap, text, fetchCap, ui, afterPref, advPref, advSaved: () => { try { return JSON.parse(localStorage.getItem(AD_KEY) || 'null'); } catch (e) { return null; } } };
 })();

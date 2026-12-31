@@ -57,7 +57,7 @@
             'rocket_pair', 'put_rocket', 'call_rocket', 'rocket_pair_itm', 'put_rocket_itm', 'call_rocket_itm'];
         if (SP.includes(S.key)) { try { ExitRules.set('sc', { at: '15:29:00', tp_pct: 1.5, kill_pct: 1.5 }); } catch (e) { /* */ } return; }   // spreads · ladders · rockets
         try { ExitRules.set('sc', (nm.includes('long straddle') || nm.includes('long strangle'))
-            ? { at: '12:29:00', buy_sl: 10, adv: { mode: 'cut', trig: 6, be: 200, carry: false } }              // long straddle
+            ? { at: '12:29:00', buy_sl: 10, adv: Object.assign({ mode: 'cut', trig: 6, be: 200, carry: false }, ExitRules.advSaved() || {}) }              // long straddle
             : { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
     }
     function scRevDefaults() { scRevDefaults0(); afKeep(); }
@@ -159,7 +159,7 @@
             const w = ['reversal', 'oi'].includes(v);            // a watch trigger enters once a day by itself — repeat times don't apply
             $('scTimes').classList.toggle('hidden', w); $('scTimes').previousElementSibling.classList.toggle('hidden', w); });
         $('scOp').onchange = () => $('scHighWrap').classList.toggle('hidden', $('scOp').value !== 'between');
-        ExitRules.wire('sc'); ExitRules.afterPref('sc');
+        ExitRules.wire('sc'); ExitRules.afterPref('sc'); ExitRules.advPref('sc');
         scDefaults();                 // the form opens on At a time with your 09:20 straddle defaults
         $('prIdx').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('prIdx').children].forEach(x => x.classList.toggle('on', x === b)); PR_UND = b.dataset.v; prDraw(); };
         window.bvrStockSel && window.bvrStockSel('prIdx', v => { PR_UND = v; prDraw(); });

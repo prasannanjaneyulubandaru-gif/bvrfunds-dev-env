@@ -353,6 +353,10 @@
         const A = S.add = S.add || {};
         A.open = true; A.msg = 'Loading strikes…'; addUi();
         try {
+            if (!exp && !A.exp) {          // first open: the expiry your legs on this underlying use (most of them), not the nearest
+                const n = {}; (S.legs || []).filter(l => l.underlying === S.und && l.expiry && !/FUT$/.test(l.symbol || '')).forEach(l => { n[l.expiry] = (n[l.expiry] || 0) + 1; });
+                exp = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || null;
+            }
             const c = await post('strikes', { instrument: S.und, expiry: exp || A.exp });
             const tgt = (c.spot || S.spots[S.und]) * (1 + S.shift / 100);
             const ks = [...c.strikes].sort((a, b) => Math.abs(a - tgt) - Math.abs(b - tgt)).slice(0, 21).sort((a, b) => a - b);

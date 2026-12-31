@@ -183,7 +183,9 @@
         chk('ExBaOn', x.book_after != null); if (x.book_after != null) $(p + 'ExBa').value = x.book_after;
         chk('ExBsOn', x.buy_sl != null); if (x.buy_sl != null) $(p + 'ExBs').value = x.buy_sl;
         chk('ExLsOn', x.leg_sl != null); if (x.leg_sl != null) $(p + 'ExLs').value = x.leg_sl; if ($(p + 'ExLbOn')) chk('ExLbOn', x.leg_be); if ($(p + 'ExLhOn')) chk('ExLhOn', x.leg_hx);
-        chk('ExAdOn', !!x.adv); if (x.adv) { $(p + 'ExAdT').value = x.adv.trig; $(p + 'ExAdM').value = x.adv.mode; $(p + 'ExAdB').value = x.adv.be; $(p + 'ExAdC').checked = !!x.adv.carry; }
+        chk('ExAdOn', !!x.adv); if (!x.adv) { const v = (() => { try { return JSON.parse(localStorage.getItem('bvr_adv_pref') || 'null'); } catch (e) { return null; } })();
+            if (v) { if (v.be != null) $(p + 'ExAdB').value = v.be; if (v.trig) $(p + 'ExAdT').value = v.trig; if (v.mode) $(p + 'ExAdM').value = v.mode; $(p + 'ExAdC').checked = !!v.carry; } }
+        if (x.adv) { $(p + 'ExAdT').value = x.adv.trig; $(p + 'ExAdM').value = x.adv.mode; $(p + 'ExAdB').value = x.adv.be; $(p + 'ExAdC').checked = !!x.adv.carry; }
         chk('ExTrOn', x.tlr_arm != null); if (x.tlr_arm != null) { $(p + 'ExTrA').value = x.tlr_arm; $(p + 'ExTrL').value = x.tlr_lock; $(p + 'ExTrS').value = x.tlr_step; }
         $(p + 'ExLkRow').style.display = lp ? '' : 'none'; $(p + 'ExLrRow').style.display = x.lock_arm != null ? '' : 'none';   // old lock rows: only for schedules that use them
         chk('ExTlOn', x.tl_arm != null); if (x.tl_arm != null) { $(p + 'ExTlA').value = x.tl_arm; $(p + 'ExTlL').value = x.tl_lock; $(p + 'ExTlS').value = x.tl_step; }

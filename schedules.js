@@ -57,7 +57,7 @@
             'rocket_pair', 'put_rocket', 'call_rocket', 'rocket_pair_itm', 'put_rocket_itm', 'call_rocket_itm'];
         if (SP.includes(S.key)) { try { ExitRules.set('sc', { at: '15:29:00', tp_pct: 1.5, kill_pct: 1.5 }); } catch (e) { /* */ } return; }   // spreads · ladders · rockets
         try { ExitRules.set('sc', (nm.includes('long straddle') || nm.includes('long strangle'))
-            ? { at: '12:29:00', buy_sl: 10, adv: Object.assign({ mode: 'cut', trig: 6, be: 200, carry: false }, ExitRules.advSaved() || {}) }              // long straddle
+            ? { at: '12:29:00', buy_sl: 10 }              // long straddle
             : { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
     }
     function scRevDefaults() { scRevDefaults0(); afKeep(); }

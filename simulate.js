@@ -400,10 +400,15 @@
         }).join('');
         const futs = A.futs.map(x => { const m = A.q[x.symbol], p = m ? addPrice(m, tgt, atMs) : null;
             return `<div class="sim-add-fut"><span class="mono">FUT ${x.expiry}</span><span class="sim-sub">live ${f(p && p.live)}</span><span>@ target <b>${f(p && p.tgt)}</b></span>${bsb(x.symbol)}</div>`; }).join('');
+        const w0 = box.querySelector('.sim-add-wrap'), keep = w0 ? w0.scrollTop : null;    // price refreshes keep your scroll
         box.innerHTML = `<div class="sim-card sim-add">${head}
             <div class="sim-add-wrap"><table class="sim-add-t"><thead><tr><th>CE live</th><th>CE @ target</th><th></th><th>Strike</th><th></th><th>PE @ target</th><th>PE live</th></tr></thead><tbody>${rows}</tbody></table></div>
             ${futs}<div class="sim-sub" style="margin-top:6px">@ target = Black-Scholes price at ${S.und} ${tgt.toFixed(0)} on ${when}, using each strike's current IV. The added leg's entry is that price.</div></div>`;
-        const r = box.querySelector('.sim-add-atm'); if (r && !A.scrolled) { A.scrolled = true; const w = box.querySelector('.sim-add-wrap'); w.scrollTop = r.offsetTop - w.clientHeight / 2; }
+        const w = box.querySelector('.sim-add-wrap'), r = box.querySelector('.sim-add-atm');
+        if (r && !A.scrolled) {          // centre ATM once (on open / expiry change), measured inside the scroll box
+            A.scrolled = true;
+            w.scrollTop += r.getBoundingClientRect().top - w.getBoundingClientRect().top - (w.clientHeight - r.offsetHeight) / 2;
+        } else if (keep != null) w.scrollTop = keep;
     }
     window.simAddOpen = () => { if (isAll()) { msg('Pick an index or a stock to add a leg (Combined shows the legs you already have)'); return; } if (!S.spots[S.und]) { msg('Load a leg or pick NIFTY / BANKNIFTY first'); } S.add = Object.assign(S.add || {}, { scrolled: false }); addLoad(null); };
     window.simAddClose = () => { if (S.add) S.add.open = false; addUi(); };

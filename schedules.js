@@ -900,18 +900,30 @@
             box.innerHTML = `<div><b>${nm}</b> — ${mode === 'cut' ? 'exit' : 'book'} <b>${esc(P0.book)}</b> (${rs(P0.book_pnl)} now), then sell one of these against <b>${esc(P0.pair)}</b> (${P0.qty} qty):</div>
                 <table class="lb-t" style="margin-top:4px"><tr><th></th><th>Sell</th><th>LTP</th><th>Locked worst</th><th>Locked best</th></tr>${P0.cands.map((c, k) => { const top = c.worst === Math.max(...P0.cands.map(z => z.worst));
                     return `<tr><td><input type="radio" name="adv_${id}" value="${esc(c.symbol)}" ${top ? 'checked' : ''}></td><td>${esc(c.symbol)}${top ? ' <small>best worst-case</small>' : ''}</td><td>${(+c.ltp).toFixed(2)}</td><td>${rs(c.worst)}</td><td>${rs(c.best)}</td></tr>`; }).join('')}</table>
-                <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="advc_${id}" ${((s.exit || {}).adv || {}).carry ? 'checked' : ''}> carry the spread overnight (else exits 15:29)</label>
+                <div class="sc-row"><label>if the sell can't fill or margin is short, exit once net P&amp;L is back to ₹</label><input id="advb_${id}" type="number" step="50" value="${((s.exit || {}).adv || {}).be ?? (ExitRules.advSaved() || {}).be ?? 200}" style="width:90px">
+                <label class="sc-chk"><input type="checkbox" id="advc_${id}" ${(((s.exit || {}).adv || ExitRules.advSaved() || {}).carry) ? 'checked' : ''}> carry the spread overnight (else exits 15:29)</label></div>
+                <div class="sc-row"><b>Now</b> — pick a strike above, then
                 <button class="sc-sim" type="button" onclick="scAdvGo('${id}','${mode}')">${s.paper ? '📝 Do it (paper)' : '⚡ Place it (LIVE)'}</button>
+                <span class="text-gray-500">· or <b>later</b>, on its own when net P&amp;L reaches +</span><input id="advt_${id}" type="number" step="0.5" min="0.5" value="${((s.exit || {}).adv || ExitRules.advSaved() || {}).trig || 6}" style="width:64px"><span>%</span>
+                <button class="sc-x sc-ed" type="button" onclick="scAdvArm('${id}','${mode}')">⏳ Arm</button>
                 <button class="sc-x" type="button" onclick="$('sced_${id}').classList.add('hidden')">Cancel</button></div>
-                <div class="text-xs text-gray-500">Prices at expiry, from LTP now. If the sell can't fill or margin is short, the leg left exits once net P&L comes back to ₹${((s.exit || {}).adv || {}).be ?? 0}.</div><div id="advm_${id}" class="text-xs"></div>`;
+                <div class="text-xs text-gray-500">Prices at expiry, from LTP now. Arm = the best worst-case of the three is sold when the % is reached. If the sell can't fill or margin is short, the leg left exits once net P&L comes back to ₹${((s.exit || {}).adv || {}).be ?? 0}.</div><div id="advm_${id}" class="text-xs"></div>`;
         } catch (e) { box.innerHTML = `<span class="text-red-400">${esc(e.message)}</span> <button class="sc-x" onclick="$('sced_${id}').classList.add('hidden')">Close</button>`; }
     };
     window.scAdvGo = async (id, mode) => {
         const sym = (document.querySelector(`input[name="adv_${id}"]:checked`) || {}).value, s = (S.items || []).find(x => x.id === id) || {};
         if (!s.paper && !confirm(`LIVE: ${mode === 'cut' ? 'exit the losing leg' : 'book the winning leg'}, then SELL ${sym}. Continue?`)) return;
         $('advm_' + id).textContent = 'Placing…';
-        try { const d = await call('schedules/advlock', 'POST', { id, mode, symbol: sym, carry: $('advc_' + id).checked }); if (!d.success) throw new Error(d.error);
+        try { const d = await call('schedules/advlock', 'POST', { id, mode, symbol: sym, carry: $('advc_' + id).checked, be: +$('advb_' + id).value || 0 }); if (!d.success) throw new Error(d.error);
             $('sced_' + id).classList.add('hidden'); list(d.schedules); alert(d.msg); } catch (e) { $('advm_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+    };
+    window.scAdvArm = async (id, mode) => {        // ⏳ arm the auto lock on a running card (keeps its other rules)
+        const s = (S.items || []).find(x => x.id === id) || {}, t = +$('advt_' + id).value;
+        if (!(t > 0)) { $('advm_' + id).innerHTML = '<span class="text-red-400">give a % above 0</span>'; return; }
+        const ex = Object.assign({}, s.exit || {}, { adv: { mode, trig: t, be: +$('advb_' + id).value || 0, carry: $('advc_' + id).checked } });
+        if (!ex.cap) ex.cap = (s.result || {}).cap || null;
+        try { const d = await call('schedules/edit', 'POST', { id, exit: ex }); if (!d.success) throw new Error(d.error);
+            $('sced_' + id).classList.add('hidden'); list(d.schedules); } catch (e) { $('advm_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
     window.scResume = id => {
         const s = (S.items || []).find(x => x.id === id), box = $('sced_' + id); if (!s || !box) return;

@@ -214,7 +214,7 @@
     // ➕ option chain at the replay minute: CE · strike · PE with B / S, like Simulate's "Add a leg"
     const STP = { NIFTY: 50, BANKNIFTY: 100, SENSEX: 100, BANKEX: 100 };
     function chainHtml() {
-        const C = B.chain, f = v => v == null ? '—' : (+v).toFixed(2), bs = (q, t) => `<button class="sim-link" style="color:var(--primary)" onclick="btPick(${q},'${t}','BUY')">B</button> <button class="sim-link" style="color:#dc2626" onclick="btPick(${q},'${t}','SELL')">S</button>`;
+        const C = B.chain, f = v => v == null ? '—' : (+v).toFixed(2), bs = (q, t) => `<button class="sim-ab sim-ab-b" onclick="btPick(${q},'${t}','BUY')">B</button><button class="sim-ab sim-ab-s" onclick="btPick(${q},'${t}','SELL')">S</button>`;
         return `<div class="sim-add-wrap sc-mt" style="max-height:360px;overflow:auto"><table class="sim-add-t" style="width:100%"><thead><tr><th>CE @ ${B.data.times[C.i].slice(11)}</th><th></th><th>Strike</th><th></th><th>PE @ ${B.data.times[C.i].slice(11)}</th></tr></thead><tbody>${
             C.rows.map((r, q) => `<tr class="${r.k === C.atm ? 'sim-add-atm' : ''}"${r.k === C.atm ? ' style="background:var(--surface-2,#eef2f7)"' : ''}><td><b>${f(r.ce && r.ce.price)}</b></td><td>${r.ce ? bs(q, 'ce') : ''}</td>
                 <td class="sim-add-k"><b>${r.k}</b>${r.k === C.atm ? ' <span class="sim-sub">ATM</span>' : ''}</td><td>${r.pe ? bs(q, 'pe') : ''}</td><td><b>${f(r.pe && r.pe.price)}</b></td></tr>`).join('')}</tbody></table></div>`;

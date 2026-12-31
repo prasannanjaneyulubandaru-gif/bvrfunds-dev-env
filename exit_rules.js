@@ -52,6 +52,12 @@
                 <label>· every further</label><input id="${p}ExTlS" type="number" step="0.25" min="0.05" value="0.25" style="width:80px" disabled><span>% raises the lock by that much</span>
                 <span id="${p}ExTlRs" class="text-xs text-gray-500"></span></div>
             </div>
+            <div class="ex-sec"><div class="ex-sec-h">Advanced <span>long straddle / strangle → a locked spread</span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExAdOn"> Auto lock when net P&amp;L reaches +</label><input id="${p}ExAdT" type="number" step="0.5" min="0.5" value="6" style="width:70px" disabled><span>% of capital ·</span>
+                <select id="${p}ExAdM" disabled><option value="cut">🔒 Cut &amp; lock — cut the loser, sell against the winner (profit locked)</option><option value="bank">🏦 Bank &amp; cap — book the winner, sell against the loser (small capped loss)</option></select></div>
+            <div class="sc-row"><label>sells the best worst-case of the next 3 strikes · if the sell can't fill or margin is short, exit once net P&amp;L is back to ₹</label><input id="${p}ExAdB" type="number" step="50" value="200" style="width:90px" disabled>
+                <label class="sc-chk"><input type="checkbox" id="${p}ExAdC" disabled> carry the spread overnight (else exits 15:29)</label></div>
+            </div>
             <div class="text-xs text-gray-500">P&amp;L = total of ${o.from === 'now' ? 'these positions from your averages' : 'the legs it filled'} · % = of capital, the margin <b>Required</b> for these legs (<span id="${p}ExCap">—</span>)</div>`;
     }
 
@@ -62,7 +68,7 @@
         const v = $(p + 'ExRng').value;
         $(p + 'ExPts').classList.toggle('hidden', !(on('ExRngOn') && v === 'points'));
         $(p + 'ExCustom').classList.toggle('hidden', !(on('ExRngOn') && v === 'custom'));
-        $(p + 'ExKl').disabled = !on('ExKlOn'); $(p + 'ExAf').disabled = !on('ExAfOn'); $(p + 'ExTp').disabled = !on('ExTpOn');
+        $(p + 'ExKl').disabled = !on('ExKlOn'); ['ExAdT', 'ExAdM', 'ExAdB', 'ExAdC'].forEach(k => { $(p + k).disabled = !on('ExAdOn'); }); $(p + 'ExAf').disabled = !on('ExAfOn'); $(p + 'ExTp').disabled = !on('ExTpOn');
         if ($(p + 'ExLs')) $(p + 'ExLs').disabled = !on('ExLsOn'); if ($(p + 'ExBs')) $(p + 'ExBs').disabled = !on('ExBsOn'); if ($(p + 'ExSt')) $(p + 'ExSt').disabled = !on('ExStOn'); if ($(p + 'ExBt')) $(p + 'ExBt').disabled = !on('ExBtOn'); if ($(p + 'ExBa')) $(p + 'ExBa').disabled = !on('ExBaOn'); if ($(p + 'ExLbOn')) $(p + 'ExLbOn').disabled = !on('ExLsOn'); if ($(p + 'ExTbOn')) $(p + 'ExTbOn').disabled = !on('ExStOn');
         $(p + 'ExPHi').disabled = !on('ExPHiOn'); $(p + 'ExPLo').disabled = !on('ExPLoOn');
         $(p + 'ExLkA').disabled = $(p + 'ExLkF').disabled = !on('ExLkOn');
@@ -83,7 +89,7 @@
     }
     function wire(p) {
         const box = $(p + 'ExAtOn').closest('.sc-card, [data-exit]') || document;
-        ['ExAtOn', 'ExAfOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExTpOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExLrOn', 'ExTrOn', 'ExTlOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
+        ['ExAtOn', 'ExAfOn', 'ExRngOn', 'ExRng', 'ExKlOn', 'ExTpOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExPHiOn', 'ExPLoOn', 'ExLkOn', 'ExLrOn', 'ExTrOn', 'ExTlOn', 'ExAdOn'].forEach(k => { $(p + k).onchange = () => ui(p); });
         ['ExKl', 'ExTp', 'ExLkA', 'ExLkF', 'ExTlA', 'ExTlL', 'ExTlS'].forEach(k => { $(p + k).oninput = () => hints(p); });
         ui(p); return box;
     }
@@ -121,6 +127,8 @@
             if (+v('ExLrF') >= +v('ExLrA')) throw new Error('₹ Profit lock: the exit amount must be below the amount that arms it');
             x.lock_arm = +v('ExLrA'); x.lock_floor = +v('ExLrF');
         }
+        if (on('ExAdOn')) { const t = +v('ExAdT'); if (!(t > 0)) throw new Error('Advanced lock: give a % above 0');
+            x.adv = { mode: $(p + 'ExAdM').value, trig: t, be: +v('ExAdB') || 0, carry: $(p + 'ExAdC').checked }; }
         if (on('ExTrOn')) {
             if (['ExTrA', 'ExTrL', 'ExTrS'].some(k => v(k) === '')) throw new Error('Fill in all three ₹ trailing-lock amounts');
             if (+v('ExTrL') >= +v('ExTrA')) throw new Error('₹ Trailing lock: the lock must be below the P&L that arms it');
@@ -133,7 +141,7 @@
             if (!(+v('ExTlS') > 0)) throw new Error('Trailing lock: the step must be above 0');
             x.tl_arm = +v('ExTlA'); x.tl_lock = +v('ExTlL'); x.tl_step = +v('ExTlS');
         }
-        if (x.kill_pct != null || x.tp_pct != null || x.lock_pct_arm != null || x.tl_arm != null) {
+        if (x.kill_pct != null || x.tp_pct != null || x.adv != null || x.lock_pct_arm != null || x.tl_arm != null) {
             if (!CAP[p]) throw new Error('Wait for the Required margin to load — the % rules are measured on it');
             x.cap = Math.round(CAP[p]);
         }
@@ -161,6 +169,7 @@
         chk('ExBaOn', x.book_after != null); if (x.book_after != null) $(p + 'ExBa').value = x.book_after;
         chk('ExBsOn', x.buy_sl != null); if (x.buy_sl != null) $(p + 'ExBs').value = x.buy_sl;
         chk('ExLsOn', x.leg_sl != null); if (x.leg_sl != null) $(p + 'ExLs').value = x.leg_sl; if ($(p + 'ExLbOn')) chk('ExLbOn', x.leg_be); if ($(p + 'ExLhOn')) chk('ExLhOn', x.leg_hx);
+        chk('ExAdOn', !!x.adv); if (x.adv) { $(p + 'ExAdT').value = x.adv.trig; $(p + 'ExAdM').value = x.adv.mode; $(p + 'ExAdB').value = x.adv.be; $(p + 'ExAdC').checked = !!x.adv.carry; }
         chk('ExTrOn', x.tlr_arm != null); if (x.tlr_arm != null) { $(p + 'ExTrA').value = x.tlr_arm; $(p + 'ExTrL').value = x.tlr_lock; $(p + 'ExTrS').value = x.tlr_step; }
         $(p + 'ExLkRow').style.display = lp ? '' : 'none'; $(p + 'ExLrRow').style.display = x.lock_arm != null ? '' : 'none';   // old lock rows: only for schedules that use them
         chk('ExTlOn', x.tl_arm != null); if (x.tl_arm != null) { $(p + 'ExTlA').value = x.tl_arm; $(p + 'ExTlL').value = x.tl_lock; $(p + 'ExTlS').value = x.tl_step; }
@@ -179,7 +188,7 @@
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
             x.lock_arm != null && `₹ lock: back to ₹${x.lock_floor} after ₹${x.lock_arm}`,
             x.lock_pct_arm != null && `lock back to ${x.lock_pct_floor}% after ${x.lock_pct_arm}%`,
-            x.tl_arm != null && `trailing lock ${x.tl_lock}% from ${x.tl_arm}% +${x.tl_step}% steps`, x.tlr_arm != null && `₹ trailing lock ₹${x.tlr_lock} from ₹${x.tlr_arm} +₹${x.tlr_step} steps`].filter(Boolean);
+            x.tl_arm != null && `trailing lock ${x.tl_lock}% from ${x.tl_arm}% +${x.tl_step}% steps`, x.adv && `${x.adv.mode === 'cut' ? '🔒 cut & lock' : '🏦 bank & cap'} at +${x.adv.trig}%${x.adv.carry ? ' (carry)' : ''}`, x.tlr_arm != null && `₹ trailing lock ₹${x.tlr_lock} from ₹${x.tlr_arm} +₹${x.tlr_step} steps`].filter(Boolean);
     }
 
     // capital for legs that are not in a strategy preview (basket / held positions): Kite margin for them, fresh

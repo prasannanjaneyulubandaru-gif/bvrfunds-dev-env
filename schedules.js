@@ -57,7 +57,7 @@
             'rocket_pair', 'put_rocket', 'call_rocket', 'rocket_pair_itm', 'put_rocket_itm', 'call_rocket_itm'];
         if (SP.includes(S.key)) { try { ExitRules.set('sc', { at: '15:29:00', tp_pct: 1.5, kill_pct: 1.5 }); } catch (e) { /* */ } return; }   // spreads · ladders · rockets
         try { ExitRules.set('sc', (nm.includes('long straddle') || nm.includes('long strangle'))
-            ? { at: '12:29:00', buy_sl: 10 }              // long straddle
+            ? { at: '12:29:00', buy_sl: 10, adv: { mode: 'cut', trig: 6, be: 200, carry: false } }              // long straddle
             : { at: '15:29:00', range: 'breakeven', leg_sl: 10, tl_arm: 2, tl_lock: 1, tl_step: 0.5 }); } catch (e) { /* */ }
     }
     function scRevDefaults() { scRevDefaults0(); afKeep(); }
@@ -691,6 +691,7 @@
                 ${['pending', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scPause('${s.id}', ${!s.paused})">${s.paused ? '▶️ Resume' : '⏸️ Pause'}</button>` : ''}
                 ${s.status === 'open' && !(s.harvest || {}).on ? (s.wpaused ? `<button class="sc-x sc-ed" onclick="scResume('${s.id}')" title="Start checking the exit rules again — original or new">▶️ Resume watching</button>`
                     : `<button class="sc-x sc-ed" onclick="scWatch('${s.id}','pause')" title="Stop checking every exit rule for now; positions and settings stay">⏸️ Pause watching</button>`) : ''}
+                ${s.status === 'open' && !s.adv_done && !(s.harvest || {}).on && advOk(s) ? `<button class="sc-x sc-ed" onclick="scAdv('${s.id}','cut')" title="Cut the losing leg, sell against the winner — profit locked">🔒 Cut &amp; lock</button><button class="sc-x sc-ed" onclick="scAdv('${s.id}','bank')" title="Book the winning leg, sell against the loser — small capped loss">🏦 Bank &amp; cap</button>` : ''}
                 ${s.status === 'open' ? `<button class="sc-x sc-ed" onclick="scExitNow('${s.id}')" title="Exit every leg this schedule holds now (smart exit when it is on)">🚪 Exit now</button>` : ''}
                 ${['pending', 'open', 'repeat'].includes(s.status) ? `<button class="sc-x sc-ed" onclick="scEdit('${s.id}')">✏️ Edit</button><button class="sc-x" onclick="scCancel('${s.id}', '${s.status}')">${s.status === 'repeat' ? 'Stop' : s.status === 'open' ? '⏹ Stop watching' : 'Cancel'}</button>`
                   : !['firing', 'closing'].includes(s.status) ? `<button class="sc-x sc-del" title="Remove from the list" onclick="scDelete('${s.id}')">🗑 Delete</button>` : ''}</span>`}</div>
@@ -888,6 +889,29 @@
         if (action === 'pause' && !confirm('Pause watching? No exit rule (stops, trail, locks, time exit) is checked until you resume. Positions stay open.')) return;
         try { const d = await call('schedules/watch', 'POST', Object.assign({ id, action }, exit !== undefined ? { exit } : {}));
             if (!d.success) throw new Error(d.error); list(d.schedules); } catch (e) { alert(e.message); }
+    };
+    const advOk = s => { const fl = ((s.result || {}).filled || []).filter(l => !l.out); return fl.length === 2 && fl.every(l => l.side === 'BUY') && new Set(fl.map(l => l.type)).size === 2 && fl.every(l => ['CE', 'PE'].includes(l.type)); };
+    window.scAdv = async (id, mode) => {
+        const box = $('sced_' + id); if (!box) return; box.classList.remove('hidden');
+        const nm = mode === 'cut' ? '🔒 Cut & lock' : '🏦 Bank & cap', s = (S.items || []).find(x => x.id === id) || {};
+        box.innerHTML = `<b>${nm}</b> <span class="text-xs text-gray-500">working out the three strikes…</span>`;
+        try { const d = await call('schedules/advlock', 'POST', { id, mode, check: true }); if (!d.success) throw new Error(d.error);
+            const P0 = d.plan, rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(v).toLocaleString('en-IN')}</b>`;
+            box.innerHTML = `<div><b>${nm}</b> — ${mode === 'cut' ? 'exit' : 'book'} <b>${esc(P0.book)}</b> (${rs(P0.book_pnl)} now), then sell one of these against <b>${esc(P0.pair)}</b> (${P0.qty} qty):</div>
+                <table class="lb-t" style="margin-top:4px"><tr><th></th><th>Sell</th><th>LTP</th><th>Locked worst</th><th>Locked best</th></tr>${P0.cands.map((c, k) => { const top = c.worst === Math.max(...P0.cands.map(z => z.worst));
+                    return `<tr><td><input type="radio" name="adv_${id}" value="${esc(c.symbol)}" ${top ? 'checked' : ''}></td><td>${esc(c.symbol)}${top ? ' <small>best worst-case</small>' : ''}</td><td>${(+c.ltp).toFixed(2)}</td><td>${rs(c.worst)}</td><td>${rs(c.best)}</td></tr>`; }).join('')}</table>
+                <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="advc_${id}" ${((s.exit || {}).adv || {}).carry ? 'checked' : ''}> carry the spread overnight (else exits 15:29)</label>
+                <button class="sc-sim" type="button" onclick="scAdvGo('${id}','${mode}')">${s.paper ? '📝 Do it (paper)' : '⚡ Place it (LIVE)'}</button>
+                <button class="sc-x" type="button" onclick="$('sced_${id}').classList.add('hidden')">Cancel</button></div>
+                <div class="text-xs text-gray-500">Prices at expiry, from LTP now. If the sell can't fill or margin is short, the leg left exits once net P&L comes back to ₹${((s.exit || {}).adv || {}).be ?? 0}.</div><div id="advm_${id}" class="text-xs"></div>`;
+        } catch (e) { box.innerHTML = `<span class="text-red-400">${esc(e.message)}</span> <button class="sc-x" onclick="$('sced_${id}').classList.add('hidden')">Close</button>`; }
+    };
+    window.scAdvGo = async (id, mode) => {
+        const sym = (document.querySelector(`input[name="adv_${id}"]:checked`) || {}).value, s = (S.items || []).find(x => x.id === id) || {};
+        if (!s.paper && !confirm(`LIVE: ${mode === 'cut' ? 'exit the losing leg' : 'book the winning leg'}, then SELL ${sym}. Continue?`)) return;
+        $('advm_' + id).textContent = 'Placing…';
+        try { const d = await call('schedules/advlock', 'POST', { id, mode, symbol: sym, carry: $('advc_' + id).checked }); if (!d.success) throw new Error(d.error);
+            $('sced_' + id).classList.add('hidden'); list(d.schedules); alert(d.msg); } catch (e) { $('advm_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
     window.scResume = id => {
         const s = (S.items || []).find(x => x.id === id), box = $('sced_' + id); if (!s || !box) return;

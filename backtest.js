@@ -38,9 +38,10 @@
     const qty = l => (l.side === 'BUY' ? 1 : -1) * l.lots * l.lot_size;
     // ✂️ partial exits: B.exits[j] = [{ i, px, lots }] — each closes `lots` at `px` from minute i on
     const exOf = j => Array.isArray(B.exits[j]) ? B.exits[j] : [];
-    const remLots = (j, i) => B.legs[j].lots - exOf(j).filter(e => i >= e.i).reduce((a, e) => a + e.lots, 0);
+    const remLots = (j, i) => (B.legs[j].addAt != null && i < B.legs[j].addAt) ? 0 : B.legs[j].lots - exOf(j).filter(e => i >= e.i).reduce((a, e) => a + e.lots, 0);
     function legPnl(j, i) {
         const l = B.legs[j], e0 = B.entryPx[j], live = B.data.prices[j][i]; if (e0 == null) return null;
+        if (l.addAt != null && i < l.addAt) return 0;          // ➕ added later in the replay: nothing before that minute
         const per = (l.side === 'BUY' ? 1 : -1) * l.lot_size, done = exOf(j).filter(e => i >= e.i), rem = remLots(j, i);
         if (rem > 0 && live == null) return null;
         return per * (done.reduce((a, e) => a + e.lots * (e.px - e0), 0) + (rem > 0 ? rem * (live - e0) : 0));
@@ -188,7 +189,7 @@
             B.legs.map((l, j) => { const live = d.prices[j][i], rem = remLots(j, i), done = exOf(j).filter(e => i >= e.i);
                 const per = (l.side === 'BUY' ? 1 : -1) * l.lot_size, e0 = B.entryPx[j], lp = rem > 0 && live != null && e0 != null ? per * rem * (live - e0) : (rem > 0 ? null : 0);
                 const v = l.type === 'FUT' ? null : iv(l.type, S, l.strike, years(t, l), live);
-                return `<tr><td>${esc(l.symbol)}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${rem}×${l.lot_size}</td>
+                return `<tr><td>${esc(l.symbol)}${l.addAt != null ? ` <span class="sim-tag">➕ added @ ${d.times[l.addAt].slice(11)}</span>${j === B.legs.length - 1 ? ` <button class="sim-link" onclick="btUnadd()">Remove</button>` : ''}` : ''}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${rem}×${l.lot_size}</td>
                     <td>${f2(B.entryPx[j])}</td><td>${f2(live)}</td><td>${v ? (v * 100).toFixed(1) + '%' : '—'}</td>
                     <td>${lp != null ? rs(lp) : '—'}</td>
                     <td>${rem > 0 && live != null ? `<span style="white-space:nowrap"><input id="btXl${j}" type="number" min="1" max="${rem}" value="${rem}" style="width:52px" title="lots to exit"> lots @
@@ -197,6 +198,10 @@
                     + done.map(e => `<tr style="background:rgba(166,124,0,.06)"><td>${esc(l.symbol)}</td><td class="${l.side === 'BUY' ? 'text-green-400' : 'text-red-400'}">${l.side}</td><td>${e.lots}×${l.lot_size}</td>
                         <td>${f2(e0)}</td><td>${f2(e.px)}</td><td>—</td><td>${e0 != null ? rs(per * e.lots * (e.px - e0)) : '—'}</td>
                         <td><span class="sim-tag sim-tag-x">EXITED @ ${f2(e.px)} · ${d.times[e.i].slice(11)}</span> <button class="sim-link" onclick="btUnexit(${j},${exOf(j).indexOf(e)})">Undo</button></td></tr>`).join(''); }).join('')}</table>
+            <div class="sc-row mt-1" style="gap:6px;flex-wrap:wrap"><b>➕ Add a leg at this minute</b>
+                <select id="btAs"><option>BUY</option><option>SELL</option></select><select id="btAt"><option>CE</option><option>PE</option><option>FUT</option></select>
+                <label>strike ATM</label><input id="btAk" type="number" step="1" value="0" style="width:60px" title="strikes from the ATM at this minute (−2 … +2)"><label>lots</label><input id="btAl" type="number" min="1" value="1" style="width:56px">
+                <button class="sim-exit" style="color:var(--primary);border-color:var(--primary)" onclick="btAdd()">Add here</button><span id="btAm" class="text-xs"></span></div>
             <div class="lb-s mt-1">"Exit here" closes the lots you set at the price you set (default: all that's left, at this minute's price); stepping on keeps their P&L fixed. Undo removes one exit.</div></div>`;
         hoverLine();
     }
@@ -206,6 +211,25 @@
         const rem = remLots(j, B.i), n = Math.round(+($('btXl' + j) || {}).value || rem), px = +($('btXp' + j) || {}).value || B.data.prices[j][B.i];
         if (!(n >= 1 && n <= rem) || !(px > 0)) return alert(`Lots must be 1–${rem}, price above 0`);
         B.exits[j] = exOf(j).concat([{ i: B.i, px, lots: n }]); render(); };
+    window.btAdd = async () => {             // ➕ a new leg priced at the replay minute, its P&L counted from there on
+        const d = B.data, i = B.i, at = d.times[i], typ = $('btAt').value, k = Math.round(+$('btAk').value || 0), m = $('btAm');
+        const exp = (B.legs.find(l => l.type !== 'FUT') || B.legs[0]).expiry;
+        m.textContent = 'finding the contract…';
+        try {
+            const r = await call('lab/bt/resolve', { index: B.index, expiry: exp, at, legs: [[$('btAs').value, typ, typ === 'FUT' ? null : 0, Math.max(1, +$('btAl').value || 1), '']] });
+            if (!r.success) throw new Error(r.error);
+            let leg = r.legs[0];
+            for (let n = 0; n < Math.abs(k) && typ !== 'FUT'; n++) { const sh = await call('lab/bt/shift', { index: B.index, leg, dir: k > 0 ? 1 : -1, at }); if (!sh.success) throw new Error(sh.error); leg = sh.leg; }
+            const dd = await call('lab/bt/data', { index: B.index, at: B.entry.at, legs: [leg] });
+            if (!dd.success) throw new Error(dd.error);
+            const map = {}; dd.times.forEach((t, q) => { map[t] = dd.prices[0][q]; });
+            let last = null; const arr = d.times.map(t => { if (map[t] != null) last = map[t]; return last; });
+            if (arr[i] == null) throw new Error('no price for that contract at this minute');
+            leg.addAt = i; B.legs.push(leg); d.prices.push(arr); B.entryPx.push(arr[i]); B.exits[B.legs.length - 1] = [];
+            render();
+        } catch (e) { m.innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+    };
+    window.btUnadd = () => { const j = B.legs.length - 1; if (B.legs[j].addAt == null) return; B.legs.pop(); B.data.prices.pop(); B.entryPx.pop(); delete B.exits[j]; render(); };
     window.btUnexit = (j, k) => { const a = exOf(j).slice(); a.splice(k, 1); B.exits[j] = a; render(); };
 
     function greeks(i) {

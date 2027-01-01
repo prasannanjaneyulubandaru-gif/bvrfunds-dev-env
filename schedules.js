@@ -906,9 +906,9 @@
                 <button class="sc-sim" type="button" onclick="scAdvGo('${id}','${mode}')">${s.paper ? '📝 Do it (paper)' : '⚡ Place it (LIVE)'}</button>
                 <span class="text-gray-500">· or <b>later</b>, on its own when net P&amp;L reaches +</span><input id="advt_${id}" type="number" step="0.5" min="0.5" value="${((s.exit || {}).adv || ExitRules.advSaved() || {}).trig || 6}" style="width:64px"><span>%</span>
                 <button class="sc-x sc-ed" type="button" onclick="scAdvArm('${id}','${mode}')">⏳ Arm</button>
-                <button class="sc-x" type="button" onclick="$('sced_${id}').classList.add('hidden')">Cancel</button></div>
+                <button class="sc-x" type="button" onclick="document.getElementById('sced_${id}').classList.add('hidden')">Cancel</button></div>
                 <div class="text-xs text-gray-500">Prices at expiry, from LTP now. Arm = the best worst-case of the three is sold when the % is reached. If the sell can't fill or margin is short, the leg left exits once net P&L comes back to ₹${((s.exit || {}).adv || {}).be ?? 0}.</div><div id="advm_${id}" class="text-xs"></div>`;
-        } catch (e) { box.innerHTML = `<span class="text-red-400">${esc(e.message)}</span> <button class="sc-x" onclick="$('sced_${id}').classList.add('hidden')">Close</button>`; }
+        } catch (e) { box.innerHTML = `<span class="text-red-400">${esc(e.message)}</span> <button class="sc-x" onclick="document.getElementById('sced_${id}').classList.add('hidden')">Close</button>`; }
     };
     window.scAdvGo = async (id, mode) => {
         const sym = (document.querySelector(`input[name="adv_${id}"]:checked`) || {}).value, s = (S.items || []).find(x => x.id === id) || {};
@@ -931,7 +931,7 @@
         box.innerHTML = `<div class="sc-row"><b>▶️ Resume watching with</b>
             <button class="sc-sim" type="button" onclick="scResumeMode('${id}','orig')">Original rules</button>
             <button class="sc-sim" type="button" onclick="scResumeMode('${id}','new')">New rules</button>
-            <button class="sc-x" type="button" onclick="$('sced_${id}').classList.add('hidden')">Cancel</button></div><div id="rsb_${id}"></div>`;
+            <button class="sc-x" type="button" onclick="document.getElementById('sced_${id}').classList.add('hidden')">Cancel</button></div><div id="rsb_${id}"></div>`;
     };
     window.scResumeMode = (id, mode) => {
         const s = (S.items || []).find(x => x.id === id), b = $('rsb_' + id), p = 'rw' + id; if (!s || !b) return;

@@ -1346,6 +1346,8 @@
         .sim-add { margin-top: 12px; }
         .sim-add-h { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; margin-bottom: .5rem; }
         .sim-add-h select { background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; color: inherit; }
+        .sc-edbox.sc-modal:not(.hidden) { position: fixed; z-index: 1000; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(880px, 94vw); max-height: 86vh; overflow: auto;
+            background: var(--surface, #fff); border: 2px solid var(--primary); border-radius: 14px; padding: 18px 20px; box-shadow: 0 0 0 100vmax rgba(15,23,42,.45), 0 12px 40px rgba(0,0,0,.25); font-size: 14px; }
         .sim-add-wrap { max-height: 320px; overflow: auto; position: relative; }
         .sim-add-t { border-collapse: separate; border-spacing: 0; }
         .sim-add-t { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -2687,7 +2689,7 @@
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
     <script src="simulate.js?v=20270101b"></script>
-    <script src="schedules.js?v=20261231d"></script>
+    <script src="schedules.js?v=20270101a"></script>
     <script src="lab.js?v=20261225m"></script>
     <script src="pulse.js?v=20261225g"></script>
     <script src="backtest.js?v=20270101d"></script>

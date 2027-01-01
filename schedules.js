@@ -892,7 +892,7 @@
     };
     const advOk = s => { const fl = ((s.result || {}).filled || []).filter(l => !l.out); return fl.length === 2 && fl.every(l => l.side === 'BUY') && new Set(fl.map(l => l.type)).size === 2 && fl.every(l => ['CE', 'PE'].includes(l.type)); };
     window.scAdv = async (id, mode) => {
-        const box = $('sced_' + id); if (!box) return; box.classList.remove('hidden');
+        const box = $('sced_' + id); if (!box) return; box.classList.remove('hidden'); box.classList.add('sc-modal');
         const nm = mode === 'cut' ? '🔒 Cut & lock' : '🏦 Bank & cap', s = (S.items || []).find(x => x.id === id) || {};
         box.innerHTML = `<b>${nm}</b> <span class="text-xs text-gray-500">working out the three strikes…</span>`;
         try { const d = await call('schedules/advlock', 'POST', { id, mode, check: true }); if (!d.success) throw new Error(d.error);
@@ -927,7 +927,7 @@
     };
     window.scResume = id => {
         const s = (S.items || []).find(x => x.id === id), box = $('sced_' + id); if (!s || !box) return;
-        box.classList.remove('hidden');
+        box.classList.remove('hidden'); box.classList.add('sc-modal');
         box.innerHTML = `<div class="sc-row"><b>▶️ Resume watching with</b>
             <button class="sc-sim" type="button" onclick="scResumeMode('${id}','orig')">Original rules</button>
             <button class="sc-sim" type="button" onclick="scResumeMode('${id}','new')">New rules</button>
@@ -958,7 +958,7 @@
     };
     window.scResumeGo = id => scWatch(id, 'resume', (S.rsExit || {})[id]);
     function scEditInline(s) {
-        const box = $('sced_' + s.id); if (!box) return;
+        const box = $('sced_' + s.id); if (!box) return; box.classList.remove('sc-modal');
         if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
         const h = s.harvest && s.harvest.on ? s.harvest : null;
         if (!h) {                                  // ✏️ strategy run: change or add any exit rule while it runs

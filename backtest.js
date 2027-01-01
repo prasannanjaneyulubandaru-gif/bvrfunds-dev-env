@@ -148,11 +148,17 @@
     // 📐 at expiry from minute i: locked P&L of exited lots + intrinsic value of the lots still open
     function atExpiry(i) {
         const S0 = B.data.spot[i], lo = S0 * 0.92, hi = S0 * 1.08, N = 400;
+        // a future outlives the options: at the options' expiry it still trades above the index by the carry left
+        const ms = e => new Date(e + 'T15:30:00+05:30').getTime(), now = new Date(B.data.times[i] + ':00+05:30').getTime();
+        const optE = Math.min(...B.legs.filter(l => l.type !== 'FUT').map(l => ms(l.expiry)));
+        const basis = j => { const l = B.legs[j], f = B.data.prices[j][i]; if (l.type !== 'FUT' || f == null || !isFinite(optE)) return 0;
+            const fe = ms(l.expiry); return fe <= now ? 0 : (f - S0) * Math.max(0, Math.min(1, (fe - optE) / (fe - now))); };
+        const bs0 = B.legs.map((_, j) => basis(j));
         const f = S => B.legs.reduce((a, l, j) => {
             const e0 = B.entryPx[j]; if (e0 == null) return a;
             const per = (l.side === 'BUY' ? 1 : -1) * l.lot_size, rem = remLots(j, i);
             const locked = exOf(j).filter(e => i >= e.i).reduce((x, e) => x + e.lots * (e.px - e0), 0);
-            const v = l.type === 'FUT' ? S : l.type === 'CE' ? Math.max(0, S - l.strike) : Math.max(0, l.strike - S);
+            const v = l.type === 'FUT' ? S + bs0[j] : l.type === 'CE' ? Math.max(0, S - l.strike) : Math.max(0, l.strike - S);
             return a + per * (locked + rem * (v - e0));
         }, 0);
         const xs = Array.from({ length: N + 1 }, (_, k) => lo + (hi - lo) * k / N), ys = xs.map(f);

@@ -896,10 +896,10 @@
         const nm = mode === 'cut' ? '🔒 Cut & lock' : '🏦 Bank & cap', s = (S.items || []).find(x => x.id === id) || {};
         box.innerHTML = `<b>${nm}</b> <span class="text-xs text-gray-500">working out the three strikes…</span>`;
         try { const d = await call('schedules/advlock', 'POST', { id, mode, check: true }); if (!d.success) throw new Error(d.error);
-            const P0 = d.plan, rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(v).toLocaleString('en-IN')}</b>`;
+            const P0 = d.plan; (S.advPlan = S.advPlan || {})[id] = P0; const rs = v => `<b class="${v >= 0 ? 'text-green-400' : 'text-red-400'}">${v >= 0 ? '+' : '-'}₹${Math.abs(v).toLocaleString('en-IN')}</b>`;
             box.innerHTML = `<div><b>${nm}</b> — ${mode === 'cut' ? 'exit' : 'book'} <b>${esc(P0.book)}</b> (${rs(P0.book_pnl)} now), then sell one of these against <b>${esc(P0.pair)}</b> (${P0.qty} qty):</div>
-                <table class="lb-t" style="margin-top:4px"><tr><th></th><th>Sell</th><th>LTP</th><th>Locked worst</th><th>Locked best</th></tr>${P0.cands.map((c, k) => { const top = c.worst === Math.max(...P0.cands.map(z => z.worst));
-                    return `<tr><td><input type="radio" name="adv_${id}" value="${esc(c.symbol)}" ${top ? 'checked' : ''}></td><td>${esc(c.symbol)}${top ? ' <small>best worst-case</small>' : ''}</td><td>${(+c.ltp).toFixed(2)}</td><td>${rs(c.worst)}</td><td>${rs(c.best)}</td></tr>`; }).join('')}</table>
+                <table class="lb-t" style="margin-top:4px"><tr><th></th><th>Sell</th><th>LTP</th><th>Locked worst</th><th>Locked best</th><th></th></tr>${P0.cands.map((c, k) => { const top = c.worst === Math.max(...P0.cands.map(z => z.worst));
+                    return `<tr><td><input type="radio" name="adv_${id}" value="${esc(c.symbol)}" ${top ? 'checked' : ''}></td><td>${esc(c.symbol)}${top ? ' <small>best worst-case</small>' : ''}</td><td>${(+c.ltp).toFixed(2)}</td><td>${rs(c.worst)}</td><td>${rs(c.best)}</td><td><button class="sc-x sc-ed" type="button" title="Open this lock in Simulate: payoff, max profit / loss, breakevens" onclick="scAdvSim('${id}',${k})">📈 Simulate</button></td></tr>`; }).join('')}</table>
                 <div class="sc-row"><label>if the sell can't fill or margin is short, exit once net P&amp;L is back to ₹</label><input id="advb_${id}" type="number" step="50" value="${((s.exit || {}).adv || {}).be ?? (ExitRules.advSaved() || {}).be ?? 200}" style="width:90px">
                 <label class="sc-chk"><input type="checkbox" id="advc_${id}" ${(((s.exit || {}).adv || ExitRules.advSaved() || {}).carry) ? 'checked' : ''}> carry the spread overnight (else exits 15:29)</label></div>
                 <div class="sc-row"><b>Now</b> — pick a strike above, then
@@ -909,6 +909,17 @@
                 <button class="sc-x" type="button" onclick="document.getElementById('sced_${id}').classList.add('hidden')">Cancel</button></div>
                 <div class="text-xs text-gray-500">Prices at expiry, from LTP now. Arm = the best worst-case of the three is sold when the % is reached. If the sell can't fill or margin is short, the leg left exits once net P&L comes back to ₹${((s.exit || {}).adv || {}).be ?? 0}.</div><div id="advm_${id}" class="text-xs"></div>`;
         } catch (e) { box.innerHTML = `<span class="text-red-400">${esc(e.message)}</span> <button class="sc-x" onclick="document.getElementById('sced_${id}').classList.add('hidden')">Close</button>`; }
+    };
+    window.scAdvSim = (id, k) => {          // 📈 the position as it would be after this lock, in Simulate
+        const s = (S.items || []).find(x => x.id === id) || {}, P0 = (S.advPlan || {})[id]; if (!P0) return;
+        const c = P0.cands[k], fl = (s.result || {}).filled || [];
+        const rows = fl.map(l => { const sg = l.side === 'SELL' ? -1 : 1, r = { symbol: l.symbol, qty: sg * l.qty, entry: +l.avg };
+            if (l.out && l.exit != null) r.exitPx = +l.exit;
+            else if (l.symbol === P0.book) r.exitPx = +l.avg + P0.book_pnl / l.qty;      // booked now, at LTP
+            return r; });
+        rows.push({ symbol: c.symbol, qty: -P0.qty, entry: +c.ltp });
+        document.getElementById('sced_' + id).classList.add('hidden');
+        if (typeof window.simulateRows === 'function') window.simulateRows(rows);
     };
     window.scAdvGo = async (id, mode) => {
         const sym = (document.querySelector(`input[name="adv_${id}"]:checked`) || {}).value, s = (S.items || []).find(x => x.id === id) || {};

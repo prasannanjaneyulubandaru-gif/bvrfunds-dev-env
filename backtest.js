@@ -151,8 +151,12 @@
         // a future outlives the options: at the options' expiry it still trades above the index by the carry left
         const ms = e => new Date(e + 'T15:30:00+05:30').getTime(), now = new Date(B.data.times[i] + ':00+05:30').getTime();
         const optE = Math.min(...B.legs.filter(l => l.type !== 'FUT').map(l => ms(l.expiry)));
-        const basis = j => { const l = B.legs[j], f = B.data.prices[j][i]; if (l.type !== 'FUT' || f == null || !isFinite(optE)) return 0;
-            const fe = ms(l.expiry); return fe <= now ? 0 : (f - S0) * Math.max(0, Math.min(1, (fe - optE) / (fe - now))); };
+        const basis = j => { const l = B.legs[j]; if (l.type !== 'FUT' || !isFinite(optE)) return 0;
+            // fixed from the leg's entry minute so the max loss doesn't wobble with the futures premium each minute
+            const k = l.addAt != null ? l.addAt : B.data.prices[j].findIndex(v => v != null), f = B.data.prices[j][k], sp = B.data.spot[k];
+            if (k < 0 || f == null || sp == null) return 0;
+            const t0 = new Date(B.data.times[k] + ':00+05:30').getTime(), fe = ms(l.expiry);
+            return fe <= t0 ? 0 : (f - sp) * Math.max(0, Math.min(1, (fe - optE) / (fe - t0))); };
         const bs0 = B.legs.map((_, j) => basis(j));
         const f = S => B.legs.reduce((a, l, j) => {
             const e0 = B.entryPx[j]; if (e0 == null) return a;

@@ -29,8 +29,8 @@
             <div class="sc-row"><label class="sc-chk" title="per side: once the CE short is out (stop or target), its CE hedge exits; same for PE"><input type="checkbox" id="${p}ExLhOn"> 🧹 exit a side's hedge when its short is gone <span class="text-xs text-gray-500">(CE short out → CE hedge out · PE likewise · after a stop or a target)</span></label></div>
             </div>
             <div class="ex-sec"><div class="ex-sec-h">Long strategies <span>bought legs</span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBsOn"> Buy leg stop: exit a bought leg when its price falls to its fill −</label><input id="${p}ExBs" type="number" step="1" min="1" max="99" value="10" style="width:80px" disabled><span>%</span></div>
-            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBtOn"> 🎯 Bought leg target: exit a bought leg when it rises to its fill +</label><input id="${p}ExBt" type="number" step="5" min="1" max="1000" value="50" style="width:80px" disabled><span>%</span></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBsOn"> Buy leg stop: exit a bought leg when its price falls to its fill −</label><input id="${p}ExBs" type="number" step="1" min="1" max="99" value="10" style="width:80px" disabled><span>%</span><label class="sc-chk" title="once one bought leg is stopped, the other bought leg exits if it falls back to its own fill price"><input type="checkbox" id="${p}ExBbOn" disabled> ⚖️ other leg to breakeven</label></div>
+            <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBtOn"> 🎯 Bought leg target: exit a bought leg when it rises to its fill +</label><input id="${p}ExBt" type="number" step="5" min="1" max="1000" value="50" style="width:80px" disabled><span>%</span><label class="sc-chk" title="once one bought leg hits its target, the other bought leg exits if it falls back to its own fill price"><input type="checkbox" id="${p}ExBtbOn" disabled> ⚖️ other leg to breakeven</label></div>
             <div class="sc-row"><label class="sc-chk"><input type="checkbox" id="${p}ExBaOn"> ⏱️ Book the better bought leg (in profit or not) after</label><input id="${p}ExBa" type="number" step="5" min="1" max="375" value="10" style="width:80px" disabled><span>min from entry</span></div>
             </div>
             <div class="ex-sec"><div class="ex-sec-h">P&amp;L based <span>whole position</span></div>
@@ -61,7 +61,7 @@
             <div class="text-xs text-gray-500">P&amp;L = total of ${o.from === 'now' ? 'these positions from your averages' : 'the legs it filled'} · % = of capital, the margin <b>Required</b> for these legs (<span id="${p}ExCap">—</span>)</div>`;
     }
 
-    const NON_PNL = ['ExAtOn', 'ExAfOn', 'ExRngOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExLbOn'];
+    const NON_PNL = ['ExAtOn', 'ExAfOn', 'ExRngOn', 'ExLsOn', 'ExBsOn', 'ExStOn', 'ExTbOn', 'ExLhOn', 'ExBtOn', 'ExBaOn', 'ExLbOn', 'ExBbOn', 'ExBtbOn'];
     function advLock(p) {          // Advanced on: time / range / leg rules are switched off (the lock decides those); P&L based rules stay
         const on = $(p + 'ExAdOn') && $(p + 'ExAdOn').checked;
         NON_PNL.forEach(k => { const el = $(p + k); if (!el) return; if (on) el.checked = false; el.disabled = !!on; });
@@ -82,7 +82,7 @@
         const v = $(p + 'ExRng').value;
         $(p + 'ExPts').classList.toggle('hidden', !(on('ExRngOn') && v === 'points'));
         $(p + 'ExCustom').classList.toggle('hidden', !(on('ExRngOn') && v === 'custom'));
-        $(p + 'ExKl').disabled = !on('ExKlOn'); ['ExAdT', 'ExAdM', 'ExAdB', 'ExAdC'].forEach(k => { $(p + k).disabled = !on('ExAdOn'); }); $(p + 'ExAf').disabled = !on('ExAfOn'); $(p + 'ExTp').disabled = !on('ExTpOn');
+        $(p + 'ExKl').disabled = !on('ExKlOn'); if ($(p + 'ExBbOn') && !(($(p + 'ExAdOn') || {}).checked)) { $(p + 'ExBbOn').disabled = !on('ExBsOn'); $(p + 'ExBtbOn').disabled = !on('ExBtOn'); } ['ExAdT', 'ExAdM', 'ExAdB', 'ExAdC'].forEach(k => { $(p + k).disabled = !on('ExAdOn'); }); $(p + 'ExAf').disabled = !on('ExAfOn'); $(p + 'ExTp').disabled = !on('ExTpOn');
         if ($(p + 'ExLs')) $(p + 'ExLs').disabled = !on('ExLsOn'); if ($(p + 'ExBs')) $(p + 'ExBs').disabled = !on('ExBsOn'); if ($(p + 'ExSt')) $(p + 'ExSt').disabled = !on('ExStOn'); if ($(p + 'ExBt')) $(p + 'ExBt').disabled = !on('ExBtOn'); if ($(p + 'ExBa')) $(p + 'ExBa').disabled = !on('ExBaOn'); if ($(p + 'ExLbOn')) $(p + 'ExLbOn').disabled = !on('ExLsOn'); if ($(p + 'ExTbOn')) $(p + 'ExTbOn').disabled = !on('ExStOn');
         $(p + 'ExPHi').disabled = !on('ExPHiOn'); $(p + 'ExPLo').disabled = !on('ExPLoOn');
         $(p + 'ExLkA').disabled = $(p + 'ExLkF').disabled = !on('ExLkOn');
@@ -127,9 +127,9 @@
         if (on('ExTpOn')) { if (!(+v('ExTp') > 0)) throw new Error('P&L target: give a % above 0'); x.tp_pct = +v('ExTp'); }
         if (on('ExLsOn')) { const l = +v('ExLs'); if (!(l >= 5 && l <= 300)) throw new Error('Leg stop: give 5–300 %'); x.leg_sl = l; if (on('ExLbOn')) x.leg_be = true; }
         if (on('ExLhOn')) x.leg_hx = true;
-        if (on('ExBsOn')) { const b = +v('ExBs'); if (!(b >= 1 && b <= 99)) throw new Error('Buy leg stop: give 1–99 %'); x.buy_sl = b; }
+        if (on('ExBsOn')) { const b = +v('ExBs'); if (!(b >= 1 && b <= 99)) throw new Error('Buy leg stop: give 1–99 %'); x.buy_sl = b; if (on('ExBbOn')) x.buy_be = true; }
         if (on('ExStOn')) { const b = +v('ExSt'); if (!(b >= 1 && b <= 99)) throw new Error('Sold leg target: give 1–99 %'); x.sell_tp = b; if (on('ExTbOn')) x.tp_be = true; }
-        if (on('ExBtOn')) { const b = +v('ExBt'); if (!(b >= 1 && b <= 1000)) throw new Error('Bought leg target: give 1–1000 %'); x.buy_tp = b; }
+        if (on('ExBtOn')) { const b = +v('ExBt'); if (!(b >= 1 && b <= 1000)) throw new Error('Bought leg target: give 1–1000 %'); x.buy_tp = b; if (on('ExBtbOn')) x.btp_be = true; }
         if (on('ExBaOn')) { const b = +v('ExBa'); if (!(b >= 1 && b <= 375)) throw new Error('Book after: give 1–375 minutes'); x.book_after = b; }
         if (on('ExLkOn')) {
             if (v('ExLkA') === '' || v('ExLkF') === '') throw new Error('Fill in both profit-lock %');
@@ -179,6 +179,7 @@
         chk('ExLrOn', x.lock_arm != null); if (x.lock_arm != null) { $(p + 'ExLrA').value = x.lock_arm; $(p + 'ExLrF').value = x.lock_floor; }
         chk('ExLkOn', lp); if (lp) { $(p + 'ExLkA').value = lp[0]; $(p + 'ExLkF').value = lp[1]; }
         chk('ExStOn', x.sell_tp != null); if ($(p + 'ExTbOn')) chk('ExTbOn', x.tp_be); if (x.sell_tp != null) $(p + 'ExSt').value = x.sell_tp;
+        chk('ExBbOn', x.buy_be); chk('ExBtbOn', x.btp_be);
         chk('ExBtOn', x.buy_tp != null); if (x.buy_tp != null) $(p + 'ExBt').value = x.buy_tp;
         chk('ExBaOn', x.book_after != null); if (x.book_after != null) $(p + 'ExBa').value = x.book_after;
         chk('ExBsOn', x.buy_sl != null); if (x.buy_sl != null) $(p + 'ExBs').value = x.buy_sl;
@@ -200,7 +201,7 @@
             x.range && (x.range === 'breakeven' ? 'outside the breakevens' : x.range === 'points' ? `${und} −${r(x.down, '—')} / +${r(x.up, '—')} pts` : `outside ${r(x.low, '—')}–${r(x.high, '—')}`),
             x.kill_pct != null && `kill at P&L −${x.kill_pct}%`, x.tp_pct != null && `target at P&L +${x.tp_pct}%`,
             x.leg_sl != null && `leg stop +${x.leg_sl}%${x.leg_be ? ' → other to BE' : ''}`, x.leg_hx && 'hedges out when shorts are gone',
-            x.buy_sl != null && `buy leg stop −${x.buy_sl}%`, x.sell_tp != null && `sold leg target −${x.sell_tp}%${x.tp_be ? ' → other to BE' : ''}`, x.buy_tp != null && `bought leg target +${x.buy_tp}%`, x.book_after != null && `book better leg after ${x.book_after} min`,
+            x.buy_sl != null && `buy leg stop −${x.buy_sl}%${x.buy_be ? ' → other to BE' : ''}`, x.sell_tp != null && `sold leg target −${x.sell_tp}%${x.tp_be ? ' → other to BE' : ''}`, x.buy_tp != null && `bought leg target +${x.buy_tp}%${x.btp_be ? ' → other to BE' : ''}`, x.book_after != null && `book better leg after ${x.book_after} min`,
             x.pnl_hi != null && `P&L ≥ ₹${x.pnl_hi}`, x.pnl_lo != null && `P&L ≤ ₹${x.pnl_lo}`,
             x.lock_arm != null && `₹ lock: back to ₹${x.lock_floor} after ₹${x.lock_arm}`,
             x.lock_pct_arm != null && `lock back to ${x.lock_pct_floor}% after ${x.lock_pct_arm}%`,

@@ -767,10 +767,11 @@
             const X = s.exit || {}, near = [];
             if (live && !l.out && p != null && avg) {
                 const lv = (k, lvl) => near.push(`${k} ${lvl.toFixed(2)} · ${Math.abs(p - lvl).toFixed(2)} pts / ₹${Math.round(Math.abs(p - lvl) * l.qty).toLocaleString('en-IN')} away`);
-                if (l.side === 'SELL') { if (X.leg_sl != null) lv('✂️ stop', avg * (1 + X.leg_sl / 100)); if (X.sell_tp != null) lv('🎯 target', avg * (1 - X.sell_tp / 100)); }
+                if (l.sl_px != null || l.tp_px != null) { if (l.sl_px != null) lv('✏️ stop', +l.sl_px); if (l.tp_px != null) lv('🎯 target', +l.tp_px); }
+                else if (l.side === 'SELL') { if (X.leg_sl != null) lv('✂️ stop', avg * (1 + X.leg_sl / 100)); if (X.sell_tp != null) lv('🎯 target', avg * (1 - X.sell_tp / 100)); }
                 else { if (X.buy_sl != null) lv('🔻 stop', avg * (1 - X.buy_sl / 100)); if (X.buy_tp != null) lv('🎯 target', avg * (1 + X.buy_tp / 100)); }
             }
-            const btn = live && !l.out ? `<button class="sc-x sc-ed hv-book" onclick="scExitLeg('${s.id}', '${esc(l.symbol)}')">🚪 Exit</button>` : '';
+            const btn = live && !l.out ? `<button class="sc-x sc-ed hv-book" onclick="scRevise('${s.id}', '${esc(l.symbol)}')">✏️ Revise</button><button class="sc-x sc-ed hv-book" onclick="scExitLeg('${s.id}', '${esc(l.symbol)}')">🚪 Exit</button>` : '';
             return `<div class="hv-card ${l.side === 'SELL' ? 'hv-short' : 'hv-long'}${gone ? ' hv-done' : ''}${pnl == null ? '' : pnl >= 0 ? ' hv-up' : ' hv-dn'}">
                 <div class="hv-c1"><b>${sym}</b> <span class="hv-tag">${l.side === 'SELL' ? 'S' : 'B'} ${l.qty}</span>${l.out ? ' ' + st : ''}</div>
                 <div class="hv-c2">${avg.toFixed(2)} → <b>${p != null ? p.toFixed(2) : '—'}</b></div>
@@ -935,6 +936,26 @@
         if (!ex.cap) ex.cap = (s.result || {}).cap || null;
         try { const d = await call('schedules/edit', 'POST', { id, exit: ex }); if (!d.success) throw new Error(d.error);
             $('sced_' + id).classList.add('hidden'); list(d.schedules); } catch (e) { $('advm_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
+    };
+    // ✏️ revise one leg: stop to breakeven, or your own stop / target price (replaces the % rules for that leg)
+    window.scRevise = (id, sym) => {
+        const s = (S.items || []).find(x => x.id === id) || {}, l = ((s.result || {}).filled || []).find(x => x.symbol === sym) || {}, box = $('sced_' + id); if (!box) return;
+        const lp = LTP[sym], sell = l.side === 'SELL';
+        box.classList.remove('hidden'); box.classList.add('sc-modal');
+        box.innerHTML = `<div><b>✏️ Revise ${esc(sym)}</b> <span class="text-gray-500">${sell ? 'sold' : 'bought'} ${l.qty} @ ${(+l.avg).toFixed(2)} · LTP ${lp != null ? (+lp).toFixed(2) : '—'}</span></div>
+            <div class="sc-row" style="margin-top:10px"><button class="sc-sim" type="button" onclick="scReviseGo('${id}','${esc(sym)}','be')">⚖️ Stop to breakeven (${(+l.avg).toFixed(2)})</button></div>
+            <div class="sc-row"><label>Stop at ₹</label><input id="rvs_${id}" type="number" step="0.05" value="${l.sl_px ?? ''}" style="width:110px" placeholder="${sell ? 'above LTP' : 'below LTP'}">
+                <label>Target at ₹</label><input id="rvt_${id}" type="number" step="0.05" value="${l.tp_px ?? ''}" style="width:110px" placeholder="${sell ? 'below LTP' : 'above LTP'}">
+                <button class="sc-sim" type="button" onclick="scReviseGo('${id}','${esc(sym)}','px')">Set</button></div>
+            <div class="sc-row">${l.sl_px != null || l.tp_px != null ? `<button class="sc-x" type="button" onclick="scReviseGo('${id}','${esc(sym)}','clear')">↩ Back to the exit rules</button>` : ''}
+                <button class="sc-x" type="button" onclick="document.getElementById('sced_${id}').classList.add('hidden')">Cancel</button></div>
+            <div class="text-xs text-gray-500">Your price replaces this leg's % stop / target; the run's other rules (time, P&amp;L, locks) stay. A level already crossed exits at once.</div><div id="rvm_${id}" class="text-xs"></div>`;
+    };
+    window.scReviseGo = async (id, sym, how) => {
+        const body = { id, symbol: sym };
+        if (how === 'be') body.stop = 'be'; else if (how === 'clear') body.clear = true; else { body.stop = $('rvs_' + id).value; body.target = $('rvt_' + id).value; }
+        try { const d = await call('schedules/leg-revise', 'POST', body); if (!d.success) throw new Error(d.error);
+            document.getElementById('sced_' + id).classList.add('hidden'); list(d.schedules); } catch (e) { $('rvm_' + id).innerHTML = `<span class="text-red-400">${esc(e.message)}</span>`; }
     };
     window.scResume = id => {
         const s = (S.items || []).find(x => x.id === id), box = $('sced_' + id); if (!s || !box) return;

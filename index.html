@@ -980,6 +980,8 @@
         @container (max-width: 400px) { .oc-abs { display: none; } .oc-row { font-size: 13px; } }
         .oc-fchg { font-size: 12px; font-weight: 600; margin-left: 6px; }
         /* header index ticker + collapsible sidebar */
+        body.pin-hdr #profileSection { position: sticky; top: 0; z-index: 60; }
+        body.pin-hdr .flex-1:has(> #profileSection) { overflow: visible; }
         .idx-ticker { display: flex; gap: 22px; font-size: 13px; white-space: nowrap; overflow: hidden; }
         .idx-item { display: inline-flex; align-items: baseline; gap: 6px; }
         .idx-name { font-weight: 600; color: var(--text-primary); }
@@ -2820,6 +2822,7 @@
                 <button class="sp-big" onclick="openBrokerSwitch()"><span class="sp-ic">🔁</span><span><b>Switch broker</b><small>${sessionStorage.getItem('broker') === 'angel' ? 'On Angel One' : 'On Kite'} · shortcut ⌥ B</small></span><i>›</i></button>
                 <button class="sp-big" onclick="openOrderExec()"><span class="sp-ic">⚙️</span><span><b>Order execution</b><small>Smart entry · Smart exit</small></span><i>›</i></button>
                 <button class="sp-big" onclick="openPinsModal()"><span class="sp-ic">📌</span><span><b>Header pins</b><small>${(window.bvrPins ? window.bvrPins().length : 0)} shown in the top bar</small></span><i>›</i></button>
+                <button class="sp-big" onclick="togglePinHdr()"><span class="sp-ic">🧊</span><span><b>Freeze top bar</b><small>${document.body.classList.contains('pin-hdr') ? 'On — indices stay in view while you scroll' : 'Off — the top bar scrolls away'}</small></span><i>${document.body.classList.contains('pin-hdr') ? '✓' : ''}</i></button>
                 <button class="sp-big" onclick="openThemeModal()"><span class="sp-ic" style="background:${curT[2]}"></span><span><b>Theme</b><small>${curT[1]}</small></span><i>›</i></button>`;
             document.body.appendChild(pop);
             const r = anchor.getBoundingClientRect();
@@ -3230,5 +3233,16 @@
         }
     });
     </script>
+<script>
+    // 🧊 freeze the top bar (indices, Exit All, Cancel All) — optional, remembered in this browser
+    (function () {
+        try { if (localStorage.getItem('bvr_pin_hdr') === '1') document.body.classList.add('pin-hdr'); } catch (e) { /* */ }
+        window.togglePinHdr = () => {
+            const on = document.body.classList.toggle('pin-hdr');
+            try { localStorage.setItem('bvr_pin_hdr', on ? '1' : ''); } catch (e) { /* */ }
+            document.getElementById('setPop')?.remove();
+        };
+    })();
+</script>
 </body>
 </html>

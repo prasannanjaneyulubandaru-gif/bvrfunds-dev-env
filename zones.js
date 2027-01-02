@@ -29,7 +29,7 @@
     setInterval(poll, 20000); document.addEventListener('DOMContentLoaded', () => setTimeout(poll, 1200));
 
     // ── state ──
-    let IX = 'NIFTY', TFI = 0, CH = [], HOST = null, tool = 'none', draft = null, view = { n: 0, end: 0 }, hover = null, pend = null;
+    let IX = 'NIFTY', TFI = 0, CH = [], HOST = null, tool = 'fib', draft = null, view = { n: 0, end: 0 }, hover = null, pend = null;
     try { TFI = Math.max(0, TF.findIndex(t => t[0] === localStorage.getItem('bvr_zn_tf'))); } catch (e) { /* */ }
     const host = () => document.getElementById('znBox') || (HOST && document.body.contains(HOST) ? HOST : null);
     window.initZones = el => { HOST = el; build(); };
@@ -48,12 +48,12 @@
             <div class="zn-hd"><b>Zone watch</b>${['NIFTY', 'BANKNIFTY', 'SENSEX'].map(k => `<button class="zn-tab${k === IX ? ' on' : ''}" onclick="bvrZones('${k}')">${k}</button>`).join('')}
               ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</div>
             <div id="znTop"></div>
-            <div class="zn-bar">
-              <span class="zn-grp">${TF.map((t, i) => `<button class="zn-tf${i === TFI ? ' on' : ''}" onclick="bvrZnTf(${i})">${t[1]}</button>`).join('')}</span>
-              <span class="zn-grp">${[['none', '✋ Move'], ['hline', '━ Line'], ['chan', '⫽ Channel'], ['fib', '📐 Fibonacci']].map(t => `<button class="zn-tl${tool === t[0] ? ' on' : ''}" onclick="bvrZnTool('${t[0]}')">${t[1]}</button>`).join('')}</span>
-              <span class="zn-hint" id="znHint"></span><span class="zn-live" id="znLive"></span>
-            </div>
-            <canvas id="znCv"></canvas>
+            <div class="zn-wrap"><canvas id="znCv"></canvas>
+              <div class="zn-ov"><span class="zn-live" id="znLive"></span>
+                <select onchange="bvrZnTool(this.value)" title="Drawing tool">${[['fib', '📐 Fibonacci'], ['hline', '━ Line'], ['chan', '⫽ Channel'], ['none', '✋ Move']].map(t => `<option value="${t[0]}"${tool === t[0] ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>
+                <select onchange="bvrZnTf(+this.value)" title="Timeframe">${TF.map((t, i) => `<option value="${i}"${i === TFI ? ' selected' : ''}>${t[1]}</option>`).join('')}</select></div>
+              <div class="zn-zoom"><button onclick="bvrZnZoom(1.25)" title="Zoom out">−</button><button onclick="bvrZnZoom(0.8)" title="Zoom in">+</button><button onclick="bvrZnZoom(0)" title="Reset">⟲</button></div>
+              <div class="zn-hint" id="znHint"></div></div>
             <div class="zn-pick" id="znPick"></div>
             <div class="zn-sec">Watched on Telegram</div><div id="znList"></div>
         </div>`;
@@ -61,10 +61,11 @@
     }
     function hint() {
         const h = document.getElementById('znHint'); if (!h) return;
-        h.textContent = { none: 'drag to move · scroll to zoom', hline: 'click a price to place a line', chan: 'drag along one edge, then move to set the width and click', fib: 'drag across a swing — its highest high and lowest low' }[tool];
+        h.textContent = (tool === 'none' ? '' : 'drag the time axis to move · ') + { none: 'drag to move · scroll or +/− to zoom', hline: 'click a price to place a line', chan: 'drag along one edge, then move to set the width and click', fib: 'drag across a swing — its highest high and lowest low' }[tool];
     }
     window.bvrZnTf = i => { TFI = i; try { localStorage.setItem('bvr_zn_tf', TF[i][0]); } catch (e) { /* */ } build(); };
-    window.bvrZnTool = t => { tool = t; draft = null; pend = null; build(); };
+    window.bvrZnTool = t => { tool = t; draft = null; pend = null; hint(); const p = document.getElementById('znPick'); if (p) p.innerHTML = ''; draw(); };
+    window.bvrZnZoom = f => { if (!CH.length) return; if (!f) view = { n: Math.min(CH.length, 160), end: CH.length }; else { view.n = Math.max(20, Math.min(CH.length, Math.round(view.n * f))); view.end = Math.max(view.end, view.n); } draw(); };
 
     function paintTop() {
         const el = document.getElementById('znTop'); if (!el) return; const z = Z[IX];
@@ -139,12 +140,12 @@
         vis.forEach((c, k) => { const d = c.t.slice(0, 10); if (d !== lastD) { lastD = d; const xx = k * bw; g.strokeStyle = '#e2e8f0'; g.beginPath(); g.moveTo(xx, 0); g.lineTo(xx, ph); g.stroke(); g.fillStyle = '#94a3b8'; g.fillText(TF[TFI][0] === 'day' ? d.slice(5).split('-').reverse().join('/') : d.slice(8, 10) + '/' + d.slice(5, 7), xx + 3, Hc - 7); } });
         // candles
         vis.forEach((c, k) => {
-            const i = st + k, up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? '#16a34a' : '#dc2626';
+            const i = st + k, up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? '#2563eb' : '#dc2626';
             g.beginPath(); g.moveTo(x(i), y(c.h)); g.lineTo(x(i), y(c.l)); g.stroke();
             g.fillRect(x(i) - bw * .35, y(Math.max(c.o, c.c)), Math.max(1, bw * .7), Math.max(1, Math.abs(y(c.o) - y(c.c))));
         });
         // saved drawings
-        (F[IX] || []).forEach(s => fibDraw(g, s.lo, s.hi, s.label, '#2563eb'));
+        (F[IX] || []).forEach(s => fibDraw(g, s.lo, s.hi, s.label, '#0d9488'));
         (LN[IX] || []).forEach(l => l.type === 'hline' ? hDraw(g, l.px, l.label, '#7c3aed') : chDraw(g, l, '#0891b2'));
         // draft
         if (draft) {
@@ -182,9 +183,10 @@
     function bind(cv) {
         if (cv._on) return; cv._on = 1; let drag = null;
         const pos = e => { const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; return { px, py, i: Math.max(0, Math.min(CH.length - 1, G.st + Math.floor(px / G.bw))), v: G.yv(py), o: G.oi[Math.max(0, Math.min(CH.length - 1, G.st + Math.floor(px / G.bw)))] }; };
-        cv.onmousedown = e => {
-            const p = pos(e); if (pend) return;
-            if (tool === 'none') drag = { x: p.px, end: view.end };
+        cv.onpointerdown = e => {
+            const p = pos(e); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* */ }
+            if (tool === 'none' || p.py > G.ph || pend) { drag = { x: p.px, end: view.end, pan: 1 }; return; }
+            if (false) drag = 1;
             else if (tool === 'fib') { draft = { type: 'fib', a: p.i, b: p.i }; drag = 1; }
             else if (tool === 'hline') { draft = { type: 'hline', px: +p.v.toFixed(2) }; confirmBox(); }
             else if (tool === 'chan') {
@@ -193,21 +195,22 @@
             }
             draw();
         };
-        cv.onmousemove = e => {
+        cv.onpointermove = e => {
             const p = pos(e); hover = p;
-            if (drag && tool === 'none') { const sh = Math.round((drag.x - p.px) / G.bw); view.end = Math.max(Math.min(CH.length, drag.end + sh), Math.min(view.n, CH.length)); }
+            if (drag && drag.pan) { const sh = Math.round((drag.x - p.px) / G.bw); view.end = Math.max(Math.min(CH.length, drag.end + sh), Math.min(view.n, CH.length)); }
             else if (drag && tool === 'fib' && draft) draft.b = p.i;
             else if (drag && tool === 'chan' && draft && draft.stage === 1) { draft.o2 = p.o; draft.p2 = p.v; }
             else if (tool === 'chan' && draft && draft.stage === 2) { const x1 = G.xo(draft.o1), x2 = G.xo(draft.o2), base = draft.p1 + (draft.p2 - draft.p1) * (p.px - x1) / ((x2 - x1) || 1); draft.w = +(p.v - base).toFixed(2); }
             draw();
         };
-        cv.onmouseleave = () => { hover = null; draw(); };
-        window.addEventListener('mouseup', () => {
-            if (!drag) return; drag = null;
+        cv.onpointerleave = () => { hover = null; draw(); };
+        const up = () => {
+            if (!drag) return; const wasPan = drag.pan; drag = null; if (wasPan) return;
             if (tool === 'fib' && draft && draft.b != null) confirmBox();
             if (tool === 'chan' && draft && draft.stage === 1) { if (draft.o2 == null || draft.o2 === draft.o1) draft = null; else draft.stage = 2; }
             draw();
-        });
+        };
+        cv.onpointerup = up; cv.onpointercancel = up;
         cv.onwheel = e => { e.preventDefault(); view.n = Math.max(20, Math.min(CH.length, Math.round(view.n * (e.deltaY > 0 ? 1.15 : 0.87)))); view.end = Math.max(view.end, view.n); draw(); };
     }
 

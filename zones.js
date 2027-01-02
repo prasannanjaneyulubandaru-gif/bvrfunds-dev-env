@@ -193,7 +193,7 @@
         const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, Wc, Hc); g.font = '12px -apple-system, sans-serif';
         const n = capN(view.n), room = Math.floor(n * 0.8), end = Math.max(n, Math.min(view.end, CH.length + room)), st = end - n, vis = CH.slice(st, Math.min(end, CH.length));   // you can pull the last candle back to mid-screen
         const axisW = 70, bot = 24, pw = Wc - axisW, ph = Hc - bot;
-        let hi = Math.max(...vis.map(c => c.h)), lo = Math.min(...vis.map(c => c.l)); const padv = (hi - lo) * 0.06 || 1; hi += padv; lo -= padv;
+        let hi = Math.max(...vis.map(c => c.h)), lo = Math.min(...vis.map(c => c.l)); const padv = (hi - lo) * 0.06 || 1; hi += padv; lo -= padv; const yo = view.yoff || 0; hi += yo; lo += yo;   // vertical pan
         const y = v => (hi - v) / (hi - lo) * ph, yv = py => hi - py / ph * (hi - lo), bw = pw / n, x = i => (i - st) * bw + bw / 2;
         const oi = CH.map(c => ORD(c.t)), xo = o => {            // ordinal → x, extended past the ends
             let k = oi.findIndex(v => v >= o); if (k < 0) k = oi.length - 1;
@@ -280,7 +280,7 @@
                     const dh = Math.abs(G.y(f.hi) - p.py), dl = Math.abs(G.y(f.lo) - p.py); return dh < 7 ? { f, k: 'hi' } : dl < 7 ? { f, k: 'lo' } : null; }).find(Boolean);
                 if (hit) { drag = { adj: hit }; return; }
             }
-            if (tool === 'none' || p.py > G.ph || pend) { drag = { x: p.px, end: view.end, pan: 1 }; return; }
+            if (tool === 'none' || p.py > G.ph || pend) { drag = { x: p.px, y: p.py, end: view.end, yoff: view.yoff || 0, rng: G.yv(0) - G.yv(G.ph), pan: 1, vert: tool === 'none' && p.py <= G.ph }; return; }
             if (false) drag = 1;
             else if (tool === 'fib') { draft = { type: 'fib', a: p.i, b: p.i }; drag = 1; }
             else if (tool === 'hline') { draft = { type: 'hline', px: +p.v.toFixed(2) }; confirmBox(); }
@@ -294,6 +294,7 @@
             const p = pos(e); hover = p;
             if (drag && drag.adj) { drag.adj.f[drag.adj.k] = +p.v.toFixed(2); cv.style.cursor = 'ns-resize'; draw(); return; }
             cv.style.cursor = (F[IX] || []).some(f => Math.abs(G.y(f.hi) - p.py) < 7 || Math.abs(G.y(f.lo) - p.py) < 7) ? 'ns-resize' : tool === 'none' ? (drag ? 'grabbing' : 'default') : 'crosshair';
+            if (drag && drag.pan && drag.vert) view.yoff = drag.yoff + (p.py - drag.y) / G.ph * drag.rng;   // drag up/down moves the price range too
             if (drag && drag.pan) { const sh = Math.round((drag.x - p.px) / G.bw); view.end = Math.max(Math.min(CH.length + Math.floor(capN(view.n) * 0.8), drag.end + sh), Math.min(view.n, CH.length)); }
             else if (drag && tool === 'fib' && draft) draft.b = p.i;
             else if (drag && tool === 'chan' && draft && draft.stage === 1) { draft.o2 = p.o; draft.p2 = p.v; }
@@ -309,6 +310,7 @@
             draw();
         };
         cv.onpointerup = up; cv.onpointercancel = up;
+        cv.ondblclick = () => { if (view.yoff) { view.yoff = 0; draw(); } };   // double-click: back to auto price range
         cv.onwheel = e => { e.preventDefault(); if (Math.abs(e.deltaY) < 2) return; view.n = capN(view.n * (e.deltaY > 0 ? SENS : 1 / SENS)); view.end = Math.max(view.end, view.n); draw(); };
     }
 

@@ -160,7 +160,7 @@
         const cv = document.getElementById('znCv'); if (!cv || !CH.length) return;
         const dpr = 2, Wc = cv.clientWidth, Hc = cv.clientHeight; cv.width = Wc * dpr; cv.height = Hc * dpr;
         const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, Wc, Hc); g.font = '12px -apple-system, sans-serif';
-        const n = capN(view.n), end = Math.max(n, Math.min(view.end, CH.length)), st = end - n, vis = CH.slice(st, end);
+        const n = capN(view.n), room = Math.floor(n * 0.8), end = Math.max(n, Math.min(view.end, CH.length + room)), st = end - n, vis = CH.slice(st, Math.min(end, CH.length));   // you can pull the last candle back to mid-screen
         const axisW = 70, bot = 24, pw = Wc - axisW, ph = Hc - bot;
         let hi = Math.max(...vis.map(c => c.h)), lo = Math.min(...vis.map(c => c.l)); const padv = (hi - lo) * 0.06 || 1; hi += padv; lo -= padv;
         const y = v => (hi - v) / (hi - lo) * ph, yv = py => hi - py / ph * (hi - lo), bw = pw / n, x = i => (i - st) * bw + bw / 2;
@@ -201,11 +201,13 @@
         // last price + crosshair
         const lp = CH[CH.length - 1].c; g.fillStyle = '#ef4444'; g.fillRect(pw, y(lp) - 9, axisW, 18); g.fillStyle = '#fff'; g.fillText(lp.toFixed(2), pw + 6, y(lp) + 4);
         g.setLineDash([4, 4]); g.strokeStyle = '#ef4444'; g.beginPath(); g.moveTo(0, y(lp)); g.lineTo(pw, y(lp)); g.stroke(); g.setLineDash([]);
-        if (hover) {
+        if (hover && tool !== 'none') {
             g.strokeStyle = '#94a3b8'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(hover.px, 0); g.lineTo(hover.px, ph); g.moveTo(0, hover.py); g.lineTo(pw, hover.py); g.stroke(); g.setLineDash([]);
             g.fillStyle = '#334155'; g.fillRect(pw, hover.py - 9, axisW, 18); g.fillStyle = '#fff'; g.fillText(yv(hover.py).toFixed(2), pw + 6, hover.py + 4);
+        }
+        if (hover) {
             const c = CH[hover.i];
-            if (c && TIP) {
+            if (c && TIP && hover.px <= (Math.min(end, CH.length) - st) * bw) {
                 const tt = daily ? c.t.slice(8, 10) + '/' + c.t.slice(5, 7) + '/' + c.t.slice(0, 4) : c.t.slice(8, 10) + '/' + c.t.slice(5, 7) + ' ' + c.t.slice(11, 16);
                 const tw = g.measureText(tt).width + 12; g.fillStyle = '#334155'; g.fillRect(Math.min(pw - tw, Math.max(0, hover.px - tw / 2)), ph, tw, 20); g.fillStyle = '#fff'; g.fillText(tt, Math.min(pw - tw, Math.max(0, hover.px - tw / 2)) + 6, ph + 14);
                 const ch = c.c - c.o, lines = [tt, `O ${c.o.toFixed(2)}`, `H ${c.h.toFixed(2)}`, `L ${c.l.toFixed(2)}`, `C ${c.c.toFixed(2)}`, `${ch >= 0 ? '+' : ''}${ch.toFixed(2)} (${(ch / c.o * 100).toFixed(2)}%)`];
@@ -259,8 +261,8 @@
         cv.onpointermove = e => {
             const p = pos(e); hover = p;
             if (drag && drag.adj) { drag.adj.f[drag.adj.k] = +p.v.toFixed(2); cv.style.cursor = 'ns-resize'; draw(); return; }
-            cv.style.cursor = (F[IX] || []).some(f => Math.abs(G.y(f.hi) - p.py) < 7 || Math.abs(G.y(f.lo) - p.py) < 7) ? 'ns-resize' : 'crosshair';
-            if (drag && drag.pan) { const sh = Math.round((drag.x - p.px) / G.bw); view.end = Math.max(Math.min(CH.length, drag.end + sh), Math.min(view.n, CH.length)); }
+            cv.style.cursor = (F[IX] || []).some(f => Math.abs(G.y(f.hi) - p.py) < 7 || Math.abs(G.y(f.lo) - p.py) < 7) ? 'ns-resize' : tool === 'none' ? (drag ? 'grabbing' : 'default') : 'crosshair';
+            if (drag && drag.pan) { const sh = Math.round((drag.x - p.px) / G.bw); view.end = Math.max(Math.min(CH.length + Math.floor(capN(view.n) * 0.8), drag.end + sh), Math.min(view.n, CH.length)); }
             else if (drag && tool === 'fib' && draft) draft.b = p.i;
             else if (drag && tool === 'chan' && draft && draft.stage === 1) { draft.o2 = p.o; draft.p2 = p.v; }
             else if (tool === 'chan' && draft && draft.stage === 2) { const x1 = G.xo(draft.o1), x2 = G.xo(draft.o2), base = draft.p1 + (draft.p2 - draft.p1) * (p.px - x1) / ((x2 - x1) || 1); draft.w = +(p.v - base).toFixed(2); }

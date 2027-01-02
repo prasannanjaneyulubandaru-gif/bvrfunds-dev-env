@@ -142,20 +142,38 @@
         } catch (e) { /* */ }
         if (host()) loadT = setTimeout(load, 60000 - (Date.now() % 60000) + 3000);   // just after each minute closes
     }
+    // live: ticks pushed from the server's Kite stream (Server-Sent Events) — every change, ~0.1 s; falls back to
+    // polling the same memory every 0.5 s if the push isn't available (busy server, no feed yet)
+    let ES = null, esAt = 0, LIVE = {}, pend2 = false;
+    function apply(p) {
+        if (!host() || !CH.length || p == null) return;
+        const now = new Date(Date.now() + 5.5 * 36e5), day = now.toISOString().slice(0, 10), hm = now.toISOString().slice(11, 16);
+        if (hm < '09:15' || hm > '15:30') return;
+        const step = TF[TFI][2], m = mins(hm) - 555, bk = isDayUp() ? bucketOf(day) : `${day} ${String(Math.floor((555 + Math.floor(m / step) * step) / 60)).padStart(2, '0')}:${String((555 + Math.floor(m / step) * step) % 60).padStart(2, '0')}`;
+        const last = CH[CH.length - 1], atEnd = view.end >= CH.length;
+        if (last.t.slice(0, bk.length) === bk) { last.c = p; last.h = Math.max(last.h, p); last.l = Math.min(last.l, p); }
+        else if (last.t < bk) { CH.push({ t: bk, o: p, h: p, l: p, c: p }); if (atEnd) view.end = CH.length; }
+        const lv = document.getElementById('znLive'); if (lv) lv.textContent = `● live ${p.toFixed(2)}${Date.now() - esAt < 3000 ? ' ⚡' : ''}`;
+        if (!pend2) { pend2 = true; requestAnimationFrame(() => { pend2 = false; draw(); }); }
+    }
+    function openES() {
+        if (ES || !uid() || !window.EventSource) return;
+        ES = new EventSource(`${API}/api/zones/stream?uid=${encodeURIComponent(uid())}`);
+        ES.onmessage = e => { try { LIVE = JSON.parse(e.data); esAt = Date.now(); apply(LIVE[IX]); } catch (x) { /* */ } };
+        ES.onerror = () => { if (ES && ES.readyState === 2) { ES = null; setTimeout(openES, 5000); } };   // closed for good (busy / logged out): retry later
+    }
     function live() {
         clearInterval(liveT);
-        liveT = setInterval(() => {
-            if (!host() || !CH.length || document.hidden) return;
-            const q = window.IDX && IDX[IX]; if (!q || q.ltp == null) return;
-            const now = new Date(Date.now() + 5.5 * 36e5), day = now.toISOString().slice(0, 10), hm = now.toISOString().slice(11, 16);
-            if (hm < '09:15' || hm > '15:30') return;
-            const step = TF[TFI][2], m = mins(hm) - 555, bk = isDayUp() ? bucketOf(day) : `${day} ${String(Math.floor((555 + Math.floor(m / step) * step) / 60)).padStart(2, '0')}:${String((555 + Math.floor(m / step) * step) % 60).padStart(2, '0')}`;
-            const last = CH[CH.length - 1], p = +q.ltp, atEnd = view.end >= CH.length;
-            if (last.t.slice(0, bk.length) === bk) { last.c = p; last.h = Math.max(last.h, p); last.l = Math.min(last.l, p); }
-            else if (last.t < bk) { CH.push({ t: bk, o: p, h: p, l: p, c: p }); if (atEnd) view.end = CH.length; }
-            const lv = document.getElementById('znLive'); if (lv) lv.textContent = `● live ${p.toFixed(2)}`;
-            draw();
-        }, 2000);
+        liveT = setInterval(async () => {
+            const on = host() && !document.hidden;
+            if (!on) { if (ES) { ES.close(); ES = null; } return; }
+            openES();
+            if (Date.now() - esAt < 3000) return;                 // push is flowing
+            try {                                                 // fallback: the server's memory, every 0.5 s
+                const r = await fetch(`${API}/api/trading/index-ticker`, { headers: { 'X-User-ID': uid() } }), j = await r.json();
+                if (j.success && j.indices[IX]) apply(+j.indices[IX].ltp);
+            } catch (e) { /* */ }
+        }, 500);
     }
     live();
 

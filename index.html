@@ -993,6 +993,23 @@
         .sb-toggle { font-size: 18px; line-height: 1; padding: 2px 6px; border-radius: 6px; color: var(--text-secondary); background: transparent; border: none; cursor: pointer; }
         .sb-toggle:hover { background: var(--surface2); }
         body.sb-collapsed #sidebar { display: none !important; }
+
+        .zn-badge { margin-left: 6px; padding: 1px 7px; border-radius: 10px; font-size: 12px; cursor: pointer; white-space: nowrap; border: 1px solid var(--border); }
+        .zn-bull { background: #dcfce7; color: #166534; } .zn-bear { background: #fee2e2; color: #991b1b; } .zn-chop { background: #f1f5f9; color: #475569; }
+        .zn-modal { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 9999; display: flex; align-items: flex-start; justify-content: center; padding-top: 60px; overflow: auto; }
+        .zn-card { background: #fff; color: #0f172a; border-radius: 12px; padding: 18px 20px; width: min(980px, 95vw); box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+        .zn-hd { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; } .zn-hd b { margin-right: 8px; font-size: 16px; }
+        .zn-tab { padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; cursor: pointer; } .zn-tab.on { background: #1e3a8a; color: #fff; }
+        .zn-x { margin-left: auto; border: 0; background: none; font-size: 18px; cursor: pointer; }
+        .zn-now { margin: 6px 0 8px; } .zn-mute { color: #64748b; font-size: 12px; margin: 3px 0; }
+        .zn-strip { position: relative; height: 14px; background: #f8fafc; border-radius: 4px; overflow: hidden; } .zn-strip div { position: absolute; top: 0; bottom: 0; }
+        .zn-ax { display: flex; justify-content: space-between; font-size: 11px; color: #94a3b8; }
+        .zn-sec { margin: 14px 0 6px; font-weight: 600; }
+        .zn-fib { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+        .zn-fib button { border: 1px solid #fca5a5; color: #b91c1c; background: #fff; border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+        #znCv { width: 100%; height: 260px; border: 1px solid #e2e8f0; border-radius: 8px; cursor: crosshair; }
+        .zn-pick { margin-top: 8px; font-size: 13px; } .zn-pick input { width: 110px; padding: 3px 6px; margin-right: 8px; }
+        .zn-go { background: #1e3a8a; color: #fff; border: 0; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
         .hdr-idx { margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--border); gap: 26px; font-size: 14px; }
         @media (min-width: 769px) {
             #tp-spot-price { display: none !important; }      /* indices live in the header now */
@@ -2685,7 +2702,8 @@
     <script src="manage_positions.js?v=20261229a"></script>
     <script src="logout_handler.js?v=20261224b"></script>
     <script src="dashboard.js?v=20261231a"></script>
-    <script src="ticker.js?v=20261225m"></script>
+    <script src="ticker.js?v=20270102a"></script>
+    <script src="zones.js?v=20270102a"></script>
     <script src="lock.js?v=20261224b"></script>
     <script src="insights.js?v=20261224b"></script>
     <script src="simulate.js?v=20270101b"></script>

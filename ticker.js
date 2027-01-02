@@ -14,7 +14,7 @@
         if (!d || d.ltp == null) return '';
         const up = (d.change || 0) >= 0, cls = d.change == null ? '' : up ? 'idx-up' : 'idx-dn';
         const chg = d.change == null ? '' : `<span class="idx-chg ${cls}">${up ? '+' : ''}${f2(d.change)} (${up ? '+' : ''}${d.change_pct.toFixed(2)}%)</span>`;
-        return `<span class="idx-item"><span class="idx-name">${short ? name : (LABEL[name] || name)}</span> <span class="idx-ltp ${cls}">${f2(d.ltp)}</span> ${chg}</span>`;
+        return `<span class="idx-item"><span class="idx-name">${short ? name : (LABEL[name] || name)}</span> <span class="idx-ltp ${cls}">${f2(d.ltp)}</span> ${chg}${!short && window.bvrZoneBadge ? bvrZoneBadge(name) : ''}</span>`;
     }
     function paint() {
         const el = document.getElementById('idxTicker');

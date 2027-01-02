@@ -9,6 +9,9 @@
     const RAT = [0, 0.382, 0.5, 0.618, 1];
     const MAXN = [375, 250, 225, 250, 140, 20], MINN = 10;          // widest zoom-out per timeframe (1D: ~20 days, readable)
     let SENS = 1.12; try { SENS = +localStorage.getItem('bvr_zn_sens') || 1.12; } catch (e) { /* */ }
+    let TIP = true; try { TIP = localStorage.getItem('bvr_zn_tip') !== '0'; } catch (e) { /* */ }
+    const PAL = ['#dc2626', '#7c3aed', '#0d9488', '#ea580c', '#2563eb', '#db2777'];
+    const col = i => PAL[i % PAL.length];
     const capN = n => Math.max(MINN, Math.min(MAXN[TFI], CH.length, Math.round(n)));
     let Z = {}, F = {}, LN = {};
     const uid = () => sessionStorage.getItem('user_id');
@@ -54,6 +57,7 @@
             <div class="zn-wrap"><canvas id="znCv"></canvas>
               <div class="zn-ov"><span class="zn-live" id="znLive"></span>
                 <select onchange="bvrZnTool(this.value)" title="Drawing tool">${[['fib', '📐 Fibonacci'], ['hline', '━ Line'], ['chan', '⫽ Channel'], ['none', '✋ Move']].map(t => `<option value="${t[0]}"${tool === t[0] ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>
+ <label class="zn-tipt"><input type="checkbox" ${TIP ? 'checked' : ''} onchange="bvrZnTip(this.checked)"> Tooltip</label>
                 <select onchange="bvrZnSens(+this.value)" title="Zoom sensitivity">${[[1.05, '🔍 Fine'], [1.12, '🔍 Normal'], [1.25, '🔍 Fast']].map(o => `<option value="${o[0]}"${o[0] === SENS ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
                 <select onchange="bvrZnTf(+this.value)" title="Timeframe">${TF.map((t, i) => `<option value="${i}"${i === TFI ? ' selected' : ''}>${t[1]}</option>`).join('')}</select></div>
               <div class="zn-zoom"><button onclick="bvrZnZoom(1.25)" title="Zoom out">−</button><button onclick="bvrZnZoom(0.8)" title="Zoom in">+</button><button onclick="bvrZnZoom(0)" title="Reset">⟲</button></div>
@@ -69,6 +73,7 @@
     }
     window.bvrZnTf = i => { TFI = i; try { localStorage.setItem('bvr_zn_tf', TF[i][0]); } catch (e) { /* */ } build(); };
     window.bvrZnTool = t => { tool = t; draft = null; pend = null; hint(); const p = document.getElementById('znPick'); if (p) p.innerHTML = ''; draw(); };
+    window.bvrZnTip = v => { TIP = v; try { localStorage.setItem('bvr_zn_tip', v ? '1' : '0'); } catch (e) { /* */ } draw(); };
     window.bvrZnSens = v => { SENS = v; try { localStorage.setItem('bvr_zn_sens', v); } catch (e) { /* */ } };
     window.bvrZnZoom = f => { if (!CH.length) return; if (!f) view = { n: capN(MAXN[TFI]), end: CH.length }; else { view.n = capN(view.n * (f > 1 ? SENS * SENS : 1 / (SENS * SENS))); view.end = Math.max(view.end, view.n); } draw(); };
 
@@ -86,7 +91,7 @@
     }
     function list() {
         const el = document.getElementById('znList'); if (!el) return;
-        const fb = (F[IX] || []).map(s => `<div class="zn-fib"><span>📐 ${s.label ? `<b>${s.label}</b> · ` : ''}${s.lo} → ${s.hi}<br><span class="zn-mute">${[0.382, 0.5, 0.618].map(r => `${pct(r)} <b>${(s.lo + r * (s.hi - s.lo)).toFixed(2)}</b>`).join(' · ')}</span></span><button onclick="bvrZnDel('fib','${s.id}')">Remove</button></div>`);
+        const fb = (F[IX] || []).map((s, k) => `<div class="zn-fib"><span><i class="zn-sw" style="background:${col(k)}"></i>📐 ${s.label ? `<b>${s.label}</b> · ` : ''}${s.lo} → ${s.hi}<br><span class="zn-mute">${[0.382, 0.5, 0.618].map(r => `${pct(r)} <b>${(s.lo + r * (s.hi - s.lo)).toFixed(2)}</b>`).join(' · ')}</span></span><button onclick="bvrZnDel('fib','${s.id}')">Remove</button></div>`);
         const ln = (LN[IX] || []).map(l => `<div class="zn-fib"><span>${l.type === 'hline' ? `━ ${l.label ? `<b>${l.label}</b> · ` : ''}${l.px.toFixed(2)} <span class="zn-mute">— alert when a minute closes across it</span>` : `⫽ ${l.label ? `<b>${l.label}</b> · ` : ''}channel ${l.p1.toFixed(1)} → ${l.p2.toFixed(1)}, width ${Math.abs(l.w).toFixed(1)} <span class="zn-mute">— alert on a close outside it</span>`}</span><button onclick="bvrZnDel('line','${l.id}')">Remove</button></div>`);
         el.innerHTML = fb.concat(ln).join('') || '<div class="zn-mute">Nothing yet — pick a tool above and draw on the chart.</div>';
     }
@@ -157,11 +162,11 @@
             g.fillRect(x(i) - bw * .35, y(Math.max(c.o, c.c)), Math.max(1, bw * .7), Math.max(1, Math.abs(y(c.o) - y(c.c))));
         });
         // saved drawings
-        (F[IX] || []).forEach(s => fibDraw(g, s.lo, s.hi, s.label, '#0d9488'));
+        (F[IX] || []).forEach((s, k) => fibDraw(g, s.lo, s.hi, col(k), s.from ? G.xo(ORD(s.from)) : 0));
         (LN[IX] || []).forEach(l => l.type === 'hline' ? hDraw(g, l.px, l.label, '#7c3aed') : chDraw(g, l, '#0891b2'));
         // draft
         if (draft) {
-            if (draft.type === 'fib' && draft.b != null) { const s = hl(draft.a, draft.b); g.fillStyle = 'rgba(59,130,246,.10)'; g.fillRect(x(Math.min(draft.a, draft.b)) - bw / 2, 0, (Math.abs(draft.b - draft.a) + 1) * bw, ph); fibDraw(g, s.lo, s.hi, 'new', '#f59e0b'); }
+            if (draft.type === 'fib' && draft.b != null) { const s = hl(draft.a, draft.b); g.fillStyle = 'rgba(59,130,246,.10)'; g.fillRect(x(Math.min(draft.a, draft.b)) - bw / 2, 0, (Math.abs(draft.b - draft.a) + 1) * bw, ph); fibDraw(g, s.lo, s.hi, '#f59e0b', x(Math.min(draft.a, draft.b)) - bw / 2); }
             if (draft.type === 'hline') hDraw(g, draft.px, 'new', '#f59e0b');
             if (draft.type === 'chan' && draft.o2 != null) chDraw(g, draft, '#f59e0b');
         }
@@ -172,7 +177,7 @@
             g.strokeStyle = '#94a3b8'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(hover.px, 0); g.lineTo(hover.px, ph); g.moveTo(0, hover.py); g.lineTo(pw, hover.py); g.stroke(); g.setLineDash([]);
             g.fillStyle = '#334155'; g.fillRect(pw, hover.py - 9, axisW, 18); g.fillStyle = '#fff'; g.fillText(yv(hover.py).toFixed(2), pw + 6, hover.py + 4);
             const c = CH[hover.i];
-            if (c) {
+            if (c && TIP) {
                 const tt = daily ? c.t.slice(8, 10) + '/' + c.t.slice(5, 7) + '/' + c.t.slice(0, 4) : c.t.slice(8, 10) + '/' + c.t.slice(5, 7) + ' ' + c.t.slice(11, 16);
                 const tw = g.measureText(tt).width + 12; g.fillStyle = '#334155'; g.fillRect(Math.min(pw - tw, Math.max(0, hover.px - tw / 2)), ph, tw, 20); g.fillStyle = '#fff'; g.fillText(tt, Math.min(pw - tw, Math.max(0, hover.px - tw / 2)) + 6, ph + 14);
                 const ch = c.c - c.o, lines = [tt, `O ${c.o.toFixed(2)}`, `H ${c.h.toFixed(2)}`, `L ${c.l.toFixed(2)}`, `C ${c.c.toFixed(2)}`, `${ch >= 0 ? '+' : ''}${ch.toFixed(2)} (${(ch / c.o * 100).toFixed(2)}%)`];
@@ -185,9 +190,11 @@
     }
     function niceStep(r) { const p = Math.pow(10, Math.floor(Math.log10(r))); return [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= r) || p * 10; }
     function label(g, txt, yy, col) { g.fillStyle = col; g.textAlign = 'right'; g.fillText(txt, G.pw - 4, yy - 3); g.textAlign = 'left'; }
-    function fibDraw(g, lo, hi, lb, col) {
-        RAT.forEach(r => { const v = lo + r * (hi - lo), yy = G.y(v); g.strokeStyle = col; g.setLineDash(r % 1 ? [6, 4] : []); g.globalAlpha = r % 1 ? .9 : .6; g.beginPath(); g.moveTo(0, yy); g.lineTo(G.pw, yy); g.stroke(); g.globalAlpha = 1; label(g, `${lb ? lb + ' · ' : ''}${pct(r)} ${v.toFixed(1)}`, yy, col); });
-        g.setLineDash([]);
+    function fibDraw(g, lo, hi, c, x0) {
+        x0 = Math.max(0, Math.min(G.pw, x0 || 0));
+        g.fillStyle = c + '10'; g.fillRect(x0, G.y(hi), G.pw - x0, G.y(lo) - G.y(hi));
+        g.strokeStyle = c; g.beginPath(); g.moveTo(x0, G.y(hi)); g.lineTo(x0, G.y(lo)); g.stroke();
+        RAT.forEach(r => { const yy = G.y(lo + r * (hi - lo)); g.beginPath(); g.moveTo(x0, yy); g.lineTo(G.pw, yy); g.stroke(); g.fillStyle = c; g.textAlign = 'right'; g.fillText(pct(r), G.pw - 4, yy - 3); g.textAlign = 'left'; });
     }
     function hDraw(g, px, lb, col) { const yy = G.y(px); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(G.pw, yy); g.stroke(); g.lineWidth = 1; label(g, `${lb ? lb + ' · ' : ''}${px.toFixed(2)}`, yy, col); }
     function chDraw(g, l, col) {
@@ -252,7 +259,7 @@
     window.bvrZnSave = async rep => {
         const d = pend; if (!d) return; const lb = (document.getElementById('znLb') || {}).value || '';
         let j;
-        if (d.type === 'fib') j = await get('/fib', { method: 'POST', body: JSON.stringify({ index: IX, hi: +document.getElementById('znHi').value, lo: +document.getElementById('znLo').value, label: lb, replace: rep }) });
+        if (d.type === 'fib') j = await get('/fib', { method: 'POST', body: JSON.stringify({ index: IX, hi: +document.getElementById('znHi').value, lo: +document.getElementById('znLo').value, label: lb, replace: rep, from: d.a }) });
         else if (d.type === 'hline') j = await get('/line', { method: 'POST', body: JSON.stringify({ index: IX, replace: rep, item: { type: 'hline', px: +document.getElementById('znPx').value, label: lb } }) });
         else j = await get('/line', { method: 'POST', body: JSON.stringify({ index: IX, replace: rep, item: { type: 'chan', o1: d.o1, p1: d.p1, o2: d.o2, p2: d.p2, w: d.w, label: lb } }) });
         if (j && j.success) { take(j); bvrZnCancel(); list(); }

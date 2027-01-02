@@ -1,101 +1,237 @@
-// Zone badges in the top bar + panel: today's zone strip, Fibonacci levels, and a 2-week chart to set a swing.
-// Read-only: no orders. Backend: /api/zones (zone_watch.py).
+// Zone watch — top-bar badges + Option Lab "📐 Zones" tab: live index chart (Kite candles + the header feed),
+// timeframes, and three drawing tools (horizontal line, channel, Fibonacci) that the backend watches and
+// reports on Telegram. Read-only: no orders. Backend: /api/zones (zone_watch.py). Built here on a plain canvas.
 (function () {
     const API = ['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:5050' : (location.hostname.startsWith('v2.') ? location.origin : 'https://bvrfunds.top');
     const E = { bull: '🟢', bear: '🔴', chop: '⚪' }, W = { bull: 'Bullish', bear: 'Bearish', chop: 'Chop' };
     const C = { bull: '#16a34a', bear: '#dc2626', chop: '#cbd5e1' };
-    let Z = {}, F = {};
+    const TF = [['minute', '1m', 1, 5], ['3minute', '3m', 3, 15], ['5minute', '5m', 5, 25], ['15minute', '15m', 15, 45], ['60minute', '1h', 60, 150], ['day', '1D', 375, 700]];
+    const RAT = [0, 0.382, 0.5, 0.618, 1];
+    let Z = {}, F = {}, LN = {};
     const uid = () => sessionStorage.getItem('user_id');
     const get = (p, o) => fetch(API + '/api/zones' + p, Object.assign({ headers: { 'X-User-ID': uid(), 'Content-Type': 'application/json' } }, o || {})).then(r => r.json());
     const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const pct = r => (r * 100).toFixed(1).replace('.0', '') + '%';
+    // trading-minute position (weekdays × 375 + minutes since 09:15) — same formula as the backend
+    const ORD = s => { const d = new Date(s.slice(0, 10) + 'T00:00:00Z'), days = Math.round((d - Date.UTC(2020, 0, 6)) / 864e5);
+        const wk = Math.floor(days / 7) * 5 + Math.min(days % 7, 5); const hm = s.length > 10 ? mins(s.slice(11, 16)) : 555; return wk * 375 + hm - 555; };
+
     window.bvrZoneBadge = ix => {
         const z = Z[ix]; if (!z) return '';
         const held = Math.max(0, mins(z.at) - mins(z.since) + 1);
         return ` <span class="zn-badge zn-${z.zone}" onclick="event.stopPropagation();bvrZones('${ix}')" title="Zone watch — click for details">${E[z.zone]} ${W[z.zone]} · ${held}m</span>`;
     };
+    const take = j => { Z = j.zones || Z; F = j.fibs || F; LN = j.lines || LN; };
     async function poll() {
         if (!uid() || document.hidden) return;
-        try { const j = await get(''); if (j.success) { Z = j.zones; F = j.fibs; window.paintIndexTicker && paintIndexTicker(); if (host()) paint(); } } catch (e) { /* keep last */ }
+        try { const j = await get(''); if (j.success) { take(j); window.paintIndexTicker && paintIndexTicker(); if (host()) { paintTop(); list(); } } } catch (e) { /* keep last */ }
     }
     setInterval(poll, 20000); document.addEventListener('DOMContentLoaded', () => setTimeout(poll, 1200));
 
-    let IX = 'NIFTY', CH = null, sel = null, HOST = null;
+    // ── state ──
+    let IX = 'NIFTY', TFI = 0, CH = [], HOST = null, tool = 'none', draft = null, view = { n: 0, end: 0 }, hover = null, pend = null;
+    try { TFI = Math.max(0, TF.findIndex(t => t[0] === localStorage.getItem('bvr_zn_tf'))); } catch (e) { /* */ }
     const host = () => document.getElementById('znBox') || (HOST && document.body.contains(HOST) ? HOST : null);
-    window.initZones = el => { HOST = el; IX = IX || 'NIFTY'; CH = null; sel = null; paint(); loadChart(); };
+    window.initZones = el => { HOST = el; build(); };
     window.bvrZones = ix => {
-        IX = ix; CH = null; sel = null;
-        if (HOST && document.body.contains(HOST) && HOST.offsetParent) { paint(); loadChart(); return; }
-        let m = document.getElementById('znBox');
-        if (!m) { m = document.createElement('div'); m.id = 'znBox'; m.className = 'zn-modal'; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m); }
-        paint(); loadChart();
+        IX = ix;
+        if (!(HOST && document.body.contains(HOST) && HOST.offsetParent)) {
+            let m = document.getElementById('znBox');
+            if (!m) { m = document.createElement('div'); m.id = 'znBox'; m.className = 'zn-modal'; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m); }
+        }
+        build();
     };
-    function strip(z) {
-        if (!z || !z.strip.length) return '<div class="zn-mute">No candles yet today.</div>';
+
+    function build() {
+        const m = host(); if (!m) return; const modal = m.id === 'znBox';
+        m.innerHTML = `<div class="zn-card${modal ? '' : ' zn-inline'}">
+            <div class="zn-hd"><b>Zone watch</b>${['NIFTY', 'BANKNIFTY', 'SENSEX'].map(k => `<button class="zn-tab${k === IX ? ' on' : ''}" onclick="bvrZones('${k}')">${k}</button>`).join('')}
+              ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</div>
+            <div id="znTop"></div>
+            <div class="zn-bar">
+              <span class="zn-grp">${TF.map((t, i) => `<button class="zn-tf${i === TFI ? ' on' : ''}" onclick="bvrZnTf(${i})">${t[1]}</button>`).join('')}</span>
+              <span class="zn-grp">${[['none', '✋ Move'], ['hline', '━ Line'], ['chan', '⫽ Channel'], ['fib', '📐 Fibonacci']].map(t => `<button class="zn-tl${tool === t[0] ? ' on' : ''}" onclick="bvrZnTool('${t[0]}')">${t[1]}</button>`).join('')}</span>
+              <span class="zn-hint" id="znHint"></span><span class="zn-live" id="znLive"></span>
+            </div>
+            <canvas id="znCv"></canvas>
+            <div class="zn-pick" id="znPick"></div>
+            <div class="zn-sec">Watched on Telegram</div><div id="znList"></div>
+        </div>`;
+        paintTop(); list(); hint(); load();
+    }
+    function hint() {
+        const h = document.getElementById('znHint'); if (!h) return;
+        h.textContent = { none: 'drag to move · scroll to zoom', hline: 'click a price to place a line', chan: 'drag along one edge, then move to set the width and click', fib: 'drag across a swing — its highest high and lowest low' }[tool];
+    }
+    window.bvrZnTf = i => { TFI = i; try { localStorage.setItem('bvr_zn_tf', TF[i][0]); } catch (e) { /* */ } build(); };
+    window.bvrZnTool = t => { tool = t; draft = null; pend = null; build(); };
+
+    function paintTop() {
+        const el = document.getElementById('znTop'); if (!el) return; const z = Z[IX];
+        if (!z || !z.strip.length) { el.innerHTML = '<div class="zn-mute">Zones start at 09:16 on a trading day.</div>'; return; }
         const a = mins('09:15'), b = mins('15:30'), s = z.strip.concat([[z.at, null]]);
         let h = '';
         for (let i = 0; i < z.strip.length; i++) {
             const x = (mins(s[i][0]) - a) / (b - a) * 100, w = (mins(s[i + 1][0]) - mins(s[i][0]) + (i === z.strip.length - 1 ? 1 : 0)) / (b - a) * 100;
             h += `<div title="${s[i][0]} ${W[s[i][1]]}" style="left:${x}%;width:${w}%;background:${C[s[i][1]]}"></div>`;
         }
-        return `<div class="zn-strip">${h}</div><div class="zn-ax"><span>09:15</span><span>12:00</span><span>15:30</span></div>
-            <div class="zn-mute">${z.strip.map(x => `${x[0]} ${E[x[1]]}`).join(' · ')}</div>`;
+        el.innerHTML = `<div class="zn-now">${E[z.zone]} <b>${W[z.zone]}</b> since ${z.since} · ${z.price.toFixed(2)} at ${z.at}</div>
+            <div class="zn-strip">${h}</div><div class="zn-ax"><span>09:15</span><span>12:00</span><span>15:30</span></div>`;
     }
-    function paint() {
-        const m = host(); if (!m) return; const modal = m.id === 'znBox';
-        const z = Z[IX], fibs = F[IX] || [];
-        m.innerHTML = `<div class="zn-card${modal ? '' : ' zn-inline'}">
-            <div class="zn-hd"><b>Zone watch</b>${['NIFTY', 'BANKNIFTY', 'SENSEX'].map(k => `<button class="zn-tab${k === IX ? ' on' : ''}" onclick="bvrZones('${k}')">${k}</button>`).join('')}
-              ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</div>
-            ${z ? `<div class="zn-now">${E[z.zone]} <b>${W[z.zone]}</b> since ${z.since} · ${z.price.toFixed(2)} at ${z.at}</div>` : ''}
-            ${strip(z)}
-            <div class="zn-sec">📐 Fibonacci swings <span class="zn-mute">— alerts on Telegram when a 38.2 / 50 / 61.8% level is respected or broken (once a level a day)</span></div>
-            ${fibs.length ? fibs.map(s => {
-                const lv = [0.382, 0.5, 0.618].map(r => `${(r * 100).toFixed(1).replace('.0', '')}% <b>${(s.lo + r * (s.hi - s.lo)).toFixed(2)}</b>`).join(' · ');
-                return `<div class="zn-fib"><span>${s.label ? `<b>${s.label}</b> ` : ''}${s.lo} → ${s.hi}<br><span class="zn-mute">${lv}</span></span><button onclick="bvrZnDel('${s.id}')">Remove</button></div>`;
-            }).join('') : '<div class="zn-mute">None yet — drag across the chart below to pick a swing.</div>'}
-            <div class="zn-sec">Last 2 weeks · 15 min <span class="zn-mute">— drag across the candles; the swing is their highest high and lowest low</span></div>
-            <canvas id="znCv" height="260"></canvas>
-            <div class="zn-pick" id="znPick"></div>
-        </div>`;
-        draw();
+    function list() {
+        const el = document.getElementById('znList'); if (!el) return;
+        const fb = (F[IX] || []).map(s => `<div class="zn-fib"><span>📐 ${s.label ? `<b>${s.label}</b> · ` : ''}${s.lo} → ${s.hi}<br><span class="zn-mute">${[0.382, 0.5, 0.618].map(r => `${pct(r)} <b>${(s.lo + r * (s.hi - s.lo)).toFixed(2)}</b>`).join(' · ')}</span></span><button onclick="bvrZnDel('fib','${s.id}')">Remove</button></div>`);
+        const ln = (LN[IX] || []).map(l => `<div class="zn-fib"><span>${l.type === 'hline' ? `━ ${l.label ? `<b>${l.label}</b> · ` : ''}${l.px.toFixed(2)} <span class="zn-mute">— alert when a minute closes across it</span>` : `⫽ ${l.label ? `<b>${l.label}</b> · ` : ''}channel ${l.p1.toFixed(1)} → ${l.p2.toFixed(1)}, width ${Math.abs(l.w).toFixed(1)} <span class="zn-mute">— alert on a close outside it</span>`}</span><button onclick="bvrZnDel('line','${l.id}')">Remove</button></div>`);
+        el.innerHTML = fb.concat(ln).join('') || '<div class="zn-mute">Nothing yet — pick a tool above and draw on the chart.</div>';
     }
-    async function loadChart() {
-        try { const j = await get('/chart?index=' + IX + '&days=16'); if (j.success) { CH = j.candles; draw(); } else { const p = document.getElementById('znPick'); if (p) p.textContent = j.error || 'Chart not available'; } } catch (e) { /* */ }
+    window.bvrZnDel = async (k, id) => { const j = await get('/' + k, { method: 'POST', body: JSON.stringify({ index: IX, delete: id }) }); if (j.success) { take(j); list(); draw(); } };
+
+    // ── data: Kite candles every minute, the header feed (2 s) for the forming candle ──
+    let loadT = null, liveT = null;
+    async function load() {
+        clearTimeout(loadT); const ix = IX, tf = TFI;
+        try {
+            const j = await get(`/chart?index=${ix}&interval=${TF[tf][0]}&days=${[4, 10, 15, 30, 90, 900][tf]}`);
+            if (ix !== IX || tf !== TFI) return;
+            if (j.success) { const keep = CH.length && view.end < CH.length; CH = j.candles.map(c => ({ t: c[0], o: c[1], h: c[2], l: c[3], c: c[4] })); if (!keep || !view.n) view = { n: Math.min(CH.length, 160), end: CH.length }; else view.end = Math.min(view.end, CH.length); draw(); }
+            else { const p = document.getElementById('znPick'); if (p) p.textContent = j.error || 'Chart not available'; }
+        } catch (e) { /* */ }
+        if (host()) loadT = setTimeout(load, 60000 - (Date.now() % 60000) + 3000);   // just after each minute closes
     }
+    function live() {
+        clearInterval(liveT);
+        liveT = setInterval(() => {
+            if (!host() || !CH.length || document.hidden) return;
+            const q = window.IDX && IDX[IX]; if (!q || q.ltp == null) return;
+            const now = new Date(Date.now() + 5.5 * 36e5), day = now.toISOString().slice(0, 10), hm = now.toISOString().slice(11, 16);
+            if (hm < '09:15' || hm > '15:30') return;
+            const step = TF[TFI][2], m = mins(hm) - 555, bk = TF[TFI][0] === 'day' ? day : `${day} ${String(Math.floor((555 + Math.floor(m / step) * step) / 60)).padStart(2, '0')}:${String((555 + Math.floor(m / step) * step) % 60).padStart(2, '0')}`;
+            const last = CH[CH.length - 1], p = +q.ltp, atEnd = view.end >= CH.length;
+            if (last.t.slice(0, bk.length) === bk) { last.c = p; last.h = Math.max(last.h, p); last.l = Math.min(last.l, p); }
+            else if (last.t < bk) { CH.push({ t: bk, o: p, h: p, l: p, c: p }); if (atEnd) view.end = CH.length; }
+            const lv = document.getElementById('znLive'); if (lv) lv.textContent = `● live ${p.toFixed(2)}`;
+            draw();
+        }, 2000);
+    }
+    live();
+
+    // ── drawing ──
+    let G = null;      // geometry of the last frame
     function draw() {
-        const cv = document.getElementById('znCv'); if (!cv || !CH || !CH.length) return;
-        cv.width = cv.clientWidth * 2; cv.height = 520; const g = cv.getContext('2d'), Wd = cv.width, H = cv.height, pad = 20;
-        const hi = Math.max(...CH.map(c => c[2])), lo = Math.min(...CH.map(c => c[3])), y = v => pad + (hi - v) / (hi - lo) * (H - 2 * pad), bw = Wd / CH.length;
-        g.clearRect(0, 0, Wd, H);
-        if (sel) { const [a, b] = [Math.min(sel[0], sel[1]), Math.max(sel[0], sel[1])]; g.fillStyle = 'rgba(59,130,246,.12)'; g.fillRect(a * bw, 0, (b - a + 1) * bw, H); }
-        let day = '';
-        CH.forEach((c, i) => {
-            const d = c[0].slice(5, 10); if (d !== day) { day = d; g.strokeStyle = '#e5e7eb'; g.beginPath(); g.moveTo(i * bw, 0); g.lineTo(i * bw, H); g.stroke(); g.fillStyle = '#94a3b8'; g.font = '18px sans-serif'; g.fillText(d.split('-').reverse().join('/'), i * bw + 3, H - 4); }
-            const up = c[4] >= c[1]; g.strokeStyle = g.fillStyle = up ? '#16a34a' : '#dc2626';
-            const x = i * bw + bw / 2; g.beginPath(); g.moveTo(x, y(c[2])); g.lineTo(x, y(c[3])); g.stroke();
-            g.fillRect(i * bw + bw * .15, y(Math.max(c[1], c[4])), bw * .7, Math.max(1, Math.abs(y(c[1]) - y(c[4]))));
+        const cv = document.getElementById('znCv'); if (!cv || !CH.length) return;
+        const dpr = 2, Wc = cv.clientWidth, Hc = cv.clientHeight; cv.width = Wc * dpr; cv.height = Hc * dpr;
+        const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, Wc, Hc); g.font = '12px -apple-system, sans-serif';
+        const n = Math.max(20, Math.min(view.n, CH.length)), end = Math.max(n, Math.min(view.end, CH.length)), st = end - n, vis = CH.slice(st, end);
+        const axisW = 70, bot = 24, pw = Wc - axisW, ph = Hc - bot;
+        let hi = Math.max(...vis.map(c => c.h)), lo = Math.min(...vis.map(c => c.l)); const padv = (hi - lo) * 0.06 || 1; hi += padv; lo -= padv;
+        const y = v => (hi - v) / (hi - lo) * ph, yv = py => hi - py / ph * (hi - lo), bw = pw / n, x = i => (i - st) * bw + bw / 2;
+        const oi = CH.map(c => ORD(c.t)), xo = o => {            // ordinal → x, extended past the ends
+            let k = oi.findIndex(v => v >= o); if (k < 0) k = oi.length - 1;
+            const k0 = Math.max(0, k - 1), span = (oi[k] - oi[k0]) || TF[TFI][2];
+            return x(k0) + (o - oi[k0]) / span * bw * (k === k0 ? 1 : (k - k0));
+        };
+        G = { st, n, bw, y, yv, x, xo, oi, pw, ph };
+        // grid + axis
+        g.strokeStyle = '#eef2f7'; g.fillStyle = '#64748b'; g.textAlign = 'left';
+        const stp = niceStep((hi - lo) / 8);
+        for (let v = Math.ceil(lo / stp) * stp; v < hi; v += stp) { g.beginPath(); g.moveTo(0, y(v)); g.lineTo(pw, y(v)); g.stroke(); g.fillText(v.toFixed(stp < 1 ? 1 : 0), pw + 6, y(v) + 4); }
+        let lastD = '';
+        vis.forEach((c, k) => { const d = c.t.slice(0, 10); if (d !== lastD) { lastD = d; const xx = k * bw; g.strokeStyle = '#e2e8f0'; g.beginPath(); g.moveTo(xx, 0); g.lineTo(xx, ph); g.stroke(); g.fillStyle = '#94a3b8'; g.fillText(TF[TFI][0] === 'day' ? d.slice(5).split('-').reverse().join('/') : d.slice(8, 10) + '/' + d.slice(5, 7), xx + 3, Hc - 7); } });
+        // candles
+        vis.forEach((c, k) => {
+            const i = st + k, up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? '#16a34a' : '#dc2626';
+            g.beginPath(); g.moveTo(x(i), y(c.h)); g.lineTo(x(i), y(c.l)); g.stroke();
+            g.fillRect(x(i) - bw * .35, y(Math.max(c.o, c.c)), Math.max(1, bw * .7), Math.max(1, Math.abs(y(c.o) - y(c.c))));
         });
-        if (sel) {
-            const s = pickHL(); [0, 0.382, 0.5, 0.618, 1].forEach(r => { const v = s.lo + r * (s.hi - s.lo); g.strokeStyle = r % 1 ? '#2563eb' : '#0f172a'; g.setLineDash(r % 1 ? [8, 6] : []); g.beginPath(); g.moveTo(0, y(v)); g.lineTo(Wd, y(v)); g.stroke(); g.fillStyle = '#1e3a8a'; g.fillText(`${(r * 100).toFixed(1).replace('.0', '')}% ${v.toFixed(1)}`, Wd - 190, y(v) - 4); });
-            g.setLineDash([]);
+        // saved drawings
+        (F[IX] || []).forEach(s => fibDraw(g, s.lo, s.hi, s.label, '#2563eb'));
+        (LN[IX] || []).forEach(l => l.type === 'hline' ? hDraw(g, l.px, l.label, '#7c3aed') : chDraw(g, l, '#0891b2'));
+        // draft
+        if (draft) {
+            if (draft.type === 'fib' && draft.b != null) { const s = hl(draft.a, draft.b); g.fillStyle = 'rgba(59,130,246,.10)'; g.fillRect(x(Math.min(draft.a, draft.b)) - bw / 2, 0, (Math.abs(draft.b - draft.a) + 1) * bw, ph); fibDraw(g, s.lo, s.hi, 'new', '#f59e0b'); }
+            if (draft.type === 'hline') hDraw(g, draft.px, 'new', '#f59e0b');
+            if (draft.type === 'chan' && draft.o2 != null) chDraw(g, draft, '#f59e0b');
         }
-        if (!cv._on) {
-            cv._on = 1; let down = null;
-            const idx = e => { const r = cv.getBoundingClientRect(); return Math.max(0, Math.min(CH.length - 1, Math.floor((e.clientX - r.left) / r.width * CH.length))); };
-            cv.onmousedown = e => { down = idx(e); sel = [down, down]; draw(); };
-            cv.onmousemove = e => { if (down != null) { sel = [down, idx(e)]; draw(); } };
-            window.addEventListener('mouseup', () => { if (down != null) { down = null; showPick(); } });
+        // last price + crosshair
+        const lp = CH[CH.length - 1].c; g.fillStyle = '#ef4444'; g.fillRect(pw, y(lp) - 9, axisW, 18); g.fillStyle = '#fff'; g.fillText(lp.toFixed(2), pw + 6, y(lp) + 4);
+        g.setLineDash([4, 4]); g.strokeStyle = '#ef4444'; g.beginPath(); g.moveTo(0, y(lp)); g.lineTo(pw, y(lp)); g.stroke(); g.setLineDash([]);
+        if (hover) {
+            g.strokeStyle = '#94a3b8'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(hover.px, 0); g.lineTo(hover.px, ph); g.moveTo(0, hover.py); g.lineTo(pw, hover.py); g.stroke(); g.setLineDash([]);
+            g.fillStyle = '#334155'; g.fillRect(pw, hover.py - 9, axisW, 18); g.fillStyle = '#fff'; g.fillText(yv(hover.py).toFixed(2), pw + 6, hover.py + 4);
+            const c = CH[hover.i]; if (c) { g.fillStyle = '#0f172a'; g.fillText(`${c.t}  O ${c.o}  H ${c.h}  L ${c.l}  C ${c.c}`, 8, 16); }
         }
+        bind(cv);
     }
-    function pickHL() { const [a, b] = [Math.min(sel[0], sel[1]), Math.max(sel[0], sel[1])], s = CH.slice(a, b + 1); return { hi: Math.max(...s.map(c => c[2])), lo: Math.min(...s.map(c => c[3])), a: CH[a][0], b: CH[b][0] }; }
-    function showPick() {
-        const p = document.getElementById('znPick'); if (!p || !sel) return; const s = pickHL();
-        const lbl = s.a.slice(0, 10) === s.b.slice(0, 10) ? `${s.a.slice(8, 10)}/${s.a.slice(5, 7)} swing` : `${s.a.slice(8, 10)}/${s.a.slice(5, 7)}–${s.b.slice(8, 10)}/${s.b.slice(5, 7)} swing`;
-        p.innerHTML = `High <input id="znHi" value="${s.hi}"> Low <input id="znLo" value="${s.lo}"> Name <input id="znLb" value="${lbl}"> <button class="zn-go" onclick="bvrZnAdd()">📐 Watch this swing</button>`;
+    function niceStep(r) { const p = Math.pow(10, Math.floor(Math.log10(r))); return [1, 2, 2.5, 5, 10].map(m => m * p).find(s => s >= r) || p * 10; }
+    function label(g, txt, yy, col) { g.fillStyle = col; g.textAlign = 'right'; g.fillText(txt, G.pw - 4, yy - 3); g.textAlign = 'left'; }
+    function fibDraw(g, lo, hi, lb, col) {
+        RAT.forEach(r => { const v = lo + r * (hi - lo), yy = G.y(v); g.strokeStyle = col; g.setLineDash(r % 1 ? [6, 4] : []); g.globalAlpha = r % 1 ? .9 : .6; g.beginPath(); g.moveTo(0, yy); g.lineTo(G.pw, yy); g.stroke(); g.globalAlpha = 1; label(g, `${lb ? lb + ' · ' : ''}${pct(r)} ${v.toFixed(1)}`, yy, col); });
+        g.setLineDash([]);
     }
-    window.bvrZnAdd = async () => {
-        const j = await get('/fib', { method: 'POST', body: JSON.stringify({ index: IX, hi: +document.getElementById('znHi').value, lo: +document.getElementById('znLo').value, label: document.getElementById('znLb').value }) });
-        if (j.success) { F = j.fibs; sel = null; paint(); }
+    function hDraw(g, px, lb, col) { const yy = G.y(px); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(G.pw, yy); g.stroke(); g.lineWidth = 1; label(g, `${lb ? lb + ' · ' : ''}${px.toFixed(2)}`, yy, col); }
+    function chDraw(g, l, col) {
+        const x1 = G.xo(l.o1), x2 = G.xo(l.o2), sl = (l.p2 - l.p1) / ((x2 - x1) || 1), at = (xx, off) => G.y(l.p1 + sl * (xx - x1) + off);
+        [0, l.w || 0].forEach((off, k) => { g.strokeStyle = col; g.lineWidth = 1.5; g.setLineDash(k ? [6, 4] : []); g.beginPath(); g.moveTo(Math.min(x1, x2), at(Math.min(x1, x2), off)); g.lineTo(G.pw, at(G.pw, off)); g.stroke(); });
+        g.setLineDash([]); g.lineWidth = 1; g.fillStyle = col + '14';
+        g.beginPath(); g.moveTo(Math.min(x1, x2), at(Math.min(x1, x2), 0)); g.lineTo(G.pw, at(G.pw, 0)); g.lineTo(G.pw, at(G.pw, l.w || 0)); g.lineTo(Math.min(x1, x2), at(Math.min(x1, x2), l.w || 0)); g.fill();
+        if (l.label) label(g, l.label, at(G.pw, Math.max(0, l.w || 0)), col);
+    }
+    const hl = (a, b) => { const s = CH.slice(Math.min(a, b), Math.max(a, b) + 1); return { lo: Math.min(...s.map(c => c.l)), hi: Math.max(...s.map(c => c.h)), a: CH[Math.min(a, b)].t, b: CH[Math.max(a, b)].t }; };
+
+    // ── mouse ──
+    function bind(cv) {
+        if (cv._on) return; cv._on = 1; let drag = null;
+        const pos = e => { const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; return { px, py, i: Math.max(0, Math.min(CH.length - 1, G.st + Math.floor(px / G.bw))), v: G.yv(py), o: G.oi[Math.max(0, Math.min(CH.length - 1, G.st + Math.floor(px / G.bw)))] }; };
+        cv.onmousedown = e => {
+            const p = pos(e); if (pend) return;
+            if (tool === 'none') drag = { x: p.px, end: view.end };
+            else if (tool === 'fib') { draft = { type: 'fib', a: p.i, b: p.i }; drag = 1; }
+            else if (tool === 'hline') { draft = { type: 'hline', px: +p.v.toFixed(2) }; confirmBox(); }
+            else if (tool === 'chan') {
+                if (draft && draft.stage === 2) { confirmBox(); return; }
+                draft = { type: 'chan', o1: p.o, p1: p.v, o2: null, p2: null, w: 0, stage: 1 }; drag = 1;
+            }
+            draw();
+        };
+        cv.onmousemove = e => {
+            const p = pos(e); hover = p;
+            if (drag && tool === 'none') { const sh = Math.round((drag.x - p.px) / G.bw); view.end = Math.max(Math.min(CH.length, drag.end + sh), Math.min(view.n, CH.length)); }
+            else if (drag && tool === 'fib' && draft) draft.b = p.i;
+            else if (drag && tool === 'chan' && draft && draft.stage === 1) { draft.o2 = p.o; draft.p2 = p.v; }
+            else if (tool === 'chan' && draft && draft.stage === 2) { const x1 = G.xo(draft.o1), x2 = G.xo(draft.o2), base = draft.p1 + (draft.p2 - draft.p1) * (p.px - x1) / ((x2 - x1) || 1); draft.w = +(p.v - base).toFixed(2); }
+            draw();
+        };
+        cv.onmouseleave = () => { hover = null; draw(); };
+        window.addEventListener('mouseup', () => {
+            if (!drag) return; drag = null;
+            if (tool === 'fib' && draft && draft.b != null) confirmBox();
+            if (tool === 'chan' && draft && draft.stage === 1) { if (draft.o2 == null || draft.o2 === draft.o1) draft = null; else draft.stage = 2; }
+            draw();
+        });
+        cv.onwheel = e => { e.preventDefault(); view.n = Math.max(20, Math.min(CH.length, Math.round(view.n * (e.deltaY > 0 ? 1.15 : 0.87)))); view.end = Math.max(view.end, view.n); draw(); };
+    }
+
+    // ── confirm: add as a new watch, or replace one of the same kind ──
+    function confirmBox() {
+        const p = document.getElementById('znPick'); if (!p || !draft) return; pend = draft;
+        let body = '', same = [];
+        if (draft.type === 'fib') { const s = hl(draft.a, draft.b); Object.assign(draft, s);
+            const lb = s.a.slice(0, 10) === s.b.slice(0, 10) ? `${s.a.slice(8, 10)}/${s.a.slice(5, 7)} swing` : `${s.a.slice(8, 10)}/${s.a.slice(5, 7)}–${s.b.slice(8, 10)}/${s.b.slice(5, 7)} swing`;
+            body = `📐 High <input id="znHi" value="${s.hi}"> Low <input id="znLo" value="${s.lo}"> Name <input id="znLb" value="${lb}">`; same = (F[IX] || []).map(f => [f.id, f.label || `${f.lo}→${f.hi}`]); }
+        if (draft.type === 'hline') { body = `━ Price <input id="znPx" value="${draft.px}"> Name <input id="znLb" value="">`; same = (LN[IX] || []).filter(l => l.type === 'hline').map(l => [l.id, l.label || l.px.toFixed(2)]); }
+        if (draft.type === 'chan') { body = `⫽ Channel, width ${Math.abs(draft.w).toFixed(1)} · Name <input id="znLb" value="">`; same = (LN[IX] || []).filter(l => l.type === 'chan').map(l => [l.id, l.label || 'channel']); }
+        p.innerHTML = `<div class="zn-conf">${body}
+            <button class="zn-go" onclick="bvrZnSave()">${same.length ? '➕ Add as another watch' : '➕ Watch this'}</button>
+            ${same.length ? `<select id="znRep">${same.map(s => `<option value="${s[0]}">${s[1]}</option>`).join('')}</select><button class="zn-rep" onclick="bvrZnSave(document.getElementById('znRep').value)">♻️ Replace</button>` : ''}
+            <button class="zn-cx" onclick="bvrZnCancel()">Cancel</button></div>`;
+    }
+    window.bvrZnCancel = () => { draft = null; pend = null; const p = document.getElementById('znPick'); if (p) p.innerHTML = ''; draw(); };
+    window.bvrZnSave = async rep => {
+        const d = pend; if (!d) return; const lb = (document.getElementById('znLb') || {}).value || '';
+        let j;
+        if (d.type === 'fib') j = await get('/fib', { method: 'POST', body: JSON.stringify({ index: IX, hi: +document.getElementById('znHi').value, lo: +document.getElementById('znLo').value, label: lb, replace: rep }) });
+        else if (d.type === 'hline') j = await get('/line', { method: 'POST', body: JSON.stringify({ index: IX, replace: rep, item: { type: 'hline', px: +document.getElementById('znPx').value, label: lb } }) });
+        else j = await get('/line', { method: 'POST', body: JSON.stringify({ index: IX, replace: rep, item: { type: 'chan', o1: d.o1, p1: d.p1, o2: d.o2, p2: d.p2, w: d.w, label: lb } }) });
+        if (j && j.success) { take(j); bvrZnCancel(); list(); }
     };
-    window.bvrZnDel = async id => { const j = await get('/fib', { method: 'POST', body: JSON.stringify({ index: IX, delete: id }) }); if (j.success) { F = j.fibs; paint(); } };
 })();

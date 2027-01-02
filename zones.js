@@ -117,11 +117,16 @@
     }
     function list() {
         const el = document.getElementById('znList'); if (!el) return;
-        const fb = (F[IX] || []).map((s, k) => `<div class="zn-fib"><span><i class="zn-sw" style="background:${col(k)}"></i>📐 ${s.label ? `<b>${s.label}</b> · ` : ''}${s.lo} → ${s.hi}<br><span class="zn-mute">${[0.382, 0.5, 0.618].map(r => `${pct(r)} <b>${(s.lo + r * (s.hi - s.lo)).toFixed(2)}</b>`).join(' · ')}</span></span><button onclick="bvrZnDel('fib','${s.id}')">Remove</button></div>`);
-        const ln = (LN[IX] || []).map(l => `<div class="zn-fib"><span>${l.type === 'hline' ? `━ ${l.label ? `<b>${l.label}</b> · ` : ''}${l.px.toFixed(2)} <span class="zn-mute">— alert when a minute closes across it</span>` : `⫽ ${l.label ? `<b>${l.label}</b> · ` : ''}channel ${l.p1.toFixed(1)} → ${l.p2.toFixed(1)}, width ${Math.abs(l.w).toFixed(1)} <span class="zn-mute">— alert on a close outside it</span>`}</span><button onclick="bvrZnDel('line','${l.id}')">Remove</button></div>`);
+        const fb = (F[IX] || []).map((s, k) => `<div class="zn-fib"><span>📐 ${s.label ? `<b>${s.label}</b> · ` : ''}${s.lo} → ${s.hi}<br><span class="zn-mute">${[0.382, 0.5, 0.618].map(r => `${pct(r)} <b>${(s.lo + r * (s.hi - s.lo)).toFixed(2)}</b>`).join(' · ')}</span></span><span><button class="zn-ren" onclick="bvrZnRen('${s.id}')">✏️ Rename</button><button onclick="bvrZnDel('fib','${s.id}')">Remove</button></span></div>`);
+        const ln = (LN[IX] || []).map(l => `<div class="zn-fib"><span>${l.type === 'hline' ? `━ ${l.label ? `<b>${l.label}</b> · ` : ''}${l.px.toFixed(2)} <span class="zn-mute">— alert when a minute closes across it</span>` : `⫽ ${l.label ? `<b>${l.label}</b> · ` : ''}channel ${l.p1.toFixed(1)} → ${l.p2.toFixed(1)}, width ${Math.abs(l.w).toFixed(1)} <span class="zn-mute">— alert on a close outside it</span>`}</span><span><button class="zn-ren" onclick="bvrZnRen('${l.id}')">✏️ Rename</button><button onclick="bvrZnDel('line','${l.id}')">Remove</button></span></div>`);
         setTimeout(fit, 0);
         el.innerHTML = fb.concat(ln).join('') || '<div class="zn-mute">Nothing yet — pick a tool above and draw on the chart.</div>';
     }
+    window.bvrZnRen = async id => {
+        const it = (F[IX] || []).concat(LN[IX] || []).find(x => x.id === id); if (!it) return;
+        const nm = prompt('Name (shown on the chart and in Telegram alerts):', it.label || ''); if (nm == null) return;
+        const j = await get('/fib', { method: 'POST', body: JSON.stringify({ index: IX, rename: id, label: nm.trim() }) }); if (j.success) { take(j); list(); draw(); }
+    };
     window.bvrZnDel = async (k, id) => { const j = await get('/' + k, { method: 'POST', body: JSON.stringify({ index: IX, delete: id }) }); if (j.success) { take(j); list(); draw(); } };
 
     // ── data: Kite candles every minute, the header feed (2 s) for the forming candle ──

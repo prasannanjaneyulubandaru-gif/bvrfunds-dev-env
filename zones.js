@@ -15,13 +15,16 @@
     };
     async function poll() {
         if (!uid() || document.hidden) return;
-        try { const j = await get(''); if (j.success) { Z = j.zones; F = j.fibs; window.paintIndexTicker && paintIndexTicker(); if (document.getElementById('znBox')) paint(); } } catch (e) { /* keep last */ }
+        try { const j = await get(''); if (j.success) { Z = j.zones; F = j.fibs; window.paintIndexTicker && paintIndexTicker(); if (host()) paint(); } } catch (e) { /* keep last */ }
     }
     setInterval(poll, 20000); document.addEventListener('DOMContentLoaded', () => setTimeout(poll, 1200));
 
-    let IX = 'NIFTY', CH = null, sel = null;
+    let IX = 'NIFTY', CH = null, sel = null, HOST = null;
+    const host = () => document.getElementById('znBox') || (HOST && document.body.contains(HOST) ? HOST : null);
+    window.initZones = el => { HOST = el; IX = IX || 'NIFTY'; CH = null; sel = null; paint(); loadChart(); };
     window.bvrZones = ix => {
         IX = ix; CH = null; sel = null;
+        if (HOST && document.body.contains(HOST) && HOST.offsetParent) { paint(); loadChart(); return; }
         let m = document.getElementById('znBox');
         if (!m) { m = document.createElement('div'); m.id = 'znBox'; m.className = 'zn-modal'; m.onclick = e => { if (e.target === m) m.remove(); }; document.body.appendChild(m); }
         paint(); loadChart();
@@ -38,11 +41,11 @@
             <div class="zn-mute">${z.strip.map(x => `${x[0]} ${E[x[1]]}`).join(' · ')}</div>`;
     }
     function paint() {
-        const m = document.getElementById('znBox'); if (!m) return;
+        const m = host(); if (!m) return; const modal = m.id === 'znBox';
         const z = Z[IX], fibs = F[IX] || [];
-        m.innerHTML = `<div class="zn-card">
+        m.innerHTML = `<div class="zn-card${modal ? '' : ' zn-inline'}">
             <div class="zn-hd"><b>Zone watch</b>${['NIFTY', 'BANKNIFTY', 'SENSEX'].map(k => `<button class="zn-tab${k === IX ? ' on' : ''}" onclick="bvrZones('${k}')">${k}</button>`).join('')}
-              <button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button></div>
+              ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</div>
             ${z ? `<div class="zn-now">${E[z.zone]} <b>${W[z.zone]}</b> since ${z.since} · ${z.price.toFixed(2)} at ${z.at}</div>` : ''}
             ${strip(z)}
             <div class="zn-sec">📐 Fibonacci swings <span class="zn-mute">— alerts on Telegram when a 38.2 / 50 / 61.8% level is respected or broken (once a level a day)</span></div>

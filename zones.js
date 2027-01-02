@@ -59,15 +59,14 @@
 
     function build() {
         const m = host(); if (!m) return; const modal = m.id === 'znBox';
-        m.innerHTML = `<div class="zn-card${SUB ? ' zn-sub' : ''}${modal ? '' : ' zn-inline'}${FULL && !modal ? ' zn-full' : ''}">
+        m.innerHTML = `<div class="zn-card${modal ? '' : ' zn-inline'}${FULL && !modal ? ' zn-full' : ''}">
             <div class="zn-hd"><b>Zone watch</b>${['NIFTY', 'BANKNIFTY', 'SENSEX'].map(k => `<button class="zn-tab${k === IX ? ' on' : ''}" onclick="bvrZones('${k}')">${k}</button>`).join('')}
               <span class="zn-acts">${modal || location.hash === '#zones' ? '' : `<button onclick="bvrZnFull()" title="${FULL ? 'Exit full screen (Esc)' : 'Full screen'}">${FULL ? '🗗 Exit full screen' : '⛶ Full screen'}</button>`}
               <button onclick="bvrZnTab()" title="Open Zones in its own browser tab">↗ New tab</button>
               ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</span></div>
             <div id="znTop"></div>
-            <div class="zn-sec">Watched on Telegram</div><div id="znList"></div>
-            <div class="zn-wrap"><canvas id="znCv"></canvas>
-              <div class="zn-ov"><span class="zn-live" id="znLive"></span>
+            <div class="zn-wrap${SUB ? ' zn-sub' : ''}"><canvas id="znCv"></canvas>
+              <div class="zn-ov"><span class="zn-live${LIVEON ? '' : ' zn-paused'}" id="znLive">${LIVEON ? '● live' : '⏸ paused'}</span>
                 <select onchange="bvrZnTool(this.value)" title="Drawing tool">${[['none', 'Default'], ['fib', '📐 Fibonacci'], ['hline', '━ Line'], ['chan', '⫽ Channel']].map(t => `<option value="${t[0]}"${tool === t[0] ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>
  <label class="zn-tipt" title="Live updates for this chart"><input type="checkbox" ${LIVEON ? 'checked' : ''} onchange="bvrZnLive(this.checked)"> Live</label> <label class="zn-tipt" title="Low-contrast look for the office"><input type="checkbox" ${SUB ? 'checked' : ''} onchange="bvrZnSub(this.checked)"> Subtle</label> <label class="zn-tipt" title="Zoom out past the readable limit"><input type="checkbox" ${FREE ? 'checked' : ''} onchange="bvrZnFree(this.checked)"> Unlimited zoom</label> <label class="zn-tipt"><input type="checkbox" ${TIP ? 'checked' : ''} onchange="bvrZnTip(this.checked)"> Tooltip</label>
                 <select onchange="bvrZnSens(+this.value)" title="Zoom sensitivity">${[[1.05, '🔍 Fine'], [1.12, '🔍 Normal'], [1.25, '🔍 Fast']].map(o => `<option value="${o[0]}"${o[0] === SENS ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
@@ -75,13 +74,14 @@
               <div class="zn-zoom"><button onclick="bvrZnZoom(1.25)" title="Zoom out">−</button><button onclick="bvrZnZoom(0.8)" title="Zoom in">+</button><button onclick="bvrZnZoom(0)" title="Reset">⟲</button></div>
               <div class="zn-hint" id="znHint"></div></div>
             <div class="zn-pick" id="znPick"></div>
+            <div class="zn-sec">Watched on Telegram</div><div id="znList"></div>
         </div>`;
         paintTop(); list(); hint(); fit(); load();
     }
     function fit() {       // chart fills the rest of the window — no scrolling to reach its bottom
         const cv = document.getElementById('znCv'); if (!cv) return;
         const top = cv.getBoundingClientRect().top + window.scrollY, hdr = (document.querySelector('.hdr, header') || { offsetHeight: 0 }).offsetHeight;
-        const below = 16;   // just the 'Watched on Telegram' heading peeks in; the list scrolls below — more watches never shrink the chart
+        const below = 70;   // just the 'Watched on Telegram' heading peeks in; the list scrolls below — more watches never shrink the chart
         cv.style.height = Math.max(320, window.innerHeight - Math.max(0, top - window.scrollY) - below - 16) + 'px';
         draw();
     }
@@ -106,7 +106,7 @@
     window.bvrZnFree = v => { FREE = v; try { localStorage.setItem('bvr_zn_free', v ? '1' : '0'); } catch (e) { /* */ } if (!v) view.n = capN(view.n); draw(); };
     window.bvrZnSub = v => { SUB = v; try { localStorage.setItem('bvr_zn_sub', v ? '1' : '0'); } catch (e) { /* */ } build(); };
     window.bvrZnLive = v => { LIVEON = v; try { localStorage.setItem('bvr_zn_live', v ? '1' : '0'); } catch (e) { /* */ } if (!v && ES) { ES.close(); ES = null; }
-        const lv = document.getElementById('znLive'); if (lv) lv.textContent = v ? '' : '⏸ paused'; if (v) load(); };
+        const lv = document.getElementById('znLive'); if (lv) { lv.textContent = v ? '● live' : '⏸ paused'; lv.classList.toggle('zn-paused', !v); } if (v) load(); };
     window.bvrZnTip = v => { TIP = v; try { localStorage.setItem('bvr_zn_tip', v ? '1' : '0'); } catch (e) { /* */ } draw(); };
     window.bvrZnSens = v => { SENS = v; try { localStorage.setItem('bvr_zn_sens', v); } catch (e) { /* */ } };
     window.bvrZnZoom = f => { if (!CH.length) return; if (!f) view = { n: capN(MAXN[TFI]), end: CH.length }; else { view.n = capN(view.n * (f > 1 ? SENS * SENS : 1 / (SENS * SENS))); view.end = Math.max(view.end, view.n); } draw(); };

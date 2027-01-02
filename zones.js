@@ -104,7 +104,7 @@
         setTimeout(go, 900);
     });
     window.bvrZnFree = v => { FREE = v; try { localStorage.setItem('bvr_zn_free', v ? '1' : '0'); } catch (e) { /* */ } if (!v) view.n = capN(view.n); draw(); };
-    window.bvrZnSub = v => { SUB = v; try { localStorage.setItem('bvr_zn_sub', v ? '1' : '0'); } catch (e) { /* */ } build(); };
+    window.bvrZnSub = v => { SUB = v; try { localStorage.setItem('bvr_zn_sub', v ? '1' : '0'); } catch (e) { /* */ } const w = document.querySelector('.zn-wrap'); if (w) w.classList.toggle('zn-sub', v); draw(); };   // keeps your zoom
     window.bvrZnLive = v => { LIVEON = v; try { localStorage.setItem('bvr_zn_live', v ? '1' : '0'); } catch (e) { /* */ } if (!v && ES) { ES.close(); ES = null; }
         const lv = document.getElementById('znLive'); if (lv) { lv.textContent = v ? '● live' : '⏸ paused'; lv.classList.toggle('zn-paused', !v); } if (v) load(); };
     window.bvrZnTip = v => { TIP = v; try { localStorage.setItem('bvr_zn_tip', v ? '1' : '0'); } catch (e) { /* */ } draw(); };
@@ -144,7 +144,7 @@
         try {
             const iv = tf >= 5 ? 'day' : TF[tf][0], j = await get(`/chart?index=${ix}&interval=${iv}&days=${[4, 10, 15, 30, 90, 1500, 1500, 1500][tf]}`);
             if (ix !== IX || tf !== TFI) return;
-            if (j.success) { const keep = CH.length && view.end < CH.length; CH = j.candles.map(c => ({ t: c[0], o: c[1], h: c[2], l: c[3], c: c[4] }));
+            if (j.success) { const same = load._k === ix + '|' + tf; load._k = ix + '|' + tf; const keep = CH.length && (same || view.end < CH.length);   // same chart reloading: keep the zoom / scroll CH = j.candles.map(c => ({ t: c[0], o: c[1], h: c[2], l: c[3], c: c[4] }));
                 if (tf >= 6) { const A = []; CH.forEach(c => { const k = bucketOf(c.t.slice(0, 10)), L = A[A.length - 1]; if (L && L.t.slice(0, 10) === k) { L.h = Math.max(L.h, c.h); L.l = Math.min(L.l, c.l); L.c = c.c; } else A.push({ t: k + ' 00:00', o: c.o, h: c.h, l: c.l, c: c.c }); }); CH = A; } if (!keep || !view.n) view = { n: capN(MAXN[TFI]), end: CH.length }; else view.end = Math.min(view.end, CH.length); draw(); }
             else { const p = document.getElementById('znPick'); if (p) p.textContent = j.error || 'Chart not available'; }
         } catch (e) { /* */ }

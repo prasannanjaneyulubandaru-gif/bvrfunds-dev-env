@@ -35,7 +35,7 @@
     setInterval(poll, 20000); document.addEventListener('DOMContentLoaded', () => setTimeout(poll, 1200));
 
     // ── state ──
-    let IX = 'NIFTY', TFI = 0, CH = [], HOST = null, tool = 'none', draft = null, view = { n: 0, end: 0 }, hover = null, pend = null;
+    let FULL = location.hash === '#zones', IX = 'NIFTY', TFI = 0, CH = [], HOST = null, tool = 'none', draft = null, view = { n: 0, end: 0 }, hover = null, pend = null;
     try { TFI = Math.max(0, TF.findIndex(t => t[0] === localStorage.getItem('bvr_zn_tf'))); } catch (e) { /* */ }
     const host = () => document.getElementById('znBox') || (HOST && document.body.contains(HOST) ? HOST : null);
     window.initZones = el => { HOST = el; build(); };
@@ -50,9 +50,11 @@
 
     function build() {
         const m = host(); if (!m) return; const modal = m.id === 'znBox';
-        m.innerHTML = `<div class="zn-card${modal ? '' : ' zn-inline'}">
+        m.innerHTML = `<div class="zn-card${modal ? '' : ' zn-inline'}${FULL && !modal ? ' zn-full' : ''}">
             <div class="zn-hd"><b>Zone watch</b>${['NIFTY', 'BANKNIFTY', 'SENSEX'].map(k => `<button class="zn-tab${k === IX ? ' on' : ''}" onclick="bvrZones('${k}')">${k}</button>`).join('')}
-              ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</div>
+              <span class="zn-acts">${modal ? '' : `<button onclick="bvrZnFull()" title="${FULL ? 'Exit full screen (Esc)' : 'Full screen'}">${FULL ? '🗗 Exit full screen' : '⛶ Full screen'}</button>`}
+              <button onclick="bvrZnTab()" title="Open Zones in its own browser tab">↗ New tab</button>
+              ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</span></div>
             <div id="znTop"></div>
             <div class="zn-wrap"><canvas id="znCv"></canvas>
               <div class="zn-ov"><span class="zn-live" id="znLive"></span>
@@ -80,6 +82,17 @@
     }
     window.bvrZnTf = i => { TFI = i; try { localStorage.setItem('bvr_zn_tf', TF[i][0]); } catch (e) { /* */ } build(); };
     window.bvrZnTool = t => { tool = t; draft = null; pend = null; hint(); const p = document.getElementById('znPick'); if (p) p.innerHTML = ''; draw(); };
+    window.bvrZnFull = () => { if (location.hash === '#zones') return; FULL = !FULL; document.body.classList.toggle('zn-lock', FULL); build(); };
+    window.bvrZnTab = () => { try { sessionStorage.setItem('bvr_zn_ix', IX); } catch (e) { /* */ } window.open(location.pathname + location.search + '#zones', '_blank'); };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && FULL && location.hash !== '#zones' && host()) bvrZnFull(); });
+    // own browser tab: index.html#zones opens straight into a full-screen Zones view
+    if (location.hash === '#zones') document.addEventListener('DOMContentLoaded', () => {
+        const go = () => { if (!uid()) return setTimeout(go, 500);
+            try { IX = sessionStorage.getItem('bvr_zn_ix') || IX; } catch (e) { /* */ }
+            const el = document.createElement('div'); el.id = 'znTabHost'; document.body.appendChild(el); document.body.classList.add('zn-lock');
+            document.title = 'Zones · BVR Funds'; HOST = el; build(); };
+        setTimeout(go, 900);
+    });
     window.bvrZnTip = v => { TIP = v; try { localStorage.setItem('bvr_zn_tip', v ? '1' : '0'); } catch (e) { /* */ } draw(); };
     window.bvrZnSens = v => { SENS = v; try { localStorage.setItem('bvr_zn_sens', v); } catch (e) { /* */ } };
     window.bvrZnZoom = f => { if (!CH.length) return; if (!f) view = { n: capN(MAXN[TFI]), end: CH.length }; else { view.n = capN(view.n * (f > 1 ? SENS * SENS : 1 / (SENS * SENS))); view.end = Math.max(view.end, view.n); } draw(); };

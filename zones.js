@@ -11,7 +11,7 @@
     let SENS = 1.12; try { SENS = +localStorage.getItem('bvr_zn_sens') || 1.12; } catch (e) { /* */ }
     let TIP = true; try { TIP = localStorage.getItem('bvr_zn_tip') !== '0'; } catch (e) { /* */ }
     const PAL = ['#dc2626', '#7c3aed', '#0d9488', '#ea580c', '#2563eb', '#db2777'];
-    const col = i => PAL[i % PAL.length];
+    const col = () => getComputedStyle(document.documentElement).getPropertyValue('--th-profit').trim() || '#2563eb';   // theme colour, like Simulate (Blue: blue, Iron Man: gold)
     const capN = n => Math.max(MINN, Math.min(MAXN[TFI], CH.length, Math.round(n)));
     let Z = {}, F = {}, LN = {};
     const uid = () => sessionStorage.getItem('user_id');
@@ -65,8 +65,15 @@
             <div class="zn-pick" id="znPick"></div>
             <div class="zn-sec">Watched on Telegram</div><div id="znList"></div>
         </div>`;
-        paintTop(); list(); hint(); load();
+        paintTop(); list(); hint(); fit(); load();
     }
+    function fit() {       // chart fills the rest of the window — no scrolling to reach its bottom
+        const cv = document.getElementById('znCv'); if (!cv) return;
+        const top = cv.getBoundingClientRect().top + window.scrollY, hdr = (document.querySelector('.hdr, header') || { offsetHeight: 0 }).offsetHeight;
+        cv.style.height = Math.max(380, window.innerHeight - Math.max(0, top - window.scrollY) - 16) + 'px';
+        draw();
+    }
+    window.addEventListener('resize', () => { if (host()) fit(); });
     function hint() {
         const h = document.getElementById('znHint'); if (!h) return;
         h.textContent = (tool === 'none' ? '' : 'drag the time axis to move · ') + { none: 'drag to move · scroll or +/− to zoom', hline: 'click a price to place a line', chan: 'drag along one edge, then move to set the width and click', fib: 'drag across a swing — its highest high and lowest low' }[tool];
@@ -192,9 +199,10 @@
     function label(g, txt, yy, col) { g.fillStyle = col; g.textAlign = 'right'; g.fillText(txt, G.pw - 4, yy - 3); g.textAlign = 'left'; }
     function fibDraw(g, lo, hi, c, x0) {
         x0 = Math.max(0, Math.min(G.pw, x0 || 0));
-        g.fillStyle = c + '10'; g.fillRect(x0, G.y(hi), G.pw - x0, G.y(lo) - G.y(hi));
+        g.fillStyle = c; g.globalAlpha = .10; g.fillRect(x0, G.y(hi), G.pw - x0, G.y(lo) - G.y(hi)); g.globalAlpha = 1;   // overlapping swings deepen
         g.strokeStyle = c; g.beginPath(); g.moveTo(x0, G.y(hi)); g.lineTo(x0, G.y(lo)); g.stroke();
         RAT.forEach(r => { const yy = G.y(lo + r * (hi - lo)); g.beginPath(); g.moveTo(x0, yy); g.lineTo(G.pw, yy); g.stroke(); g.fillStyle = c; g.textAlign = 'right'; g.fillText(pct(r), G.pw - 4, yy - 3); g.textAlign = 'left'; });
+        [hi, lo].forEach(v => { g.fillStyle = '#fff'; g.beginPath(); g.arc(x0, G.y(v), 5, 0, 7); g.fill(); g.stroke(); });   // handles: drag to adjust
     }
     function hDraw(g, px, lb, col) { const yy = G.y(px); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(G.pw, yy); g.stroke(); g.lineWidth = 1; label(g, `${lb ? lb + ' · ' : ''}${px.toFixed(2)}`, yy, col); }
     function chDraw(g, l, col) {
@@ -212,6 +220,11 @@
         const pos = e => { const r = cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; return { px, py, i: Math.max(0, Math.min(CH.length - 1, G.st + Math.floor(px / G.bw))), v: G.yv(py), o: G.oi[Math.max(0, Math.min(CH.length - 1, G.st + Math.floor(px / G.bw)))] }; };
         cv.onpointerdown = e => {
             const p = pos(e); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* */ }
+            if (!pend && p.py <= G.ph) {
+                const hit = (F[IX] || []).map(f => { const x0 = f.from ? Math.max(0, G.xo(ORD(f.from))) : 0; if (p.px < x0 - 8) return null;
+                    const dh = Math.abs(G.y(f.hi) - p.py), dl = Math.abs(G.y(f.lo) - p.py); return dh < 7 ? { f, k: 'hi' } : dl < 7 ? { f, k: 'lo' } : null; }).find(Boolean);
+                if (hit) { drag = { adj: hit }; return; }
+            }
             if (tool === 'none' || p.py > G.ph || pend) { drag = { x: p.px, end: view.end, pan: 1 }; return; }
             if (false) drag = 1;
             else if (tool === 'fib') { draft = { type: 'fib', a: p.i, b: p.i }; drag = 1; }
@@ -224,6 +237,8 @@
         };
         cv.onpointermove = e => {
             const p = pos(e); hover = p;
+            if (drag && drag.adj) { drag.adj.f[drag.adj.k] = +p.v.toFixed(2); cv.style.cursor = 'ns-resize'; draw(); return; }
+            cv.style.cursor = (F[IX] || []).some(f => Math.abs(G.y(f.hi) - p.py) < 7 || Math.abs(G.y(f.lo) - p.py) < 7) ? 'ns-resize' : 'crosshair';
             if (drag && drag.pan) { const sh = Math.round((drag.x - p.px) / G.bw); view.end = Math.max(Math.min(CH.length, drag.end + sh), Math.min(view.n, CH.length)); }
             else if (drag && tool === 'fib' && draft) draft.b = p.i;
             else if (drag && tool === 'chan' && draft && draft.stage === 1) { draft.o2 = p.o; draft.p2 = p.v; }
@@ -232,7 +247,8 @@
         };
         cv.onpointerleave = () => { hover = null; draw(); };
         const up = () => {
-            if (!drag) return; const wasPan = drag.pan; drag = null; if (wasPan) return;
+            if (!drag) return; const wasPan = drag.pan, adj = drag.adj; drag = null; if (wasPan) return;
+            if (adj) { const f = adj.f; get('/fib', { method: 'POST', body: JSON.stringify({ index: IX, hi: f.hi, lo: f.lo, label: f.label, from: f.from, replace: f.id }) }).then(j => { if (j.success) { take(j); list(); draw(); } }); return; }
             if (tool === 'fib' && draft && draft.b != null) confirmBox();
             if (tool === 'chan' && draft && draft.stage === 1) { if (draft.o2 == null || draft.o2 === draft.o1) draft = null; else draft.stage = 2; }
             draw();

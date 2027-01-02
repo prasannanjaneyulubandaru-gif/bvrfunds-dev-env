@@ -144,7 +144,7 @@
         try {
             const iv = tf >= 5 ? 'day' : TF[tf][0], j = await get(`/chart?index=${ix}&interval=${iv}&days=${[4, 10, 15, 30, 90, 1500, 1500, 1500][tf]}`);
             if (ix !== IX || tf !== TFI) return;
-            if (j.success) { const same = load._k === ix + '|' + tf; load._k = ix + '|' + tf; const keep = CH.length && (same || view.end < CH.length);   // same chart reloading: keep the zoom / scroll CH = j.candles.map(c => ({ t: c[0], o: c[1], h: c[2], l: c[3], c: c[4] }));
+            if (j.success) { const same = load._k === ix + '|' + tf; load._k = ix + '|' + tf; const keep = CH.length && (same || view.end < CH.length); /* same chart reloading: keep the zoom / scroll */ CH = j.candles.map(c => ({ t: c[0], o: c[1], h: c[2], l: c[3], c: c[4] }));
                 if (tf >= 6) { const A = []; CH.forEach(c => { const k = bucketOf(c.t.slice(0, 10)), L = A[A.length - 1]; if (L && L.t.slice(0, 10) === k) { L.h = Math.max(L.h, c.h); L.l = Math.min(L.l, c.l); L.c = c.c; } else A.push({ t: k + ' 00:00', o: c.o, h: c.h, l: c.l, c: c.c }); }); CH = A; } if (!keep || !view.n) view = { n: capN(MAXN[TFI]), end: CH.length }; else view.end = Math.min(view.end, CH.length); draw(); }
             else { const p = document.getElementById('znPick'); if (p) p.textContent = j.error || 'Chart not available'; }
         } catch (e) { /* */ }

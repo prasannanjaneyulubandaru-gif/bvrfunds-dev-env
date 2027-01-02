@@ -7,6 +7,9 @@
     const C = { bull: '#16a34a', bear: '#dc2626', chop: '#cbd5e1' };
     const TF = [['minute', '1m', 1, 5], ['3minute', '3m', 3, 15], ['5minute', '5m', 5, 25], ['15minute', '15m', 15, 45], ['60minute', '1h', 60, 150], ['day', '1D', 375, 700]];
     const RAT = [0, 0.382, 0.5, 0.618, 1];
+    const MAXN = [375, 250, 225, 250, 140, 20], MINN = 10;          // widest zoom-out per timeframe (1D: ~20 days, readable)
+    let SENS = 1.12; try { SENS = +localStorage.getItem('bvr_zn_sens') || 1.12; } catch (e) { /* */ }
+    const capN = n => Math.max(MINN, Math.min(MAXN[TFI], CH.length, Math.round(n)));
     let Z = {}, F = {}, LN = {};
     const uid = () => sessionStorage.getItem('user_id');
     const get = (p, o) => fetch(API + '/api/zones' + p, Object.assign({ headers: { 'X-User-ID': uid(), 'Content-Type': 'application/json' } }, o || {})).then(r => r.json());
@@ -51,6 +54,7 @@
             <div class="zn-wrap"><canvas id="znCv"></canvas>
               <div class="zn-ov"><span class="zn-live" id="znLive"></span>
                 <select onchange="bvrZnTool(this.value)" title="Drawing tool">${[['fib', '📐 Fibonacci'], ['hline', '━ Line'], ['chan', '⫽ Channel'], ['none', '✋ Move']].map(t => `<option value="${t[0]}"${tool === t[0] ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>
+                <select onchange="bvrZnSens(+this.value)" title="Zoom sensitivity">${[[1.05, '🔍 Fine'], [1.12, '🔍 Normal'], [1.25, '🔍 Fast']].map(o => `<option value="${o[0]}"${o[0] === SENS ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
                 <select onchange="bvrZnTf(+this.value)" title="Timeframe">${TF.map((t, i) => `<option value="${i}"${i === TFI ? ' selected' : ''}>${t[1]}</option>`).join('')}</select></div>
               <div class="zn-zoom"><button onclick="bvrZnZoom(1.25)" title="Zoom out">−</button><button onclick="bvrZnZoom(0.8)" title="Zoom in">+</button><button onclick="bvrZnZoom(0)" title="Reset">⟲</button></div>
               <div class="zn-hint" id="znHint"></div></div>
@@ -65,7 +69,8 @@
     }
     window.bvrZnTf = i => { TFI = i; try { localStorage.setItem('bvr_zn_tf', TF[i][0]); } catch (e) { /* */ } build(); };
     window.bvrZnTool = t => { tool = t; draft = null; pend = null; hint(); const p = document.getElementById('znPick'); if (p) p.innerHTML = ''; draw(); };
-    window.bvrZnZoom = f => { if (!CH.length) return; if (!f) view = { n: Math.min(CH.length, 160), end: CH.length }; else { view.n = Math.max(20, Math.min(CH.length, Math.round(view.n * f))); view.end = Math.max(view.end, view.n); } draw(); };
+    window.bvrZnSens = v => { SENS = v; try { localStorage.setItem('bvr_zn_sens', v); } catch (e) { /* */ } };
+    window.bvrZnZoom = f => { if (!CH.length) return; if (!f) view = { n: capN(MAXN[TFI]), end: CH.length }; else { view.n = capN(view.n * (f > 1 ? SENS * SENS : 1 / (SENS * SENS))); view.end = Math.max(view.end, view.n); } draw(); };
 
     function paintTop() {
         const el = document.getElementById('znTop'); if (!el) return; const z = Z[IX];
@@ -94,7 +99,7 @@
         try {
             const j = await get(`/chart?index=${ix}&interval=${TF[tf][0]}&days=${[4, 10, 15, 30, 90, 900][tf]}`);
             if (ix !== IX || tf !== TFI) return;
-            if (j.success) { const keep = CH.length && view.end < CH.length; CH = j.candles.map(c => ({ t: c[0], o: c[1], h: c[2], l: c[3], c: c[4] })); if (!keep || !view.n) view = { n: Math.min(CH.length, 160), end: CH.length }; else view.end = Math.min(view.end, CH.length); draw(); }
+            if (j.success) { const keep = CH.length && view.end < CH.length; CH = j.candles.map(c => ({ t: c[0], o: c[1], h: c[2], l: c[3], c: c[4] })); if (!keep || !view.n) view = { n: capN(MAXN[TFI]), end: CH.length }; else view.end = Math.min(view.end, CH.length); draw(); }
             else { const p = document.getElementById('znPick'); if (p) p.textContent = j.error || 'Chart not available'; }
         } catch (e) { /* */ }
         if (host()) loadT = setTimeout(load, 60000 - (Date.now() % 60000) + 3000);   // just after each minute closes
@@ -122,7 +127,7 @@
         const cv = document.getElementById('znCv'); if (!cv || !CH.length) return;
         const dpr = 2, Wc = cv.clientWidth, Hc = cv.clientHeight; cv.width = Wc * dpr; cv.height = Hc * dpr;
         const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, Wc, Hc); g.font = '12px -apple-system, sans-serif';
-        const n = Math.max(20, Math.min(view.n, CH.length)), end = Math.max(n, Math.min(view.end, CH.length)), st = end - n, vis = CH.slice(st, end);
+        const n = capN(view.n), end = Math.max(n, Math.min(view.end, CH.length)), st = end - n, vis = CH.slice(st, end);
         const axisW = 70, bot = 24, pw = Wc - axisW, ph = Hc - bot;
         let hi = Math.max(...vis.map(c => c.h)), lo = Math.min(...vis.map(c => c.l)); const padv = (hi - lo) * 0.06 || 1; hi += padv; lo -= padv;
         const y = v => (hi - v) / (hi - lo) * ph, yv = py => hi - py / ph * (hi - lo), bw = pw / n, x = i => (i - st) * bw + bw / 2;
@@ -136,11 +141,18 @@
         g.strokeStyle = '#eef2f7'; g.fillStyle = '#64748b'; g.textAlign = 'left';
         const stp = niceStep((hi - lo) / 8);
         for (let v = Math.ceil(lo / stp) * stp; v < hi; v += stp) { g.beginPath(); g.moveTo(0, y(v)); g.lineTo(pw, y(v)); g.stroke(); g.fillText(v.toFixed(stp < 1 ? 1 : 0), pw + 6, y(v) + 4); }
-        let lastD = '';
-        vis.forEach((c, k) => { const d = c.t.slice(0, 10); if (d !== lastD) { lastD = d; const xx = k * bw; g.strokeStyle = '#e2e8f0'; g.beginPath(); g.moveTo(xx, 0); g.lineTo(xx, ph); g.stroke(); g.fillStyle = '#94a3b8'; g.fillText(TF[TFI][0] === 'day' ? d.slice(5).split('-').reverse().join('/') : d.slice(8, 10) + '/' + d.slice(5, 7), xx + 3, Hc - 7); } });
+        let lastD = '', lastX = -1e9; const daily = TF[TFI][0] === 'day';
+        vis.forEach((c, k) => {
+            const d = c.t.slice(0, 10), xx = k * bw + (daily ? bw / 2 : 0), newDay = d !== lastD;
+            if (newDay && !daily) { g.strokeStyle = '#cbd5e1'; g.beginPath(); g.moveTo(k * bw, 0); g.lineTo(k * bw, ph); g.stroke(); }
+            lastD = d;
+            if (xx - lastX < 90 && !(newDay && !daily && xx - lastX > 50)) return;
+            const txt = daily ? d.slice(8, 10) + '/' + d.slice(5, 7) : newDay ? d.slice(8, 10) + '/' + d.slice(5, 7) : c.t.slice(11, 16);
+            g.fillStyle = newDay && !daily ? '#334155' : '#94a3b8'; g.textAlign = daily ? 'center' : 'left'; g.fillText(txt, xx + (daily ? 0 : 3), Hc - 7); g.textAlign = 'left'; lastX = xx;
+        });
         // candles
         vis.forEach((c, k) => {
-            const i = st + k, up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? '#2563eb' : '#dc2626';
+            const i = st + k, up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? '#16a34a' : '#dc2626';
             g.beginPath(); g.moveTo(x(i), y(c.h)); g.lineTo(x(i), y(c.l)); g.stroke();
             g.fillRect(x(i) - bw * .35, y(Math.max(c.o, c.c)), Math.max(1, bw * .7), Math.max(1, Math.abs(y(c.o) - y(c.c))));
         });
@@ -159,7 +171,15 @@
         if (hover) {
             g.strokeStyle = '#94a3b8'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(hover.px, 0); g.lineTo(hover.px, ph); g.moveTo(0, hover.py); g.lineTo(pw, hover.py); g.stroke(); g.setLineDash([]);
             g.fillStyle = '#334155'; g.fillRect(pw, hover.py - 9, axisW, 18); g.fillStyle = '#fff'; g.fillText(yv(hover.py).toFixed(2), pw + 6, hover.py + 4);
-            const c = CH[hover.i]; if (c) { g.fillStyle = '#0f172a'; g.fillText(`${c.t}  O ${c.o}  H ${c.h}  L ${c.l}  C ${c.c}`, 8, 16); }
+            const c = CH[hover.i];
+            if (c) {
+                const tt = daily ? c.t.slice(8, 10) + '/' + c.t.slice(5, 7) + '/' + c.t.slice(0, 4) : c.t.slice(8, 10) + '/' + c.t.slice(5, 7) + ' ' + c.t.slice(11, 16);
+                const tw = g.measureText(tt).width + 12; g.fillStyle = '#334155'; g.fillRect(Math.min(pw - tw, Math.max(0, hover.px - tw / 2)), ph, tw, 20); g.fillStyle = '#fff'; g.fillText(tt, Math.min(pw - tw, Math.max(0, hover.px - tw / 2)) + 6, ph + 14);
+                const ch = c.c - c.o, lines = [tt, `O ${c.o.toFixed(2)}`, `H ${c.h.toFixed(2)}`, `L ${c.l.toFixed(2)}`, `C ${c.c.toFixed(2)}`, `${ch >= 0 ? '+' : ''}${ch.toFixed(2)} (${(ch / c.o * 100).toFixed(2)}%)`];
+                const bwid = 150, bh = lines.length * 17 + 10; let bx = hover.px + 16, by = hover.py + 16; if (bx + bwid > pw) bx = hover.px - bwid - 16; if (by + bh > ph) by = hover.py - bh - 16;
+                g.fillStyle = 'rgba(255,255,255,.96)'; g.strokeStyle = '#cbd5e1'; g.fillRect(bx, by, bwid, bh); g.strokeRect(bx, by, bwid, bh);
+                lines.forEach((t, k) => { g.fillStyle = k === 0 ? '#0f172a' : k === 5 ? (ch >= 0 ? '#16a34a' : '#dc2626') : '#334155'; g.fillText(t, bx + 8, by + 18 + k * 17); });
+            }
         }
         bind(cv);
     }
@@ -211,7 +231,7 @@
             draw();
         };
         cv.onpointerup = up; cv.onpointercancel = up;
-        cv.onwheel = e => { e.preventDefault(); view.n = Math.max(20, Math.min(CH.length, Math.round(view.n * (e.deltaY > 0 ? 1.15 : 0.87)))); view.end = Math.max(view.end, view.n); draw(); };
+        cv.onwheel = e => { e.preventDefault(); if (Math.abs(e.deltaY) < 2) return; view.n = capN(view.n * (e.deltaY > 0 ? SENS : 1 / SENS)); view.end = Math.max(view.end, view.n); draw(); };
     }
 
     // ── confirm: add as a new watch, or replace one of the same kind ──

@@ -52,7 +52,7 @@
         const m = host(); if (!m) return; const modal = m.id === 'znBox';
         m.innerHTML = `<div class="zn-card${modal ? '' : ' zn-inline'}${FULL && !modal ? ' zn-full' : ''}">
             <div class="zn-hd"><b>Zone watch</b>${['NIFTY', 'BANKNIFTY', 'SENSEX'].map(k => `<button class="zn-tab${k === IX ? ' on' : ''}" onclick="bvrZones('${k}')">${k}</button>`).join('')}
-              <span class="zn-acts">${modal ? '' : `<button onclick="bvrZnFull()" title="${FULL ? 'Exit full screen (Esc)' : 'Full screen'}">${FULL ? '🗗 Exit full screen' : '⛶ Full screen'}</button>`}
+              <span class="zn-acts">${modal || location.hash === '#zones' ? '' : `<button onclick="bvrZnFull()" title="${FULL ? 'Exit full screen (Esc)' : 'Full screen'}">${FULL ? '🗗 Exit full screen' : '⛶ Full screen'}</button>`}
               <button onclick="bvrZnTab()" title="Open Zones in its own browser tab">↗ New tab</button>
               ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</span></div>
             <div id="znTop"></div>
@@ -72,7 +72,8 @@
     function fit() {       // chart fills the rest of the window — no scrolling to reach its bottom
         const cv = document.getElementById('znCv'); if (!cv) return;
         const top = cv.getBoundingClientRect().top + window.scrollY, hdr = (document.querySelector('.hdr, header') || { offsetHeight: 0 }).offsetHeight;
-        cv.style.height = Math.max(380, window.innerHeight - Math.max(0, top - window.scrollY) - 16) + 'px';
+        const ls = document.getElementById('znList'), below = ls ? Math.min(window.innerHeight * 0.35, ls.offsetHeight + 60) : 0;   // keep the watches on screen
+        cv.style.height = Math.max(320, window.innerHeight - Math.max(0, top - window.scrollY) - below - 16) + 'px';
         draw();
     }
     window.addEventListener('resize', () => { if (host()) fit(); });
@@ -113,6 +114,7 @@
         const el = document.getElementById('znList'); if (!el) return;
         const fb = (F[IX] || []).map((s, k) => `<div class="zn-fib"><span><i class="zn-sw" style="background:${col(k)}"></i>📐 ${s.label ? `<b>${s.label}</b> · ` : ''}${s.lo} → ${s.hi}<br><span class="zn-mute">${[0.382, 0.5, 0.618].map(r => `${pct(r)} <b>${(s.lo + r * (s.hi - s.lo)).toFixed(2)}</b>`).join(' · ')}</span></span><button onclick="bvrZnDel('fib','${s.id}')">Remove</button></div>`);
         const ln = (LN[IX] || []).map(l => `<div class="zn-fib"><span>${l.type === 'hline' ? `━ ${l.label ? `<b>${l.label}</b> · ` : ''}${l.px.toFixed(2)} <span class="zn-mute">— alert when a minute closes across it</span>` : `⫽ ${l.label ? `<b>${l.label}</b> · ` : ''}channel ${l.p1.toFixed(1)} → ${l.p2.toFixed(1)}, width ${Math.abs(l.w).toFixed(1)} <span class="zn-mute">— alert on a close outside it</span>`}</span><button onclick="bvrZnDel('line','${l.id}')">Remove</button></div>`);
+        setTimeout(fit, 0);
         el.innerHTML = fb.concat(ln).join('') || '<div class="zn-mute">Nothing yet — pick a tool above and draw on the chart.</div>';
     }
     window.bvrZnDel = async (k, id) => { const j = await get('/' + k, { method: 'POST', body: JSON.stringify({ index: IX, delete: id }) }); if (j.success) { take(j); list(); draw(); } };

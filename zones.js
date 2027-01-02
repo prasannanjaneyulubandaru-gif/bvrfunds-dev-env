@@ -15,7 +15,12 @@
     let SENS = 1.12; try { SENS = +localStorage.getItem('bvr_zn_sens') || 1.12; } catch (e) { /* */ }
     let TIP = true; try { TIP = localStorage.getItem('bvr_zn_tip') !== '0'; } catch (e) { /* */ }
     const PAL = ['#dc2626', '#7c3aed', '#0d9488', '#ea580c', '#2563eb', '#db2777'];
-    const col = () => getComputedStyle(document.documentElement).getPropertyValue('--th-profit').trim() || '#2563eb';   // theme colour, like Simulate (Blue: blue, Iron Man: gold)
+    let SUB = false, LIVEON = true;
+    try { SUB = localStorage.getItem('bvr_zn_sub') === '1'; LIVEON = localStorage.getItem('bvr_zn_live') !== '0'; } catch (e) { /* */ }
+    // subtle (office) palette: low contrast greys that fade out at an angle; normal palette for home
+    const PC = () => SUB ? { up: '#b7c4bb', dn: '#d3bcbc', grid: '#f4f6f8', day: '#eceff3', txt: '#b6bec9', line: '#aab3bf', last: '#c3cad3', fib: '#9aa7b6', fa: .035 }
+                         : { up: '#16a34a', dn: '#dc2626', grid: '#eef2f7', day: '#cbd5e1', txt: '#64748b', line: '#000000', last: '#ef4444', fib: null, fa: .10 };
+    const col = () => SUB ? PC().fib : getComputedStyle(document.documentElement).getPropertyValue('--th-profit').trim() || '#2563eb';   // theme colour, like Simulate (Blue: blue, Iron Man: gold)
     const capN = n => Math.max(MINN, Math.min(FREE ? 1e9 : MAXN[TFI], CH.length, Math.round(n)));
     let Z = {}, F = {}, LN = {};
     const uid = () => sessionStorage.getItem('user_id');
@@ -54,29 +59,29 @@
 
     function build() {
         const m = host(); if (!m) return; const modal = m.id === 'znBox';
-        m.innerHTML = `<div class="zn-card${modal ? '' : ' zn-inline'}${FULL && !modal ? ' zn-full' : ''}">
+        m.innerHTML = `<div class="zn-card${SUB ? ' zn-sub' : ''}${modal ? '' : ' zn-inline'}${FULL && !modal ? ' zn-full' : ''}">
             <div class="zn-hd"><b>Zone watch</b>${['NIFTY', 'BANKNIFTY', 'SENSEX'].map(k => `<button class="zn-tab${k === IX ? ' on' : ''}" onclick="bvrZones('${k}')">${k}</button>`).join('')}
               <span class="zn-acts">${modal || location.hash === '#zones' ? '' : `<button onclick="bvrZnFull()" title="${FULL ? 'Exit full screen (Esc)' : 'Full screen'}">${FULL ? '🗗 Exit full screen' : '⛶ Full screen'}</button>`}
               <button onclick="bvrZnTab()" title="Open Zones in its own browser tab">↗ New tab</button>
               ${modal ? `<button class="zn-x" onclick="document.getElementById('znBox').remove()">✕</button>` : ''}</span></div>
             <div id="znTop"></div>
+            <div class="zn-sec">Watched on Telegram</div><div id="znList"></div>
             <div class="zn-wrap"><canvas id="znCv"></canvas>
               <div class="zn-ov"><span class="zn-live" id="znLive"></span>
                 <select onchange="bvrZnTool(this.value)" title="Drawing tool">${[['none', 'Default'], ['fib', '📐 Fibonacci'], ['hline', '━ Line'], ['chan', '⫽ Channel']].map(t => `<option value="${t[0]}"${tool === t[0] ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>
- <label class="zn-tipt" title="Zoom out past the readable limit"><input type="checkbox" ${FREE ? 'checked' : ''} onchange="bvrZnFree(this.checked)"> Unlimited zoom</label> <label class="zn-tipt"><input type="checkbox" ${TIP ? 'checked' : ''} onchange="bvrZnTip(this.checked)"> Tooltip</label>
+ <label class="zn-tipt" title="Live updates for this chart"><input type="checkbox" ${LIVEON ? 'checked' : ''} onchange="bvrZnLive(this.checked)"> Live</label> <label class="zn-tipt" title="Low-contrast look for the office"><input type="checkbox" ${SUB ? 'checked' : ''} onchange="bvrZnSub(this.checked)"> Subtle</label> <label class="zn-tipt" title="Zoom out past the readable limit"><input type="checkbox" ${FREE ? 'checked' : ''} onchange="bvrZnFree(this.checked)"> Unlimited zoom</label> <label class="zn-tipt"><input type="checkbox" ${TIP ? 'checked' : ''} onchange="bvrZnTip(this.checked)"> Tooltip</label>
                 <select onchange="bvrZnSens(+this.value)" title="Zoom sensitivity">${[[1.05, '🔍 Fine'], [1.12, '🔍 Normal'], [1.25, '🔍 Fast']].map(o => `<option value="${o[0]}"${o[0] === SENS ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
                 <select onchange="bvrZnTf(+this.value)" title="Timeframe">${TF.map((t, i) => `<option value="${i}"${i === TFI ? ' selected' : ''}>${t[1]}</option>`).join('')}</select></div>
               <div class="zn-zoom"><button onclick="bvrZnZoom(1.25)" title="Zoom out">−</button><button onclick="bvrZnZoom(0.8)" title="Zoom in">+</button><button onclick="bvrZnZoom(0)" title="Reset">⟲</button></div>
               <div class="zn-hint" id="znHint"></div></div>
             <div class="zn-pick" id="znPick"></div>
-            <div class="zn-sec">Watched on Telegram</div><div id="znList"></div>
         </div>`;
         paintTop(); list(); hint(); fit(); load();
     }
     function fit() {       // chart fills the rest of the window — no scrolling to reach its bottom
         const cv = document.getElementById('znCv'); if (!cv) return;
         const top = cv.getBoundingClientRect().top + window.scrollY, hdr = (document.querySelector('.hdr, header') || { offsetHeight: 0 }).offsetHeight;
-        const below = 70;   // just the 'Watched on Telegram' heading peeks in; the list scrolls below — more watches never shrink the chart
+        const below = 16;   // just the 'Watched on Telegram' heading peeks in; the list scrolls below — more watches never shrink the chart
         cv.style.height = Math.max(320, window.innerHeight - Math.max(0, top - window.scrollY) - below - 16) + 'px';
         draw();
     }
@@ -99,6 +104,9 @@
         setTimeout(go, 900);
     });
     window.bvrZnFree = v => { FREE = v; try { localStorage.setItem('bvr_zn_free', v ? '1' : '0'); } catch (e) { /* */ } if (!v) view.n = capN(view.n); draw(); };
+    window.bvrZnSub = v => { SUB = v; try { localStorage.setItem('bvr_zn_sub', v ? '1' : '0'); } catch (e) { /* */ } build(); };
+    window.bvrZnLive = v => { LIVEON = v; try { localStorage.setItem('bvr_zn_live', v ? '1' : '0'); } catch (e) { /* */ } if (!v && ES) { ES.close(); ES = null; }
+        const lv = document.getElementById('znLive'); if (lv) lv.textContent = v ? '' : '⏸ paused'; if (v) load(); };
     window.bvrZnTip = v => { TIP = v; try { localStorage.setItem('bvr_zn_tip', v ? '1' : '0'); } catch (e) { /* */ } draw(); };
     window.bvrZnSens = v => { SENS = v; try { localStorage.setItem('bvr_zn_sens', v); } catch (e) { /* */ } };
     window.bvrZnZoom = f => { if (!CH.length) return; if (!f) view = { n: capN(MAXN[TFI]), end: CH.length }; else { view.n = capN(view.n * (f > 1 ? SENS * SENS : 1 / (SENS * SENS))); view.end = Math.max(view.end, view.n); } draw(); };
@@ -140,7 +148,7 @@
                 if (tf >= 6) { const A = []; CH.forEach(c => { const k = bucketOf(c.t.slice(0, 10)), L = A[A.length - 1]; if (L && L.t.slice(0, 10) === k) { L.h = Math.max(L.h, c.h); L.l = Math.min(L.l, c.l); L.c = c.c; } else A.push({ t: k + ' 00:00', o: c.o, h: c.h, l: c.l, c: c.c }); }); CH = A; } if (!keep || !view.n) view = { n: capN(MAXN[TFI]), end: CH.length }; else view.end = Math.min(view.end, CH.length); draw(); }
             else { const p = document.getElementById('znPick'); if (p) p.textContent = j.error || 'Chart not available'; }
         } catch (e) { /* */ }
-        if (host()) loadT = setTimeout(load, 60000 - (Date.now() % 60000) + 3000);   // just after each minute closes
+        if (host() && LIVEON) loadT = setTimeout(load, 60000 - (Date.now() % 60000) + 3000);   // just after each minute closes
     }
     // live: ticks pushed from the server's Kite stream (Server-Sent Events) — every change, ~0.1 s; falls back to
     // polling the same memory every 0.5 s if the push isn't available (busy server, no feed yet)
@@ -165,7 +173,7 @@
     function live() {
         clearInterval(liveT);
         liveT = setInterval(async () => {
-            const on = host() && !document.hidden;
+            const on = host() && !document.hidden && LIVEON;
             if (!on) { if (ES) { ES.close(); ES = null; } return; }
             openES();
             if (Date.now() - esAt < 3000) return;                 // push is flowing
@@ -194,13 +202,13 @@
         };
         G = { st, n, bw, y, yv, x, xo, oi, pw, ph };
         // grid + axis
-        g.strokeStyle = '#eef2f7'; g.fillStyle = '#64748b'; g.textAlign = 'left';
+        const P = PC(); g.strokeStyle = P.grid; g.fillStyle = P.txt; g.textAlign = 'left';
         const stp = niceStep((hi - lo) / 8);
         for (let v = Math.ceil(lo / stp) * stp; v < hi; v += stp) { g.beginPath(); g.moveTo(0, y(v)); g.lineTo(pw, y(v)); g.stroke(); g.fillText(v.toFixed(stp < 1 ? 1 : 0), pw + 6, y(v) + 4); }
         let lastD = '', lastX = -1e9; const daily = isDayUp();
         vis.forEach((c, k) => {
             const d = c.t.slice(0, 10), xx = k * bw + (daily ? bw / 2 : 0), newDay = d !== lastD;
-            if (newDay && !daily) { g.strokeStyle = '#cbd5e1'; g.beginPath(); g.moveTo(k * bw, 0); g.lineTo(k * bw, ph); g.stroke(); }
+            if (newDay && !daily) { g.strokeStyle = P.day; g.beginPath(); g.moveTo(k * bw, 0); g.lineTo(k * bw, ph); g.stroke(); }
             lastD = d;
             if (xx - lastX < 90 && !(newDay && !daily && xx - lastX > 50)) return;
             const txt = daily ? (TF[TFI][0] === 'month' ? d.slice(5, 7) + '/' + d.slice(2, 4) : d.slice(8, 10) + '/' + d.slice(5, 7)) : newDay ? d.slice(8, 10) + '/' + d.slice(5, 7) : c.t.slice(11, 16);
@@ -208,13 +216,13 @@
         });
         // candles
         vis.forEach((c, k) => {
-            const i = st + k, up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? '#16a34a' : '#dc2626';
+            const i = st + k, up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? P.up : P.dn;
             g.beginPath(); g.moveTo(x(i), y(c.h)); g.lineTo(x(i), y(c.l)); g.stroke();
             g.fillRect(x(i) - bw * .35, y(Math.max(c.o, c.c)), Math.max(1, bw * .7), Math.max(1, Math.abs(y(c.o) - y(c.c))));
         });
         // saved drawings
         (F[IX] || []).forEach((s, k) => fibDraw(g, s.lo, s.hi, col(k), s.from ? G.xo(ORD(s.from)) : 0));
-        (LN[IX] || []).forEach(l => l.type === 'hline' ? hDraw(g, l.px, l.label, '#000000') : chDraw(g, l, '#0891b2'));
+        (LN[IX] || []).forEach(l => l.type === 'hline' ? hDraw(g, l.px, l.label, P.line) : chDraw(g, l, SUB ? P.line : '#0891b2'));
         // draft
         if (draft) {
             if (draft.type === 'fib' && draft.b != null) { const s = hl(draft.a, draft.b); g.fillStyle = 'rgba(59,130,246,.10)'; g.fillRect(x(Math.min(draft.a, draft.b)) - bw / 2, 0, (Math.abs(draft.b - draft.a) + 1) * bw, ph); fibDraw(g, s.lo, s.hi, '#f59e0b', x(Math.min(draft.a, draft.b)) - bw / 2); }
@@ -222,7 +230,7 @@
             if (draft.type === 'chan' && draft.o2 != null) chDraw(g, draft, '#f59e0b');
         }
         // last price + crosshair
-        const lp = CH[CH.length - 1].c; g.fillStyle = '#ef4444'; g.fillRect(pw, y(lp) - 9, axisW, 18); g.fillStyle = '#fff'; g.fillText(lp.toFixed(2), pw + 6, y(lp) + 4);
+        const lp = CH[CH.length - 1].c; g.fillStyle = P.last; g.fillRect(pw, y(lp) - 9, axisW, 18); g.fillStyle = '#fff'; g.fillText(lp.toFixed(2), pw + 6, y(lp) + 4);
         g.setLineDash([4, 4]); g.strokeStyle = '#ef4444'; g.beginPath(); g.moveTo(0, y(lp)); g.lineTo(pw, y(lp)); g.stroke(); g.setLineDash([]);
         if (hover && tool !== 'none') {
             g.strokeStyle = '#94a3b8'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(hover.px, 0); g.lineTo(hover.px, ph); g.moveTo(0, hover.py); g.lineTo(pw, hover.py); g.stroke(); g.setLineDash([]);
@@ -245,7 +253,7 @@
     function label(g, txt, yy, col) { g.fillStyle = col; g.textAlign = 'right'; g.fillText(txt, G.pw - 4, yy - 3); g.textAlign = 'left'; }
     function fibDraw(g, lo, hi, c, x0) {
         x0 = Math.max(0, Math.min(G.pw, x0 || 0));
-        g.fillStyle = c; g.globalAlpha = .10; g.fillRect(x0, G.y(hi), G.pw - x0, G.y(lo) - G.y(hi)); g.globalAlpha = 1;   // overlapping swings deepen
+        g.fillStyle = c; g.globalAlpha = PC().fa; g.fillRect(x0, G.y(hi), G.pw - x0, G.y(lo) - G.y(hi)); g.globalAlpha = 1;   // overlapping swings deepen
         g.strokeStyle = c; g.beginPath(); g.moveTo(x0, G.y(hi)); g.lineTo(x0, G.y(lo)); g.stroke();
         RAT.forEach(r => { const yy = G.y(lo + r * (hi - lo)); g.beginPath(); g.moveTo(x0, yy); g.lineTo(G.pw, yy); g.stroke(); g.fillStyle = c; g.textAlign = 'right'; g.fillText(pct(r), G.pw - 4, yy - 3); g.textAlign = 'left'; });
         [hi, lo].forEach(v => { g.fillStyle = '#fff'; g.beginPath(); g.arc(x0, G.y(v), 5, 0, 7); g.fill(); g.stroke(); });   // handles: drag to adjust

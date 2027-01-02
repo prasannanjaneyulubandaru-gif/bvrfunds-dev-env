@@ -35,7 +35,7 @@
     setInterval(poll, 20000); document.addEventListener('DOMContentLoaded', () => setTimeout(poll, 1200));
 
     // ── state ──
-    let IX = 'NIFTY', TFI = 0, CH = [], HOST = null, tool = 'fib', draft = null, view = { n: 0, end: 0 }, hover = null, pend = null;
+    let IX = 'NIFTY', TFI = 0, CH = [], HOST = null, tool = 'none', draft = null, view = { n: 0, end: 0 }, hover = null, pend = null;
     try { TFI = Math.max(0, TF.findIndex(t => t[0] === localStorage.getItem('bvr_zn_tf'))); } catch (e) { /* */ }
     const host = () => document.getElementById('znBox') || (HOST && document.body.contains(HOST) ? HOST : null);
     window.initZones = el => { HOST = el; build(); };
@@ -56,7 +56,7 @@
             <div id="znTop"></div>
             <div class="zn-wrap"><canvas id="znCv"></canvas>
               <div class="zn-ov"><span class="zn-live" id="znLive"></span>
-                <select onchange="bvrZnTool(this.value)" title="Drawing tool">${[['fib', '📐 Fibonacci'], ['hline', '━ Line'], ['chan', '⫽ Channel'], ['none', '✋ Move']].map(t => `<option value="${t[0]}"${tool === t[0] ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>
+                <select onchange="bvrZnTool(this.value)" title="Drawing tool">${[['none', 'Default'], ['fib', '📐 Fibonacci'], ['hline', '━ Line'], ['chan', '⫽ Channel']].map(t => `<option value="${t[0]}"${tool === t[0] ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>
  <label class="zn-tipt"><input type="checkbox" ${TIP ? 'checked' : ''} onchange="bvrZnTip(this.checked)"> Tooltip</label>
                 <select onchange="bvrZnSens(+this.value)" title="Zoom sensitivity">${[[1.05, '🔍 Fine'], [1.12, '🔍 Normal'], [1.25, '🔍 Fast']].map(o => `<option value="${o[0]}"${o[0] === SENS ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>
                 <select onchange="bvrZnTf(+this.value)" title="Timeframe">${TF.map((t, i) => `<option value="${i}"${i === TFI ? ' selected' : ''}>${t[1]}</option>`).join('')}</select></div>

@@ -76,7 +76,7 @@
     function fit() {       // chart fills the rest of the window — no scrolling to reach its bottom
         const cv = document.getElementById('znCv'); if (!cv) return;
         const top = cv.getBoundingClientRect().top + window.scrollY, hdr = (document.querySelector('.hdr, header') || { offsetHeight: 0 }).offsetHeight;
-        const ls = document.getElementById('znList'), below = ls ? Math.min(window.innerHeight * 0.35, ls.offsetHeight + 60) : 0;   // keep the watches on screen
+        const below = 70;   // just the 'Watched on Telegram' heading peeks in; the list scrolls below — more watches never shrink the chart
         cv.style.height = Math.max(320, window.innerHeight - Math.max(0, top - window.scrollY) - below - 16) + 'px';
         draw();
     }

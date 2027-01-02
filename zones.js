@@ -191,7 +191,7 @@
         });
         // saved drawings
         (F[IX] || []).forEach((s, k) => fibDraw(g, s.lo, s.hi, col(k), s.from ? G.xo(ORD(s.from)) : 0));
-        (LN[IX] || []).forEach(l => l.type === 'hline' ? hDraw(g, l.px, l.label, '#7c3aed') : chDraw(g, l, '#0891b2'));
+        (LN[IX] || []).forEach(l => l.type === 'hline' ? hDraw(g, l.px, l.label, '#000000') : chDraw(g, l, '#0891b2'));
         // draft
         if (draft) {
             if (draft.type === 'fib' && draft.b != null) { const s = hl(draft.a, draft.b); g.fillStyle = 'rgba(59,130,246,.10)'; g.fillRect(x(Math.min(draft.a, draft.b)) - bw / 2, 0, (Math.abs(draft.b - draft.a) + 1) * bw, ph); fibDraw(g, s.lo, s.hi, '#f59e0b', x(Math.min(draft.a, draft.b)) - bw / 2); }

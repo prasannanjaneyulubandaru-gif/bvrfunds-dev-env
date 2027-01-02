@@ -904,7 +904,7 @@ function _ensureTrailPolling() {
     cleanupStaleTrails(false);
     positionsState.autoTrailInterval = setInterval(() => {
         fetchAutoTrailStatus();
-    }, 1000);
+    }, 500);
     // First tick immediately
     fetchAutoTrailStatus();
 }

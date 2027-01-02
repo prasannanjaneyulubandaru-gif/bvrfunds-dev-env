@@ -1279,7 +1279,7 @@
         refresh();
         clearInterval(S.timer);
         S.timer = setInterval(() => { if ($('schedulesPage').classList.contains('hidden')) return;     // every second while a run is open, else every 5 s
-            S.tk = (S.tk || 0) + 1; if ((S.items || []).some(x => ['open', 'firing', 'closing'].includes(x.status)) || S.tk % 5 === 0) refresh(); }, 1000);
+            S.tk = (S.tk || 0) + 1; if ((S.items || []).some(x => ['open', 'firing', 'closing'].includes(x.status)) || S.tk % 10 === 0) refresh(); }, 500);
         clearInterval(S.pvTimer);
         S.pvTimer = setInterval(() => { if (!$('schedulesPage').classList.contains('hidden')) preview(); }, 30000);
     };

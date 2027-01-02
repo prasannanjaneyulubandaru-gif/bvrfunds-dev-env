@@ -35,7 +35,7 @@
     }
     window.paintIndexTicker = paint;
     window.bvrTickNow = tick;
-    setInterval(tick, 2000);
+    setInterval(tick, 500);
     document.addEventListener('DOMContentLoaded', () => setTimeout(tick, 800));
 
     // Collapsible sidebar (desktop) — more room for the pages

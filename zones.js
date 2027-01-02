@@ -18,7 +18,7 @@
     let SUB = false, LIVEON = true;
     try { SUB = localStorage.getItem('bvr_zn_sub') === '1'; LIVEON = localStorage.getItem('bvr_zn_live') !== '0'; } catch (e) { /* */ }
     // subtle (office) palette: low contrast greys that fade out at an angle; normal palette for home
-    const PC = () => SUB ? { up: '#b7c4bb', dn: '#d3bcbc', grid: '#f4f6f8', day: '#eceff3', txt: '#b6bec9', line: '#aab3bf', last: '#c3cad3', fib: '#9aa7b6', fa: .035 }
+    const PC = () => SUB ? { up: '#c9ced5', dn: '#c9ced5', grid: '#f8f9fb', day: '#f0f2f5', txt: '#d0d5dc', line: '#d3d8de', last: '#dde1e6', fib: '#c8ced6', fa: .018 }
                          : { up: '#16a34a', dn: '#dc2626', grid: '#eef2f7', day: '#cbd5e1', txt: '#64748b', line: '#000000', last: '#ef4444', fib: null, fa: .10 };
     const col = () => SUB ? PC().fib : getComputedStyle(document.documentElement).getPropertyValue('--th-profit').trim() || '#2563eb';   // theme colour, like Simulate (Blue: blue, Iron Man: gold)
     const capN = n => Math.max(MINN, Math.min(FREE ? 1e9 : MAXN[TFI], CH.length, Math.round(n)));
@@ -218,6 +218,7 @@
         vis.forEach((c, k) => {
             const i = st + k, up = c.c >= c.o; g.strokeStyle = g.fillStyle = up ? P.up : P.dn;
             g.beginPath(); g.moveTo(x(i), y(c.h)); g.lineTo(x(i), y(c.l)); g.stroke();
+            if (SUB) { const t = Math.max(2, bw * .35); g.beginPath(); g.moveTo(x(i) - t, y(c.o)); g.lineTo(x(i), y(c.o)); g.moveTo(x(i), y(c.c)); g.lineTo(x(i) + t, y(c.c)); g.stroke(); return; }   // subtle: plain OHLC bars
             g.fillRect(x(i) - bw * .35, y(Math.max(c.o, c.c)), Math.max(1, bw * .7), Math.max(1, Math.abs(y(c.o) - y(c.c))));
         });
         // saved drawings
